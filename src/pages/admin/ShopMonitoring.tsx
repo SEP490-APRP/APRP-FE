@@ -249,12 +249,67 @@ const ShopMonitoring: React.FC = () => {
     },
   ]
 
-  // Tìm URL ảnh chứng nhận/giấy phép thực sự của shop (nếu có)
-  const certCandidate =
-    selectedShop?.licenseImageUrl ||
-    selectedShop?.businessLicenseUrl ||
-    (isLikelyImageUrl(selectedShop?.achievement) ? selectedShop?.achievement : null)
-  const certImageUrl = formatImageUrl(certCandidate)
+  // Tìm tất cả ảnh chứng nhận, giấy phép, tiêu chuẩn thực sự của shop
+  const achievementUrl = isLikelyImageUrl(selectedShop?.achievement)
+    ? formatImageUrl(selectedShop?.achievement)
+    : null
+  const licenseUrl = formatImageUrl(selectedShop?.licenseImageUrl)
+  const businessLicenseUrl = formatImageUrl(selectedShop?.businessLicenseUrl)
+  const identityFrontUrl = formatImageUrl(selectedShop?.identityCardFrontUrl)
+  const identityBackUrl = formatImageUrl(selectedShop?.identityCardBackUrl)
+
+  const certDocs = [
+    ...(achievementUrl
+      ? [
+          {
+            title: 'Chứng nhận tiêu chuẩn nông sản',
+            sub: 'VietGAP / Hữu cơ / VSATTP',
+            url: achievementUrl,
+            badge: 'Chất lượng',
+          },
+        ]
+      : []),
+    ...(businessLicenseUrl
+      ? [
+          {
+            title: 'Giấy phép kinh doanh (GPKD)',
+            sub: selectedShop?.license ? `Số GP: ${selectedShop.license}` : 'Giấy phép đăng ký kinh doanh',
+            url: businessLicenseUrl,
+            badge: 'Pháp lý',
+          },
+        ]
+      : []),
+    ...(licenseUrl
+      ? [
+          {
+            title: 'Chứng nhận cơ sở đủ ĐK ATTP',
+            sub: 'An toàn vệ sinh thực phẩm',
+            url: licenseUrl,
+            badge: 'ATTP',
+          },
+        ]
+      : []),
+    ...(identityFrontUrl
+      ? [
+          {
+            title: 'CCCD chủ hộ (Mặt trước)',
+            sub: selectedShop?.identityCardNumber ? `Số: ${selectedShop.identityCardNumber}` : 'Căn cước công dân',
+            url: identityFrontUrl,
+            badge: 'Định danh',
+          },
+        ]
+      : []),
+    ...(identityBackUrl
+      ? [
+          {
+            title: 'CCCD chủ hộ (Mặt sau)',
+            sub: 'Căn cước công dân',
+            url: identityBackUrl,
+            badge: 'Định danh',
+          },
+        ]
+      : []),
+  ]
 
   return (
     <div className="flex flex-col gap-6 p-6 animate-in fade-in duration-300">
@@ -403,6 +458,11 @@ const ShopMonitoring: React.FC = () => {
                   {filteredShops.map((shop) => {
                     const isSelected = selectedShop?.id === shop.id
                     const isFlagged = (shop.activeRiskFlags ?? 0) > 0
+                    const shopAvatar =
+                      formatImageUrl(shop.logoUrl || shop.avatar) ||
+                      `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                        shop.shopName || shop.fullName || 'Shop',
+                      )}&background=059669&color=fff&bold=true`
 
                     return (
                       <div
@@ -414,7 +474,7 @@ const ShopMonitoring: React.FC = () => {
                         }`}
                       >
                         <div>
-                          <div className="flex justify-between items-center mb-1.5">
+                          <div className="flex justify-between items-center mb-2.5">
                             <span className="text-xs font-black text-gray-700">#{shop.id}</span>
                             <div className="flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200/60">
                               <Star className="size-3 fill-amber-500 text-amber-500" />
@@ -422,13 +482,33 @@ const ShopMonitoring: React.FC = () => {
                             </div>
                           </div>
 
-                          <h4 className="font-bold text-gray-900 text-sm line-clamp-1 mb-1">
-                            {shop.shopName || shop.fullName || 'Gian hàng không tên'}
-                          </h4>
-
-                          <p className="text-xs text-gray-500 line-clamp-1 mb-1">
-                            Chủ shop: <span className="text-gray-700 font-semibold">{shop.fullName || 'N/A'}</span>
-                          </p>
+                          {/* Shop Avatar + Shop Name + Owner */}
+                          <div className="flex items-start gap-3 mb-2.5">
+                            <img
+                              src={shopAvatar}
+                              alt={shop.shopName || 'Shop Logo'}
+                              className="size-12 rounded-xl object-cover border border-gray-200 shadow-2xs shrink-0 bg-gray-50"
+                              onError={(e) => {
+                                e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                                  shop.shopName || shop.fullName || 'Shop',
+                                )}&background=059669&color=fff&bold=true`
+                              }}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <h4 className="font-bold text-gray-900 text-sm line-clamp-1 mb-0.5">
+                                {shop.shopName || shop.fullName || 'Gian hàng không tên'}
+                              </h4>
+                              <p className="text-xs text-gray-500 line-clamp-1">
+                                Chủ shop: <span className="text-gray-700 font-semibold">{shop.fullName || 'N/A'}</span>
+                              </p>
+                              {shop.achievement && (
+                                <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 text-[10px] font-bold border border-emerald-200/70 truncate max-w-full">
+                                  <Award className="size-3 text-emerald-600 shrink-0" />
+                                  {isLikelyImageUrl(shop.achievement) ? 'Chứng chỉ chất lượng' : shop.achievement}
+                                </span>
+                              )}
+                            </div>
+                          </div>
 
                           {shop.phoneNumber && (
                             <p className="text-[11px] text-gray-400 mb-2">
@@ -520,18 +600,45 @@ const ShopMonitoring: React.FC = () => {
         {selectedShop && (
           <div className="lg:col-span-4 sticky top-6">
             <div className="rounded-3xl border border-gray-100 bg-white p-5 shadow-sm space-y-5 animate-in fade-in slide-in-from-right-4 duration-200">
-              {/* Header: Mã shop | Tên gian hàng + Nút Đóng [X] */}
-              <div className="flex items-start justify-between gap-2 border-b border-gray-100 pb-3">
-                <div>
-                  <span className="text-[10px] font-black uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">
-                    Chi tiết gian hàng #{selectedShop.id}
-                  </span>
-                  <h3 className="font-bold text-gray-900 text-sm mt-1.5 leading-snug">
-                    {selectedShop.shopName || selectedShop.fullName || 'Gian hàng không tên'}
-                  </h3>
-                  <p className="text-xs text-gray-500 mt-0.5">
-                    Chủ shop: <span className="font-semibold text-gray-800">{selectedShop.fullName || 'Chưa rõ'}</span>
-                  </p>
+              {/* Header: Mã shop | Logo Shop | Tên gian hàng + Nút Đóng [X] */}
+              <div className="flex items-start justify-between gap-3 border-b border-gray-100 pb-3.5">
+                <div className="flex items-start gap-3">
+                  <img
+                    src={
+                      formatImageUrl(selectedShop.logoUrl || selectedShop.avatar) ||
+                      `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                        selectedShop.shopName || selectedShop.fullName || 'Shop',
+                      )}&background=059669&color=fff&bold=true`
+                    }
+                    alt={selectedShop.shopName || 'Shop Logo'}
+                    className="size-14 rounded-2xl object-cover border border-gray-200 shadow-2xs shrink-0 bg-gray-50"
+                    onError={(e) => {
+                      e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                        selectedShop.shopName || selectedShop.fullName || 'Shop',
+                      )}&background=059669&color=fff&bold=true`
+                    }}
+                  />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">
+                        Shop #{selectedShop.id}
+                      </span>
+                      {selectedShop.achievement && (
+                        <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded-md border border-emerald-200 flex items-center gap-1">
+                          <Award className="size-2.5 text-emerald-600" />
+                          {isLikelyImageUrl(selectedShop.achievement)
+                            ? 'Đã có chứng chỉ'
+                            : selectedShop.achievement}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="font-bold text-gray-900 text-sm mt-1 leading-snug">
+                      {selectedShop.shopName || selectedShop.fullName || 'Gian hàng không tên'}
+                    </h3>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      Chủ shop: <span className="font-semibold text-gray-800">{selectedShop.fullName || 'Chưa rõ'}</span>
+                    </p>
+                  </div>
                 </div>
 
                 <button
@@ -625,38 +732,101 @@ const ShopMonitoring: React.FC = () => {
                           <span className="font-mono font-bold text-gray-900">{selectedShop.license}</span>
                         </div>
                       )}
+                    </div>
+                  </div>
 
-                      {/* Tiêu chuẩn / Danh hiệu nếu là dạng chữ */}
+                  {/* Block 2.5: HỒ SƠ CHỨNG CHỈ & TIÊU CHUẨN NÔNG SẢN */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className="size-6 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                          <Award className="size-3.5" />
+                        </div>
+                        <span className="text-xs font-black text-gray-800 tracking-wide uppercase">
+                          CHỨNG CHỈ & GIẤY PHÉP
+                        </span>
+                      </div>
+                      {certDocs.length > 0 && (
+                        <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                          {certDocs.length} tài liệu ảnh
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="bg-[#ecfdf5] border border-emerald-200/80 rounded-2xl p-3.5 text-xs space-y-3">
+                      {/* Tiêu chuẩn dạng chữ (nếu có) */}
                       {selectedShop.achievement && !isLikelyImageUrl(selectedShop.achievement) && (
-                        <div className="pt-2 border-t border-blue-200/60 flex items-center justify-between gap-2">
-                          <span className="text-[10px] font-bold text-gray-600 uppercase tracking-wider shrink-0 flex items-center gap-1">
-                            <Award className="size-3 text-emerald-600" /> Tiêu chuẩn:
-                          </span>
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 text-[11px] font-bold border border-emerald-200 truncate">
-                            🌱 {selectedShop.achievement}
+                        <div className="flex items-center justify-between gap-2 bg-white/90 p-2.5 rounded-xl border border-emerald-200">
+                          <div>
+                            <span className="text-[10px] font-black text-emerald-800 uppercase tracking-wider block">
+                              Tiêu chuẩn nông sản đã đăng ký
+                            </span>
+                            <span className="text-xs font-bold text-gray-900 mt-0.5 block">
+                              🌱 {selectedShop.achievement}
+                            </span>
+                          </div>
+                          <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-black rounded-md">
+                            Đã xác minh
                           </span>
                         </div>
                       )}
 
-                      {/* Ảnh giấy tờ chứng nhận (nếu có URL hợp lệ) */}
-                      {certImageUrl && (
-                        <div className="pt-2 border-t border-blue-200/60 flex items-center justify-between">
-                          <span className="flex items-center gap-1.5 text-blue-800 font-bold text-[11px]">
-                            <FileText className="size-3.5" /> Giấy phép / Chứng nhận cơ sở
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setImageLoadError(false)
-                              setPreviewImage({
-                                url: certImageUrl,
-                                title: `Hồ sơ chứng nhận - ${selectedShop.shopName || selectedShop.fullName}`,
-                              })
-                            }}
-                            className="text-[11px] font-black text-blue-700 bg-white px-2.5 py-1 rounded-lg border border-blue-300 hover:bg-blue-50 transition-colors flex items-center gap-1 cursor-pointer"
-                          >
-                            <ExternalLink className="size-3" /> Xem ảnh
-                          </button>
+                      {/* Danh sách ảnh chứng chỉ / giấy tờ scan */}
+                      {certDocs.length > 0 ? (
+                        <div className="space-y-2.5">
+                          <p className="text-[11px] font-bold text-emerald-900">
+                            Ảnh chụp chứng nhận & hồ sơ đính kèm:
+                          </p>
+                          <div className="grid grid-cols-2 gap-2.5">
+                            {certDocs.map((doc, idx) => (
+                              <div
+                                key={idx}
+                                className="bg-white rounded-xl border border-emerald-200/90 p-2 flex flex-col justify-between hover:shadow-xs transition-shadow"
+                              >
+                                <div
+                                  onClick={() => {
+                                    setImageLoadError(false)
+                                    setPreviewImage({
+                                      url: doc.url,
+                                      title: `${doc.title} - ${selectedShop.shopName || selectedShop.fullName}`,
+                                    })
+                                  }}
+                                  className="h-28 w-full rounded-lg bg-gray-50 border border-gray-100 overflow-hidden relative group cursor-pointer flex items-center justify-center mb-1.5"
+                                >
+                                  <img
+                                    src={doc.url}
+                                    alt={doc.title}
+                                    referrerPolicy="no-referrer"
+                                    className="w-full h-full object-contain p-1 group-hover:scale-105 transition-transform duration-300"
+                                  />
+                                  <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <span className="text-white font-bold bg-black/60 px-2.5 py-1 rounded-full text-[10px] flex items-center gap-1 backdrop-blur-xs">
+                                      <ExternalLink size={11} /> Phóng to
+                                    </span>
+                                  </div>
+                                </div>
+                                <div>
+                                  <span className="text-[9px] font-black text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded uppercase">
+                                    {doc.badge}
+                                  </span>
+                                  <p className="text-[11px] font-bold text-gray-900 mt-1 line-clamp-1" title={doc.title}>
+                                    {doc.title}
+                                  </p>
+                                  <p className="text-[10px] text-gray-500 line-clamp-1" title={doc.sub}>
+                                    {doc.sub}
+                                  </p>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="bg-white/80 rounded-xl border border-dashed border-emerald-300 p-4 text-center">
+                          <FileText className="size-6 text-emerald-500 mx-auto mb-1.5 opacity-60" />
+                          <p className="text-xs font-bold text-gray-700">Chưa tải lên ảnh scan chứng chỉ</p>
+                          <p className="text-[10px] text-gray-500 mt-0.5">
+                            Chủ gian hàng chưa cung cấp file ảnh chứng nhận VietGAP hoặc giấy phép kinh doanh đính kèm.
+                          </p>
                         </div>
                       )}
                     </div>

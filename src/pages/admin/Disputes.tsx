@@ -17,6 +17,8 @@ import {
   ShieldCheck,
   Scale,
   X,
+  FileText,
+  ExternalLink,
 } from 'lucide-react'
 import { returnService, ReturnRequestResponse } from '@/services/return.service'
 import { adminCampaignService } from '@/services'
@@ -25,6 +27,7 @@ import { useCheckDisputePayout, useDisputeAction, useDisputes } from '@/features
 import { globalShowAlert } from '@/components/common/Popup'
 import { QRCodeSVG } from 'qrcode.react'
 import { useDisputeBadge } from '@/features/campaign/hooks/useDisputeBadge'
+import { ReviewOrderDetailModal } from '@/features/review/components/ReviewOrderDetailModal'
 
 const formatDate = (dateStr?: string) => {
   if (!dateStr) return ''
@@ -58,6 +61,7 @@ const Disputes: React.FC = () => {
   const [isZoomOpen, setIsZoomOpen] = useState(false)
   const [activeTabType, setActiveTabType] = useState<'shop' | 'campaign'>('shop')
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
+  const [viewingOrderId, setViewingOrderId] = useState<number | null>(null)
 
   const disputesQuery = useDisputes()
   const disputeAction = useDisputeAction()
@@ -360,41 +364,37 @@ const Disputes: React.FC = () => {
           <div className="flex flex-wrap gap-1.5 mb-3 shrink-0">
             <button
               onClick={() => setStatusFilter('ALL')}
-              className={`px-3 py-1.5 rounded-lg text-[11px] font-black uppercase transition-all ${
-                statusFilter === 'ALL'
-                  ? 'bg-gray-900 text-white shadow-sm'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-              }`}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-black uppercase transition-all ${statusFilter === 'ALL'
+                ? 'bg-gray-900 text-white shadow-sm'
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                }`}
             >
               TẤT CẢ
             </button>
             <button
               onClick={() => setStatusFilter('PENDING')}
-              className={`px-3 py-1.5 rounded-lg text-[11px] font-black uppercase transition-all ${
-                statusFilter === 'PENDING'
-                  ? 'bg-gray-900 text-white shadow-sm'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-              }`}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-black uppercase transition-all ${statusFilter === 'PENDING'
+                ? 'bg-gray-900 text-white shadow-sm'
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                }`}
             >
               MỚI/ĐANG XỬ LÝ
             </button>
             <button
               onClick={() => setStatusFilter('COMPLETED')}
-              className={`px-3 py-1.5 rounded-lg text-[11px] font-black uppercase transition-all ${
-                statusFilter === 'COMPLETED'
-                  ? 'bg-gray-900 text-white shadow-sm'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-              }`}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-black uppercase transition-all ${statusFilter === 'COMPLETED'
+                ? 'bg-gray-900 text-white shadow-sm'
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                }`}
             >
               ĐÃ HOÀN TIỀN
             </button>
             <button
               onClick={() => setStatusFilter('REJECTED')}
-              className={`px-3 py-1.5 rounded-lg text-[11px] font-black uppercase transition-all ${
-                statusFilter === 'REJECTED'
-                  ? 'bg-gray-900 text-white shadow-sm'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-              }`}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-black uppercase transition-all ${statusFilter === 'REJECTED'
+                ? 'bg-gray-900 text-white shadow-sm'
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                }`}
             >
               ĐÃ TỪ CHỐI
             </button>
@@ -429,14 +429,20 @@ const Disputes: React.FC = () => {
                       setAdminRemark('')
                       setActiveEvidence(0)
                     }}
-                    className={`p-3.5 rounded-2xl border transition-all cursor-pointer ${
-                      isSelected
-                        ? 'border-emerald-500 bg-emerald-50/60 shadow-sm'
-                        : 'border-gray-200/90 bg-white hover:border-gray-300'
-                    }`}
+                    className={`p-3.5 rounded-2xl border transition-all cursor-pointer ${isSelected
+                      ? 'border-emerald-500 bg-emerald-50/60 shadow-sm'
+                      : 'border-gray-200/90 bg-white hover:border-gray-300'
+                      }`}
                   >
                     <div className="flex justify-between items-center mb-1">
-                      <span className="text-xs font-black text-gray-800">#{item.id}</span>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-xs font-black text-gray-800">#{item.id}</span>
+                        {item.orderId && (
+                          <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                            #ORD-{item.orderId}
+                          </span>
+                        )}
+                      </div>
                       <span className="text-[11px] font-semibold text-gray-400">
                         {formatDate(item.createdAt)}
                       </span>
@@ -551,11 +557,10 @@ const Disputes: React.FC = () => {
                       <div
                         key={i}
                         onClick={() => setActiveEvidence(i)}
-                        className={`size-14 rounded-xl overflow-hidden cursor-pointer border-2 transition-all shrink-0 ${
-                          activeEvidence === i
-                            ? 'border-emerald-500 scale-105'
-                            : 'border-transparent opacity-60 hover:opacity-100'
-                        }`}
+                        className={`size-14 rounded-xl overflow-hidden cursor-pointer border-2 transition-all shrink-0 ${activeEvidence === i
+                          ? 'border-emerald-500 scale-105'
+                          : 'border-transparent opacity-60 hover:opacity-100'
+                          }`}
                       >
                         {isVideo(url) ? (
                           <div className="w-full h-full bg-gray-900 flex flex-col items-center justify-center text-amber-400">
@@ -575,16 +580,16 @@ const Disputes: React.FC = () => {
               {(selectedDispute.status === 'REJECTED' ||
                 selectedDispute.status === 'CANCELLED' ||
                 selectedDispute.status === 'RETURN_FAILED') && (
-                <div className="bg-[#fee2e2]/80 border border-red-200 rounded-2xl p-4 mt-3 shrink-0 animate-in fade-in">
-                  <p className="text-xs font-medium text-rose-950 leading-relaxed">
-                    <span className="font-bold">Lý do từ chối:</span>{' '}
-                    {selectedDispute.adminRemark?.trim() ||
-                      selectedDispute.shopResponse?.trim() ||
-                      selectedDispute.reason?.trim() ||
-                      'Không có'}
-                  </p>
-                </div>
-              )}
+                  <div className="bg-[#fee2e2]/80 border border-red-200 rounded-2xl p-4 mt-3 shrink-0 animate-in fade-in">
+                    <p className="text-xs font-medium text-rose-950 leading-relaxed">
+                      <span className="font-bold">Lý do từ chối:</span>{' '}
+                      {selectedDispute.adminRemark?.trim() ||
+                        selectedDispute.shopResponse?.trim() ||
+                        selectedDispute.reason?.trim() ||
+                        'Không có'}
+                    </p>
+                  </div>
+                )}
             </div>
           ) : (
             <div className="h-full flex items-center justify-center text-gray-400 text-xs font-semibold">
@@ -598,16 +603,36 @@ const Disputes: React.FC = () => {
           {selectedDispute ? (
             <div className="flex flex-col h-full justify-between overflow-hidden">
               {/* Header thông tin đơn & các bên liên quan */}
-              <div className="text-xs font-bold text-gray-800 pb-3 border-b border-gray-100 shrink-0">
-                Mã đơn: <span className="font-black text-gray-900">#ORD-{selectedDispute.orderId}</span>{' '}
-                | Người mua:{' '}
-                <span className="font-semibold text-gray-700">
-                  {selectedDispute.buyerName || (selectedDispute.buyerId ? `#${selectedDispute.buyerId}` : '---')}
-                </span>{' '}
-                | Chủ vườn:{' '}
-                <span className="font-semibold text-gray-700">
-                  {selectedDispute.shopName || (selectedDispute.shopId ? `#${selectedDispute.shopId}` : '---')}
-                </span>
+              <div className="text-xs font-bold text-gray-800 pb-3 border-b border-gray-100 shrink-0 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-gray-500 font-semibold">Mã đơn:</span>
+                    <button
+                      type="button"
+                      onClick={() => setViewingOrderId(selectedDispute.orderId)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-black border border-emerald-300 hover:bg-emerald-100 hover:underline cursor-pointer transition-colors shadow-2xs"
+                      title="Bấm để xem chi tiết toàn bộ đơn hàng này"
+                    >
+                      <FileText size={13} className="text-emerald-700" />
+                      <span>#ORD-{selectedDispute.orderId}</span>
+                      <ExternalLink size={12} className="text-emerald-600" />
+                    </button>
+                  </div>
+                </div>
+                <div className="text-[11px] text-gray-600 space-y-0.5">
+                  <div>
+                    Người mua:{' '}
+                    <span className="font-bold text-gray-900">
+                      {selectedDispute.buyerName || (selectedDispute.buyerId ? `#${selectedDispute.buyerId}` : '---')}
+                    </span>
+                  </div>
+                  <div>
+                    Chủ vườn:{' '}
+                    <span className="font-bold text-gray-900">
+                      {selectedDispute.shopName || (selectedDispute.shopId ? `#${selectedDispute.shopId}` : '---')}
+                    </span>
+                  </div>
+                </div>
               </div>
 
               {/* Đoạn hội thoại / luồng xử lý: Lý do hoàn tiền người mua -> Lý do từ chối của shop -> Lựa chọn admin */}
@@ -880,6 +905,12 @@ const Disputes: React.FC = () => {
           </div>
         </div>
       )}
+      {/* Modal Chi Tiết Đơn Hàng */}
+      <ReviewOrderDetailModal
+        orderId={viewingOrderId}
+        isOpen={Boolean(viewingOrderId)}
+        onClose={() => setViewingOrderId(null)}
+      />
     </div>
   )
 }

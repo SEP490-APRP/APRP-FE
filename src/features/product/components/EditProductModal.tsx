@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -108,7 +108,17 @@ export function EditProductModal({
   })
 
   const currentRegion = watch('region') || 'Đà Lạt (Lâm Đồng)'
+  const descriptionValue = watch('description') || ''
+  const descriptionRef = useRef<HTMLTextAreaElement | null>(null)
+  const { ref: descRegisterRef, ...descField } = register('description')
   const [isCustomRegion, setIsCustomRegion] = useState(false)
+
+  useEffect(() => {
+    const el = descriptionRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(240, Math.max(124, el.scrollHeight))}px`
+  }, [descriptionValue, isOpen])
 
   // Đồng bộ lại toàn bộ Form khi product thay đổi hoặc khi modal mở ra
   useEffect(() => {
@@ -400,10 +410,17 @@ export function EditProductModal({
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1">
-              <label htmlFor="edit-description" className="block text-xs font-bold text-[#353d2f]">
-                Mô tả chi tiết
-              </label>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <div className="flex items-center gap-2">
+                <label htmlFor="edit-description" className="block text-xs font-bold text-[#353d2f]">
+                  Mô tả chi tiết
+                </label>
+                {descriptionValue.length > 0 && (
+                  <span className="text-[11px] font-medium text-[#737c6e] tabular-nums">
+                    {descriptionValue.length} ký tự
+                  </span>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={handleAiSuggestDescription}
@@ -426,19 +443,24 @@ export function EditProductModal({
             </div>
             <textarea
               id="edit-description"
-              rows={3}
-              {...register('description')}
+              rows={5}
+              {...descField}
+              ref={(el) => {
+                descRegisterRef(el)
+                descriptionRef.current = el
+              }}
               placeholder="Giới thiệu về chất lượng, nguồn gốc và cách bảo quản..."
-              className={INPUT_CLASS}
+              className={`${INPUT_CLASS} min-h-[124px] max-h-[240px] resize-y leading-relaxed`}
             />
             {isAiGenerated && (
-              <div className="mt-2 p-2.5 rounded-xl bg-amber-50/90 border border-amber-200/80 text-amber-800 text-[11px] flex items-start justify-between gap-2 shadow-sm animate-fadeIn">
-                <div className="flex-1 leading-relaxed">
-                  <span className="font-bold text-amber-900">Lưu ý xác minh:</span> Nội dung mô tả được gợi ý tự động bởi Trợ lý AI. Vui lòng rà soát và điều chỉnh lại thông tin (vùng trồng, quy cách, chất lượng...) cho đúng thực tế nông sản của bạn trước khi lưu thay đổi.
-                </div>
+              <div className="mt-1.5 px-3 py-1.5 rounded-xl bg-amber-50/90 border border-amber-200/80 text-amber-800 text-[11px] flex items-center justify-between gap-2 animate-fadeIn">
+                <p className="flex-1 truncate" title="Nội dung do AI gợi ý. Vui lòng kiểm tra lại thông tin cho đúng thực tế trước khi lưu thay đổi.">
+                  <span className="font-bold text-amber-900">Gợi ý bởi AI</span> — Vui lòng kiểm tra lại thông tin cho đúng thực tế trước khi lưu.
+                </p>
                 <button
                   type="button"
                   onClick={() => setIsAiGenerated(false)}
+                  aria-label="Đóng thông báo"
                   className="text-amber-500 hover:text-amber-800 font-bold px-1 cursor-pointer transition-colors shrink-0"
                   title="Đóng thông báo"
                 >

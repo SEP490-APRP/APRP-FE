@@ -10,6 +10,7 @@ import {
 } from '@/features/product'
 import { useCategories, filterFreshCategories } from '@/features/product/hooks/useCategoryQueries'
 import { useCreateProduct, useUploadProductImage, useDeleteProduct, useAiSuggestDescription } from '@/features/product/hooks/useProductQueries'
+import { uploadService } from '@/services'
 import type { FarmerProduct } from './types'
 import { getErrorMessage } from '@/utils'
 import { globalShowAlert } from '@/components/common/Popup'
@@ -45,6 +46,8 @@ interface SelectedProductImage {
   id: string
   file: File
   previewUrl: string
+  uploadedUrl?: string
+  errorReason?: string
 }
 
 type ImageCheckStatus = 'pending' | 'checking' | 'passed' | 'rejected'
@@ -79,10 +82,18 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
   const [dragActive, setDragActive] = useState(false)
   const [imageStatuses, setImageStatuses] = useState<Record<string, ImageCheckStatus>>({})
   const selectedImagesRef = useRef<SelectedProductImage[]>([])
+  const mountedRef = useRef(true)
   const [aiError, setAiError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [uploadProgress, setUploadProgress] = useState<string | null>(null)
   const [isAiGenerated, setIsAiGenerated] = useState(false)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -134,7 +145,17 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
   })
 
   const currentRegion = watch('region') || 'Đà Lạt (Lâm Đồng)'
+  const descriptionValue = watch('description') || ''
+  const descriptionRef = useRef<HTMLTextAreaElement | null>(null)
+  const { ref: descRegisterRef, ...descField } = register('description')
   const [isCustomRegion, setIsCustomRegion] = useState(() => !PRESET_REGIONS.includes(currentRegion))
+
+  useEffect(() => {
+    const el = descriptionRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(240, Math.max(124, el.scrollHeight))}px`
+  }, [descriptionValue])
 
   const handleAiSuggestDescription = async () => {
     const currentName = getValues('name')?.trim()
@@ -162,6 +183,90 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
     } catch (err: any) {
       setAiError(getErrorMessage(err) || 'Không thể tạo mô tả AI lúc này. Vui lòng thử lại.')
     }
+  }
+
+  const buildRejectedErrorMessage = (rejectedItems: { name: string; reason: string }[]) => {
+    if (rejectedItems.length === 0) return null
+    return rejectedItems.length > 1
+      ? `Có ${rejectedItems.length} ảnh không đạt kiểm duyệt AI. Vui lòng xóa hoặc thay các ảnh viền đỏ bên dưới để tiếp tục.`
+      : `Có 1 ảnh không đạt kiểm duyệt AI (${rejectedItems[0].reason}). Vui lòng xóa ảnh viền đỏ bên dưới để tiếp tục.`
+  }
+
+  const syncRejectedBanner = (
+    images: SelectedProductImage[],
+    statuses: Record<string, ImageCheckStatus>,
+  ) => {
+    const rejectedItems = images
+      .filter((img) => statuses[img.id] === 'rejected')
+      .map((img) => ({
+        name: img.file.name,
+        reason: img.errorReason || 'Ảnh không hợp lệ',
+      }))
+    setAiError(buildRejectedErrorMessage(rejectedItems))
+  }
+
+  const moderateAndUploadItem = async (
+    item: SelectedProductImage,
+  ): Promise<{ ok: boolean; url?: string; reason?: string }> => {
+    if (!mountedRef.current) return { ok: false }
+    setImageStatuses((prev) => ({ ...prev, [item.id]: 'checking' }))
+
+    try {
+      const currentName = getValues('name')?.trim() || undefined
+      const currentCategoryId = getValues('categoryId')
+      const res = await uploadService.uploadImage(item.file, 'products', {
+        moderate: true,
+        productName: currentName,
+        categoryId: currentCategoryId,
+      })
+      const url = res.result?.url
+      if (!url) throw new Error('Không nhận được URL ảnh từ server')
+
+      if (!mountedRef.current || !selectedImagesRef.current.some((x) => x.id === item.id)) {
+        return { ok: false }
+      }
+
+      setSelectedImages((prev) =>
+        prev.map((x) => (x.id === item.id ? { ...x, uploadedUrl: url, errorReason: undefined } : x)),
+      )
+      setImageStatuses((prev) => {
+        const next: Record<string, ImageCheckStatus> = { ...prev, [item.id]: 'passed' }
+        syncRejectedBanner(selectedImagesRef.current, next)
+        return next
+      })
+      return { ok: true, url }
+    } catch (imgErr: any) {
+      const reason = mapUploadError(imgErr)
+      if (!mountedRef.current || !selectedImagesRef.current.some((x) => x.id === item.id)) {
+        return { ok: false, reason }
+      }
+      setSelectedImages((prev) =>
+        prev.map((x) => (x.id === item.id ? { ...x, uploadedUrl: undefined, errorReason: reason } : x)),
+      )
+      setImageStatuses((prev) => {
+        const next: Record<string, ImageCheckStatus> = { ...prev, [item.id]: 'rejected' }
+        const updatedList = selectedImagesRef.current.map((x) =>
+          x.id === item.id ? { ...x, errorReason: reason } : x,
+        )
+        syncRejectedBanner(updatedList, next)
+        return next
+      })
+      return { ok: false, reason }
+    }
+  }
+
+  const runPrecheckBatch = async (items: SelectedProductImage[]) => {
+    const CONCURRENCY = 3
+    let cursor = 0
+    const worker = async () => {
+      while (cursor < items.length) {
+        const current = items[cursor++]
+        if (!current || !mountedRef.current) return
+        if (!selectedImagesRef.current.some((x) => x.id === current.id)) continue
+        await moderateAndUploadItem(current)
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, items.length) }, () => worker()))
   }
 
   const addImageFiles = (fileList: FileList | File[]) => {
@@ -199,7 +304,17 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
     }
 
     if (accepted.length > 0) {
-      setSelectedImages((prev) => [...prev, ...accepted])
+      const nextImages = [...selectedImagesRef.current, ...accepted]
+      selectedImagesRef.current = nextImages
+      setSelectedImages(nextImages)
+      setImageStatuses((prev) => {
+        const next = { ...prev }
+        accepted.forEach((item) => {
+          next[item.id] = 'pending'
+        })
+        return next
+      })
+      void runPrecheckBatch(accepted)
     }
     if (errorsList.length > 0) {
       setAiError(`Một số ảnh chưa được thêm: ${errorsList.join('; ')}.`)
@@ -216,20 +331,49 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
   const handleRemoveImage = (index: number) => {
     setSelectedImages((prev) => {
       const target = prev[index]
+      const next = prev.filter((_, idx) => idx !== index)
+      selectedImagesRef.current = next
       if (target) {
         URL.revokeObjectURL(target.previewUrl)
         setImageStatuses((s) => {
           const copy = { ...s }
           delete copy[target.id]
+          syncRejectedBanner(next, copy)
           return copy
         })
       }
-      const next = prev.filter((_, idx) => idx !== index)
       if (index === primaryIndex || primaryIndex >= next.length) {
         setPrimaryIndex(0)
       } else if (index < primaryIndex) {
         setPrimaryIndex((curr) => Math.max(0, curr - 1))
       }
+      return next
+    })
+  }
+
+  const handleRemoveRejectedImages = () => {
+    setSelectedImages((prev) => {
+      const currentPrimaryId = prev[primaryIndex]?.id
+      const removedIds = new Set<string>()
+      const next = prev.filter((img) => {
+        if (imageStatuses[img.id] === 'rejected') {
+          URL.revokeObjectURL(img.previewUrl)
+          removedIds.add(img.id)
+          return false
+        }
+        return true
+      })
+      selectedImagesRef.current = next
+      setImageStatuses((s) => {
+        const copy = { ...s }
+        removedIds.forEach((id) => delete copy[id])
+        syncRejectedBanner(next, copy)
+        return copy
+      })
+      const nextPrimaryIdx = currentPrimaryId
+        ? next.findIndex((img) => img.id === currentPrimaryId)
+        : -1
+      setPrimaryIndex(nextPrimaryIdx >= 0 ? nextPrimaryIdx : 0)
       return next
     })
   }
@@ -262,12 +406,64 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
       return
     }
 
+    if (selectedImages.some((img) => imageStatuses[img.id] === 'checking')) {
+      setAiError('AI đang kiểm tra hình ảnh vừa chọn. Vui lòng đợi vài giây rồi thử lại.')
+      return
+    }
+
+    const preRejected = selectedImages
+      .filter((img) => imageStatuses[img.id] === 'rejected')
+      .map((img) => ({
+        name: img.file.name,
+        reason: img.errorReason || 'Ảnh không hợp lệ',
+      }))
+    if (preRejected.length > 0) {
+      setAiError(buildRejectedErrorMessage(preRejected))
+      return
+    }
+
     setSubmitting(true)
     setAiError(null)
     setUploadProgress(null)
 
     try {
-      // 1. Tạo bản ghi sản phẩm ở Backend (Trạng thái ban đầu PENDING)
+      // 1. Sắp xếp ảnh chính lên đầu; chỉ tải & kiểm duyệt những ảnh chưa có uploadedUrl
+      const orderedImages = [
+        selectedImages[primaryIndex] || selectedImages[0],
+        ...selectedImages.filter((_, idx) => idx !== primaryIndex),
+      ].filter(Boolean)
+
+      const resolvedUrls = new Map<string, string>()
+      for (const item of orderedImages) {
+        if (item.uploadedUrl) {
+          resolvedUrls.set(item.id, item.uploadedUrl)
+        }
+      }
+
+      const unverifiedImages = orderedImages.filter((item) => !resolvedUrls.has(item.id))
+      if (unverifiedImages.length > 0) {
+        const failedItems: { name: string; reason: string }[] = []
+        for (let i = 0; i < unverifiedImages.length; i++) {
+          const item = unverifiedImages[i]
+          setUploadProgress(`Đang tải & thẩm định AI ảnh ${i + 1}/${unverifiedImages.length}...`)
+          const checkRes = await moderateAndUploadItem(item)
+          if (checkRes.ok && checkRes.url) {
+            resolvedUrls.set(item.id, checkRes.url)
+          } else {
+            failedItems.push({
+              name: item.file.name,
+              reason: checkRes.reason || 'Ảnh không hợp lệ',
+            })
+          }
+        }
+        if (failedItems.length > 0) {
+          setAiError(buildRejectedErrorMessage(failedItems))
+          return
+        }
+      }
+
+      // 2. Tất cả ảnh đã qua kiểm duyệt -> mới tạo bản ghi sản phẩm ở Backend (tránh tạo/xóa rác)
+      setUploadProgress('Đang khởi tạo nông sản...')
       const res = await createMutation.mutateAsync({
         productName: values.name,
         categoryId: values.categoryId,
@@ -282,31 +478,20 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
 
       const newProductId = res.result?.productId ?? res.result?.id
 
-      // 2. Sắp xếp ảnh chính lên đầu để thẩm định AI trước, sau đó tải tuần tự các ảnh còn lại
-      const orderedImages = [
-        selectedImages[primaryIndex] || selectedImages[0],
-        ...selectedImages.filter((_, idx) => idx !== primaryIndex),
-      ].filter(Boolean)
-
       let uploadedCount = 0
       let primarySucceeded = false
       const failedImages: string[] = []
 
       if (newProductId) {
-        const initialStatuses: Record<string, ImageCheckStatus> = {}
-        orderedImages.forEach((img) => {
-          initialStatuses[img.id] = 'pending'
-        })
-        setImageStatuses(initialStatuses)
-
         for (let i = 0; i < orderedImages.length; i++) {
           const item = orderedImages[i]
-          setUploadProgress(`Đang tải & thẩm định AI ảnh ${i + 1}/${orderedImages.length}...`)
-          setImageStatuses((prev) => ({ ...prev, [item.id]: 'checking' }))
+          const cachedUrl = resolvedUrls.get(item.id)
+          setUploadProgress(`Đang lưu ảnh nông sản ${i + 1}/${orderedImages.length}...`)
           try {
             await uploadImageMutation.mutateAsync({
               productId: newProductId,
               file: item.file,
+              uploadedUrl: cachedUrl,
               isPrimary: i === 0,
               displayOrder: i,
             })
@@ -317,7 +502,6 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
             setImageStatuses((prev) => ({ ...prev, [item.id]: 'rejected' }))
             const reason = mapUploadError(imgErr)
             failedImages.push(`${item.file.name} (${reason})`)
-            // Nếu ảnh đại diện chính bị từ chối ngay đầu tiên -> rollback ngay
             if (i === 0) {
               break
             }
@@ -332,8 +516,8 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
           }
           setAiError(
             failedImages.length > 1
-              ? `❌ Có ${failedImages.length} ảnh bị AI từ chối: ${failedImages.join(' · ')}. Vui lòng xóa hoặc thay bằng ảnh nông sản hợp lệ rồi thử lại.`
-              : `❌ Ảnh bị từ chối: ${failedImages[0] || 'Vui lòng chọn ảnh nông sản rõ nét hơn.'}`,
+              ? `Có ${failedImages.length} ảnh không đạt kiểm duyệt AI. Vui lòng xóa hoặc thay các ảnh viền đỏ bên dưới rồi thử lại.`
+              : `Có 1 ảnh không đạt kiểm duyệt AI. Vui lòng xóa hoặc thay bằng ảnh nông sản rõ nét hơn.`,
           )
           return
         }
@@ -375,6 +559,9 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
     }
   }
 
+  const hasCheckingImages = selectedImages.some((img) => imageStatuses[img.id] === 'checking')
+  const rejectedCount = selectedImages.filter((img) => imageStatuses[img.id] === 'rejected').length
+  const hasRejectedImages = rejectedCount > 0
   const isBusy = submitting || createMutation.isPending
   const heroImage = selectedImages[primaryIndex] || selectedImages[0]
 
@@ -417,9 +604,20 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
           <div className="flex-1 overflow-y-auto p-6 custom-scrollbar space-y-4">
             {/* AI Error Alert */}
             {aiError && (
-              <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold flex items-start gap-2">
-                <AlertCircle size={16} className="text-rose-600 shrink-0 mt-0.5" />
-                <span>{aiError}</span>
+              <div className="px-3.5 py-2.5 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold flex items-center justify-between gap-3">
+                <div className="flex items-start gap-2 min-w-0">
+                  <AlertCircle size={16} className="text-rose-600 shrink-0 mt-0.5" />
+                  <span className="leading-relaxed break-words">{aiError}</span>
+                </div>
+                {hasRejectedImages && !isBusy && (
+                  <button
+                    type="button"
+                    onClick={handleRemoveRejectedImages}
+                    className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold shrink-0 whitespace-nowrap transition-colors cursor-pointer"
+                  >
+                    {rejectedCount > 1 ? `Xóa ${rejectedCount} ảnh lỗi` : 'Xóa ảnh lỗi'}
+                  </button>
+                )}
               </div>
             )}
 
@@ -533,7 +731,13 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
                           <div
                             key={item.id}
                             onClick={() => !isBusy && setPrimaryIndex(idx)}
-                            title={isPrimary ? 'Đang là ảnh chính' : 'Nhấn để đặt làm ảnh chính'}
+                            title={
+                              item.errorReason
+                                ? `${item.file.name} — ${item.errorReason}`
+                                : isPrimary
+                                  ? 'Đang là ảnh chính'
+                                  : 'Nhấn để đặt làm ảnh chính'
+                            }
                             className={`relative aspect-square rounded-xl overflow-hidden border-2 bg-[#f4f7f1] transition-all ${
                               !isBusy ? 'cursor-pointer' : ''
                             } ${
@@ -762,10 +966,17 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="product-desc" className="text-xs font-bold text-[#353d2f]">
-                Mô tả nguồn gốc &amp; chất lượng
-              </label>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <div className="flex items-center gap-2">
+                <label htmlFor="product-desc" className="text-xs font-bold text-[#353d2f]">
+                  Mô tả nguồn gốc &amp; chất lượng
+                </label>
+                {descriptionValue.length > 0 && (
+                  <span className="text-[11px] font-medium text-[#737c6e] tabular-nums">
+                    {descriptionValue.length} ký tự
+                  </span>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={handleAiSuggestDescription}
@@ -782,19 +993,24 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
             </div>
             <textarea
               id="product-desc"
-              rows={2}
-              {...register('description')}
+              rows={5}
+              {...descField}
+              ref={(el) => {
+                descRegisterRef(el)
+                descriptionRef.current = el
+              }}
               placeholder="VD: Nông sản thu hoạch sáng nay tại vườn hữu cơ, vỏ hơi đốm nhẹ nhưng ruột giòn ngọt..."
-              className={INPUT_CLASS}
+              className={`${INPUT_CLASS} min-h-[124px] max-h-[240px] resize-y leading-relaxed`}
             />
             {isAiGenerated && (
-              <div className="mt-2 p-2.5 rounded-xl bg-amber-50/90 border border-amber-200/80 text-amber-800 text-[11px] flex items-start justify-between gap-2 shadow-sm animate-fadeIn">
-                <div className="flex-1 leading-relaxed">
-                  <span className="font-bold text-amber-900">Lưu ý xác minh:</span> Nội dung mô tả được gợi ý tự động bởi Trợ lý AI. Vui lòng rà soát và điều chỉnh lại thông tin (vùng trồng, quy cách, chất lượng...) cho đúng thực tế nông sản của bạn trước khi xác nhận đăng bán.
-                </div>
+              <div className="mt-1.5 px-3 py-1.5 rounded-xl bg-amber-50/90 border border-amber-200/80 text-amber-800 text-[11px] flex items-center justify-between gap-2 animate-fadeIn">
+                <p className="flex-1 truncate" title="Nội dung do AI gợi ý. Vui lòng kiểm tra lại cho đúng thực tế trước khi đăng.">
+                  <span className="font-bold text-amber-900">Gợi ý bởi AI</span> — Vui lòng kiểm tra lại thông tin cho đúng thực tế trước khi đăng.
+                </p>
                 <button
                   type="button"
                   onClick={() => setIsAiGenerated(false)}
+                  aria-label="Đóng thông báo"
                   className="text-amber-500 hover:text-amber-800 font-bold px-1 cursor-pointer transition-colors shrink-0"
                   title="Đóng thông báo"
                 >
@@ -810,8 +1026,17 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
 
           {/* Fixed Footer */}
           <div className="px-6 py-4 border-t border-[#f1f4ed] bg-[#fafcf9] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
-            <p className="text-[11px] text-[#737c6e] font-medium">
-              {uploadProgress || 'Ảnh chính đạt kiểm duyệt AI sẽ đưa nông sản vào hàng Chờ duyệt.'}
+            <p
+              className={`text-[11px] font-medium ${
+                hasRejectedImages ? 'text-rose-600 font-semibold' : 'text-[#737c6e]'
+              }`}
+            >
+              {uploadProgress ||
+                (hasCheckingImages
+                  ? 'Đang kiểm duyệt AI cho các ảnh vừa chọn...'
+                  : hasRejectedImages
+                    ? `Còn ${rejectedCount} ảnh không đạt. Hãy xóa ảnh bị từ chối để tiếp tục đăng bán.`
+                    : 'Ảnh chính đạt kiểm duyệt AI sẽ đưa nông sản vào hàng Chờ duyệt.')}
             </p>
             <div className="flex items-center justify-end gap-2.5 shrink-0">
               <button
@@ -824,11 +1049,13 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
               </button>
               <button
                 type="submit"
-                disabled={isBusy}
-                className="px-5 py-2.5 rounded-xl bg-[#326318] hover:bg-[#254b12] text-white font-black text-xs uppercase tracking-wider transition-all shadow-md cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+                disabled={isBusy || hasCheckingImages || hasRejectedImages}
+                className="px-5 py-2.5 rounded-xl bg-[#326318] hover:bg-[#254b12] text-white font-black text-xs uppercase tracking-wider transition-all shadow-md cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#326318]"
               >
-                {isBusy && <Loader2 size={15} className="animate-spin" />}
-                <span>{uploadProgress || 'Đăng Bán Nông Sản'}</span>
+                {(isBusy || hasCheckingImages) && <Loader2 size={15} className="animate-spin" />}
+                <span>
+                  {uploadProgress || (hasCheckingImages ? 'Đang kiểm tra ảnh...' : 'Đăng Bán Nông Sản')}
+                </span>
               </button>
             </div>
           </div>

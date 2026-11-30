@@ -61,7 +61,7 @@ function Body({ s, viewer }: { s: OrderSettlementResponse; viewer: 'SHOP' | 'SHI
           {s.platformFreeshipDiscount > 0 && (
             <Row label="Freeship sàn (sàn bù cho shipper)" value={formatVnd(s.platformFreeshipDiscount)} />
           )}
-          <Row label={`Phí dịch vụ shipper ${pct(s.shipperFeeRate)}`} value={formatVnd(-s.shipperFee)} tone="minus" />
+          <Row label={`Phí dịch vụ giao hàng ${pct(s.shipperFeeRate)}`} value={formatVnd(-s.shipperFee)} tone="minus" />
           <Row
             label={s.shipper?.name ? `Shipper nhận (${s.shipper.name})` : 'Shipper nhận'}
             value={formatVnd(s.shipperReceive)}

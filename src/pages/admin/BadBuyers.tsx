@@ -25,11 +25,30 @@ import { userService } from '@/services'
 import { useFetchUser, useSetUserActive, useUsersByRole } from '@/features/user'
 import Pagination, { PageInfo } from '@/components/ui/Pagination'
 import { globalShowAlert, globalShowConfirm } from '@/components/common/Popup'
-import { getErrorMessage } from '@/utils'
+import { getErrorMessage, ENV } from '@/utils'
 
 const PAGE_SIZE = 10
 
 const BUYER_ROLES = ['BUYER']
+
+// Chuẩn hóa URL hình ảnh
+const formatImageUrl = (path?: string | null): string | null => {
+  if (!path) return null
+  const trimmed = path.trim()
+  if (!trimmed) return null
+  if (
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('data:image/') ||
+    trimmed.startsWith('blob:')
+  ) {
+    return trimmed
+  }
+  if (trimmed.includes('/') || trimmed.includes('.')) {
+    return `${ENV.API_ORIGIN}/${trimmed.replace(/^\//, '')}`
+  }
+  return null
+}
 
 const BadBuyers: React.FC = () => {
   const [page, setPage] = useState(0)
@@ -333,11 +352,26 @@ const BadBuyers: React.FC = () => {
                         {/* Người dùng: Avatar + Tên + Email (chữ thường) */}
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-3.5">
-                            <div className="size-10 bg-gray-100 rounded-full flex items-center justify-center text-gray-400 shrink-0">
-                              {isBlocked ? (
-                                <Lock className="size-4 text-red-500" />
-                              ) : (
-                                <User className="size-4 text-gray-400" />
+                            <div className="relative shrink-0">
+                              <img
+                                src={
+                                  formatImageUrl(user.avatar || user.logoUrl) ||
+                                  `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                                    user.fullName || user.username || 'Buyer',
+                                  )}&background=2563eb&color=fff&bold=true`
+                                }
+                                alt={user.fullName || 'Buyer'}
+                                className="size-10 rounded-full object-cover border border-gray-200 shadow-2xs bg-gray-50"
+                                onError={(e) => {
+                                  e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                                    user.fullName || user.username || 'Buyer',
+                                  )}&background=2563eb&color=fff&bold=true`
+                                }}
+                              />
+                              {isBlocked && (
+                                <div className="absolute -bottom-1 -right-1 size-4 bg-red-600 rounded-full flex items-center justify-center text-white border-2 border-white shadow-xs">
+                                  <Lock className="size-2.5" />
+                                </div>
                               )}
                             </div>
                             <div className="min-w-0">
@@ -577,11 +611,26 @@ const BadBuyers: React.FC = () => {
                   {/* Header */}
                   <div className="p-10 border-b border-gray-100">
                     <div className="flex items-center gap-6">
-                      <div className="size-20 rounded-3xl bg-blue-50 flex items-center justify-center text-blue-600 flex-shrink-0">
-                        {selectedBuyer.lockedAt != null || selectedBuyer.status === 'INACTIVE' ? (
-                          <Lock className="size-9 text-red-500" />
-                        ) : (
-                          <User className="size-10 text-blue-600" />
+                      <div className="relative shrink-0">
+                        <img
+                          src={
+                            formatImageUrl(selectedBuyer.avatar || selectedBuyer.logoUrl) ||
+                            `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                              selectedBuyer.fullName || selectedBuyer.username || 'Buyer',
+                            )}&background=2563eb&color=fff&bold=true`
+                          }
+                          alt={selectedBuyer.fullName || 'Buyer'}
+                          className="size-20 rounded-3xl object-cover shadow-sm border border-gray-200 bg-gray-50"
+                          onError={(e) => {
+                            e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                              selectedBuyer.fullName || selectedBuyer.username || 'Buyer',
+                            )}&background=2563eb&color=fff&bold=true`
+                          }}
+                        />
+                        {(selectedBuyer.lockedAt != null || selectedBuyer.status === 'INACTIVE') && (
+                          <div className="absolute -bottom-1.5 -right-1.5 size-7 bg-red-600 rounded-xl flex items-center justify-center text-white border-2 border-white shadow-xs">
+                            <Lock className="size-3.5" />
+                          </div>
                         )}
                       </div>
                       <div>
