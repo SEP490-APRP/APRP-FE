@@ -1,17 +1,12 @@
 import React from 'react'
-import { Sparkles, MessageCircle } from 'lucide-react'
+import { Sparkles } from 'lucide-react'
 import { useChatbotStore } from '../stores/useChatbotStore'
 import { ChatbotWindow } from './ChatbotWindow'
-import { useUiStore } from '@/stores'
 
 export const ChatbotFloatingWidget: React.FC = () => {
   const isOpen = useChatbotStore((s) => s.isOpen)
   const toggleOpen = useChatbotStore((s) => s.toggleOpen)
   const unreadCount = useChatbotStore((s) => s.unreadCount)
-
-  const cartOpen = useUiStore((s) => s.cartOpen)
-  const cartMinimized = useUiStore((s) => s.cartMinimized)
-  const isCartDrawerActive = cartOpen && !cartMinimized
 
   return (
     <>
@@ -22,9 +17,7 @@ export const ChatbotFloatingWidget: React.FC = () => {
       {!isOpen && (
         <aside
           aria-label="Trợ lý AI CapNong Copilot"
-          className={`fixed z-50 flex flex-col items-end select-none pointer-events-auto transition-all duration-300 ease-in-out ${
-            isCartDrawerActive ? 'hidden md:flex right-5 md:right-[416px]' : 'right-5'
-          } bottom-[86px]`}
+          className="fixed right-5 bottom-[86px] z-50 flex flex-col items-end select-none pointer-events-auto transition-all duration-300 ease-in-out"
         >
           <button
             type="button"

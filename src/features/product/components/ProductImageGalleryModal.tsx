@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   X,
   Upload,
@@ -136,7 +137,7 @@ export function ProductImageGalleryModal({
   const handleDelete = async (imageId: number) => {
     const isLastImage = images.length === 1
     const confirmMsg = isLastImage
-      ? '⚠️ Đây là bức ảnh cuối cùng của sản phẩm. Nếu bạn xóa, sản phẩm sẽ tự động chuyển sang trạng thái Tạm ngưng (INACTIVE) cho đến khi bổ sung ảnh mới. Bạn có chắc muốn xóa?'
+      ? 'Xóa ảnh cuối sẽ tạm ngưng sản phẩm cho đến khi bạn thêm ảnh mới. Bạn có chắc muốn xóa?'
       : 'Bạn có chắc muốn xóa ảnh này khỏi gallery sản phẩm?'
 
     const confirmed = await globalShowConfirm(
@@ -155,8 +156,8 @@ export function ProductImageGalleryModal({
     }
   }
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
       <div className="bg-white rounded-[32px] max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-[#e2dcce] relative max-h-[90vh] flex flex-col">
         {/* Close Button */}
         <button
@@ -406,6 +407,7 @@ export function ProductImageGalleryModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

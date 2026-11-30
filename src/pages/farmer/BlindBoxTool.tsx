@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, type FormEvent } from 'react'
+import React, { useState, useRef, useEffect, useMemo, type FormEvent } from 'react'
 import { X, Sparkles, Loader2, Upload } from 'lucide-react'
 import { useAiSuggestDescription } from '@/features/product'
 import { useMyProducts } from '@/features/product/hooks/useProductQueries'
@@ -61,10 +61,10 @@ export default function BlindBoxTool({ initialBox: rawInitialBox, onAddBox, onCl
   const [isAiGenerated, setIsAiGenerated] = useState(false)
 
   // Danh sách nông sản thành phần trong túi mù
+  const initialRawItems = initialBox?.items || initialBox?.rawBox?.items
   const [selectedItems, setSelectedItems] = useState<SelectedMysteryProduct[]>(() => {
-    const rawItems = initialBox?.items || initialBox?.rawBox?.items
-    if (Array.isArray(rawItems)) {
-      return rawItems.map((it: any) => ({
+    if (Array.isArray(initialRawItems)) {
+      return initialRawItems.map((it: any) => ({
         productId: Number(it.productId),
         productName: it.productName || `Sản phẩm #${it.productId}`,
         unit: it.unit || 'kg',
@@ -75,15 +75,47 @@ export default function BlindBoxTool({ initialBox: rawInitialBox, onAddBox, onCl
     }
     return []
   })
+  // Snapshot túi cũ (số lượng phát hành, đã bán, nguyên liệu gốc) để tính chính xác phần kho sẽ hoàn lại khi sửa
+  const [originalBoxMeta, setOriginalBoxMeta] = useState<{
+    totalQuantity: number
+    soldQuantity: number
+    items: { productId: number; quantity: number }[]
+  }>(() => ({
+    totalQuantity: Number(
+      initialBox?.totalQuantity ?? initialBox?.rawBox?.totalQuantity ?? initialBox?.stockQuantity ?? initialBox?.stock ?? 0,
+    ),
+    soldQuantity: Number(initialBox?.soldQuantity ?? initialBox?.rawBox?.soldQuantity ?? 0),
+    items: Array.isArray(initialRawItems)
+      ? initialRawItems.map((it: any) => ({
+          productId: Number(it.productId),
+          quantity: Number(it.productQuantity || it.quantity || 1),
+        }))
+      : [],
+  }))
   const [itemSearch, setItemSearch] = useState('')
 
-  // Lấy danh sách nông sản đang bán trong kho của nhà vườn (hỗ trợ tìm kiếm & tải tối đa 100 mặt hàng)
+  // Lấy danh sách nông sản đang bán trong kho của nhà vườn (lọc client-side mượt, không spam API khi gõ)
   const { data: myProductsData, isLoading: isLoadingProducts } = useMyProducts({
     status: 'ACTIVE',
-    keyword: itemSearch.trim() !== '' ? itemSearch.trim() : undefined,
     size: 100,
   })
   const availableProducts = myProductsData?.content || []
+
+  const filteredProducts = useMemo(() => {
+    const raw = itemSearch.trim().toLowerCase()
+    if (!raw) return availableProducts
+    const norm = (s: string) =>
+      s
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+    const normQuery = norm(raw)
+    return availableProducts.filter((p) => {
+      const name = p.productName || ''
+      return name.toLowerCase().includes(raw) || norm(name).includes(normQuery)
+    })
+  }, [availableProducts, itemSearch])
 
   // Hooks
   const aiSuggestMutation = useAiSuggestDescription()
@@ -118,6 +150,14 @@ export default function BlindBoxTool({ initialBox: rawInitialBox, onAddBox, onCl
               price: Number(it.sellingPrice ?? it.price ?? 0),
             })),
           )
+          setOriginalBoxMeta({
+            totalQuantity: Number(detail.totalQuantity ?? originalBoxMeta.totalQuantity),
+            soldQuantity: Number(detail.soldQuantity ?? originalBoxMeta.soldQuantity),
+            items: detail.items.map((it: any) => ({
+              productId: Number(it.productId),
+              quantity: Number(it.productQuantity || it.quantity || 1),
+            })),
+          })
         }
       })
       .catch((err) => {
@@ -299,26 +339,35 @@ export default function BlindBoxTool({ initialBox: rawInitialBox, onAddBox, onCl
     }
 
     if (isEditMode && boxId > 0) {
-      const soldQty = Number(initialBox?.soldQuantity ?? initialBox?.rawBox?.soldQuantity ?? 0)
+      const soldQty = originalBoxMeta.soldQuantity
       if (numTotalQty < soldQty) {
         setFormError(`Tổng số lượng phát hành không được nhỏ hơn số đã bán (${soldQty} hộp)!`)
         return
       }
-      const oldTotalQty = Number(
-        initialBox?.stockQuantity ?? initialBox?.totalQuantity ?? initialBox?.stock ?? 0,
-      )
-      const delta = numTotalQty - oldTotalQty
-      if (delta > 0) {
-        for (const item of selectedItems) {
-          const extraNeeded = item.quantity * delta
-          if (item.stockAvailable < extraNeeded) {
-            setFormError(
-              `Nông sản "${item.productName}" không đủ tồn kho để tăng thêm ${delta} hộp (cần thêm ${extraNeeded} ${item.unit}, hiện còn ${item.stockAvailable} ${item.unit})!`,
-            )
-            return
-          }
+      if (selectedItems.length === 0) {
+        setFormError('Vui lòng chọn ít nhất 1 loại nông sản thành phần đóng vào túi mù!')
+        return
+      }
+
+      const oldUnsold = Math.max(0, originalBoxMeta.totalQuantity - soldQty)
+      const newUnsold = Math.max(0, numTotalQty - soldQty)
+      for (const item of selectedItems) {
+        const oldItem = originalBoxMeta.items.find((it) => it.productId === item.productId)
+        const heldByOldBox = oldItem ? oldItem.quantity * oldUnsold : 0
+        const effectiveStock = item.stockAvailable + heldByOldBox
+        const needed = item.quantity * newUnsold
+        if (effectiveStock < needed) {
+          setFormError(
+            `Nông sản "${item.productName}" không đủ tồn kho (cần ${needed} ${item.unit}, khả dụng ${effectiveStock} ${item.unit})!`,
+          )
+          return
         }
       }
+
+      const itemsPayload: ProductMysteryItemRequest[] = selectedItems.map((item) => ({
+        productId: item.productId,
+        productQuantity: item.quantity,
+      }))
 
       try {
         await updateMysteryBoxMutation.mutateAsync({
@@ -330,6 +379,7 @@ export default function BlindBoxTool({ initialBox: rawInitialBox, onAddBox, onCl
             description: description.trim() || undefined,
             note: note.trim() || undefined,
             imageUrl: imageUrl.trim() || undefined,
+            items: itemsPayload,
           },
         })
         onInfo?.(`Đã cập nhật Túi Mù: ${name.trim()}`)
@@ -571,114 +621,107 @@ export default function BlindBoxTool({ initialBox: rawInitialBox, onAddBox, onCl
               </span>
             </div>
 
-            {isEditMode ? (
-              <div className="space-y-2">
-                <div className="border border-[#e2e8dc] rounded-xl p-2.5 divide-y divide-[#f1f4ed] bg-[#fafcf9]">
-                  {selectedItems.length === 0 ? (
-                    <p className="text-[11px] text-[#7e8779] py-2 text-center">
-                      Đang tải thành phần túi mù...
-                    </p>
-                  ) : (
-                    selectedItems.map((item) => (
-                      <div key={item.productId} className="py-1.5 flex items-center justify-between gap-2 px-1">
-                        <span className="font-bold text-[#1c2216] truncate">{item.productName}</span>
-                        <span className="text-[11px] font-bold text-[#8a4e1d] shrink-0">
-                          {item.quantity} {item.unit}/hộp
-                        </span>
-                      </div>
-                    ))
-                  )}
-                </div>
-                <p className="text-[10px] text-[#7e8779]">
-                  Thành phần nông sản bên trong túi mù được giữ cố định sau khi tạo; bạn có thể sửa giá, mô tả, ảnh và số lượng hộp phát hành.
-                </p>
+            {/* Ô tìm kiếm nhanh nông sản trong kho */}
+            <div className="mb-2">
+              <input
+                type="text"
+                placeholder="Tìm nhanh nông sản theo tên..."
+                value={itemSearch}
+                onChange={(e) => setItemSearch(e.target.value)}
+                className="w-full px-3 py-1.5 rounded-xl bg-[#f4f7f1] border border-transparent focus:border-[#326318] focus:bg-white text-xs outline-none transition-colors"
+              />
+            </div>
+
+            {isLoadingProducts ? (
+              <div className="p-4 text-center text-gray-400 bg-[#f4f7f1] rounded-xl">
+                Đang tải danh sách nông sản trong kho...
+              </div>
+            ) : availableProducts.length === 0 ? (
+              <div className="p-3 text-center text-gray-500 bg-[#fdf5eb] border border-[#f5ddbd] rounded-xl text-[11px]">
+                Kho chưa có nông sản nào đang bán để đóng gói. Vui lòng đăng bán nông sản trước!
+              </div>
+            ) : filteredProducts.length === 0 ? (
+              <div className="p-3 text-center text-gray-500 bg-[#f4f7f1] border border-[#e2e8dc] rounded-xl text-[11px]">
+                Không tìm thấy nông sản nào khớp với &ldquo;{itemSearch.trim()}&rdquo;.
               </div>
             ) : (
-              <>
-                {/* Ô tìm kiếm nhanh nông sản trong kho */}
-                <div className="mb-2">
-                  <input
-                    type="text"
-                    placeholder="Tìm nhanh nông sản theo tên..."
-                    value={itemSearch}
-                    onChange={(e) => setItemSearch(e.target.value)}
-                    className="w-full px-3 py-1.5 rounded-xl bg-[#f4f7f1] border border-transparent focus:border-[#326318] focus:bg-white text-xs outline-none transition-colors"
-                  />
-                </div>
+              <div className="max-h-40 overflow-y-auto border border-[#e2e8dc] rounded-xl p-2 divide-y divide-[#f1f4ed] bg-[#fafcf9]">
+                {filteredProducts.map((p) => {
+                  const pId = p.productId || p.id
+                  const isSelected = selectedItems.some((item) => item.productId === pId)
+                  const currentItem = selectedItems.find((item) => item.productId === pId)
+                  const unitStr = p.unit || 'kg'
+                  const availStock = p.stockQuantity ?? 0
+                  const itemPrice = Number(p.sellingPrice ?? p.price ?? 0)
+                  const oldUnsold = isEditMode
+                    ? Math.max(0, originalBoxMeta.totalQuantity - originalBoxMeta.soldQuantity)
+                    : 0
+                  const oldItem = isEditMode
+                    ? originalBoxMeta.items.find((it) => it.productId === pId)
+                    : undefined
+                  const effectiveStock = availStock + (oldItem ? oldItem.quantity * oldUnsold : 0)
+                  const activeBoxCount = isEditMode
+                    ? Math.max(0, (Number(stock) || 0) - originalBoxMeta.soldQuantity)
+                    : Number(stock) || 1
+                  const totalNeeded = (currentItem?.quantity || 1) * activeBoxCount
+                  const isOverStock = isSelected && effectiveStock < totalNeeded
 
-                {isLoadingProducts ? (
-                  <div className="p-4 text-center text-gray-400 bg-[#f4f7f1] rounded-xl">
-                    Đang tải danh sách nông sản trong kho...
-                  </div>
-                ) : availableProducts.length === 0 ? (
-                  <div className="p-3 text-center text-gray-500 bg-[#fdf5eb] border border-[#f5ddbd] rounded-xl text-[11px]">
-                    Kho chưa có nông sản nào đang bán để đóng gói. Vui lòng đăng bán nông sản trước!
-                  </div>
-                ) : (
-                  <div className="max-h-40 overflow-y-auto border border-[#e2e8dc] rounded-xl p-2 divide-y divide-[#f1f4ed] bg-[#fafcf9]">
-                    {availableProducts.map((p) => {
-                      const pId = p.productId || p.id
-                      const isSelected = selectedItems.some((item) => item.productId === pId)
-                      const currentItem = selectedItems.find((item) => item.productId === pId)
-                      const unitStr = p.unit || 'kg'
-                      const availStock = p.stockQuantity ?? 0
-                      const itemPrice = Number(p.sellingPrice ?? p.price ?? 0)
-                      const totalNeeded = (currentItem?.quantity || 1) * (Number(stock) || 1)
-                      const isOverStock = isSelected && availStock < totalNeeded
-
-                      return (
-                        <div
-                          key={pId}
-                          className="py-2 flex items-center justify-between gap-2 px-1 hover:bg-white rounded-lg transition-colors"
-                        >
-                          <label className="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
-                            <input
-                              type="checkbox"
-                              checked={isSelected}
-                              onChange={() =>
-                                handleToggleProduct(pId, p.productName, unitStr, availStock, itemPrice)
-                              }
-                              className="w-4 h-4 rounded text-[#8a4e1d] accent-[#8a4e1d] cursor-pointer"
-                            />
-                            <div className="min-w-0">
-                              <p className="font-bold text-[#1c2216] truncate">{p.productName}</p>
-                              <p className="text-[10px] text-[#7e8779]">
-                                Tồn kho: {availStock} {unitStr}
-                                {itemPrice > 0 && (
-                                  <span className="text-[#8a4e1d] font-semibold ml-1.5">
-                                    • {itemPrice.toLocaleString('vi-VN')} đ/{unitStr}
-                                  </span>
-                                )}
-                                {isOverStock && (
-                                  <span className="text-red-600 font-bold ml-1.5">
-                                    (Thiếu: cần {totalNeeded} {unitStr})
-                                  </span>
-                                )}
-                              </p>
-                            </div>
-                          </label>
-
-                          {isSelected && (
-                            <div className="flex items-center gap-1 shrink-0">
-                              <span className="text-[10px] text-[#5b6454]">SL/hộp:</span>
-                              <input
-                                type="number"
-                                min={1}
-                                value={currentItem?.quantity || 1}
-                                onChange={(e) =>
-                                  handleQuantityChange(pId, Math.max(1, Number(e.target.value) || 1))
-                                }
-                                className="w-14 px-2 py-1 bg-white border border-[#cae4e7] rounded-lg text-center font-bold text-xs outline-none"
-                              />
-                              <span className="text-[10px] text-[#7e8779]">{unitStr}</span>
-                            </div>
-                          )}
+                  return (
+                    <div
+                      key={pId}
+                      className="py-2 flex items-center justify-between gap-2 px-1 hover:bg-white rounded-lg transition-colors"
+                    >
+                      <label className="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() =>
+                            handleToggleProduct(pId, p.productName, unitStr, availStock, itemPrice)
+                          }
+                          className="w-4 h-4 rounded text-[#8a4e1d] accent-[#8a4e1d] cursor-pointer"
+                        />
+                        <div className="min-w-0">
+                          <p className="font-bold text-[#1c2216] truncate">{p.productName}</p>
+                          <p className="text-[10px] text-[#7e8779]">
+                            Tồn kho: {availStock} {unitStr}
+                            {itemPrice > 0 && (
+                              <span className="text-[#8a4e1d] font-semibold ml-1.5">
+                                • {itemPrice.toLocaleString('vi-VN')} đ/{unitStr}
+                              </span>
+                            )}
+                            {isOverStock && (
+                              <span className="text-red-600 font-bold ml-1.5">
+                                (Thiếu: cần {totalNeeded} {unitStr})
+                              </span>
+                            )}
+                          </p>
                         </div>
-                      )
-                    })}
-                  </div>
-                )}
-              </>
+                      </label>
+
+                      {isSelected && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <span className="text-[10px] text-[#5b6454]">SL/hộp:</span>
+                          <input
+                            type="number"
+                            min={1}
+                            value={currentItem?.quantity || 1}
+                            onChange={(e) =>
+                              handleQuantityChange(pId, Math.max(1, Number(e.target.value) || 1))
+                            }
+                            className="w-14 px-2 py-1 bg-white border border-[#cae4e7] rounded-lg text-center font-bold text-xs outline-none"
+                          />
+                          <span className="text-[10px] text-[#7e8779]">{unitStr}</span>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+            {isEditMode && originalBoxMeta.soldQuantity > 0 && (
+              <p className="text-[10px] text-[#7e8779] mt-1">
+                Đã bán {originalBoxMeta.soldQuantity} hộp — thay đổi thành phần và số lượng sẽ tính tồn kho cho phần hộp chưa bán.
+              </p>
             )}
           </div>
 
@@ -754,24 +797,25 @@ export default function BlindBoxTool({ initialBox: rawInitialBox, onAddBox, onCl
             </div>
 
             <textarea
-              rows={3}
+              rows={5}
               maxLength={500}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Trải nghiệm hộp quà bí ẩn gồm các loại nông sản tươi ngon theo mùa được thu hoạch trực tiếp tại vườn..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#f4f7f1] border border-transparent focus:border-[#8a4e1d] focus:bg-white text-xs text-[#1e2319] outline-none resize-none"
+              className="w-full min-h-[124px] max-h-[240px] px-3.5 py-2.5 rounded-xl bg-[#f4f7f1] border border-transparent focus:border-[#8a4e1d] focus:bg-white text-xs text-[#1e2319] leading-relaxed outline-none resize-y"
             />
-            <p className="text-[10px] text-gray-400 text-right mt-0.5">
+            <p className="text-[10px] text-gray-400 text-right mt-0.5 tabular-nums">
               {description.length}/500 ký tự
             </p>
             {isAiGenerated && (
-              <div className="mt-2 p-2.5 rounded-xl bg-amber-50/90 border border-amber-200/80 text-amber-800 text-[11px] flex items-start justify-between gap-2 shadow-sm animate-fadeIn">
-                <div className="flex-1 leading-relaxed">
-                  <span className="font-bold text-amber-900">Lưu ý xác minh:</span> Nội dung mô tả túi mù được gợi ý tự động bởi Trợ lý AI. Vui lòng rà soát và điều chỉnh lại thông tin cho phù hợp với nông sản thực tế trước khi xác nhận.
-                </div>
+              <div className="mt-1.5 px-3 py-1.5 rounded-xl bg-amber-50/90 border border-amber-200/80 text-amber-800 text-[11px] flex items-center justify-between gap-2 animate-fadeIn">
+                <p className="flex-1 truncate" title="Nội dung do AI gợi ý. Vui lòng kiểm tra lại thông tin cho đúng thực tế trước khi xác nhận.">
+                  <span className="font-bold text-amber-900">Gợi ý bởi AI</span> — Vui lòng kiểm tra lại thông tin cho đúng thực tế trước khi xác nhận.
+                </p>
                 <button
                   type="button"
                   onClick={() => setIsAiGenerated(false)}
+                  aria-label="Đóng thông báo"
                   className="text-amber-500 hover:text-amber-800 font-bold px-1 cursor-pointer transition-colors shrink-0"
                   title="Đóng thông báo"
                 >

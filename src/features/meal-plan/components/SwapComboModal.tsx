@@ -22,10 +22,9 @@ const MEAL_FILTERS: { key: string; label: string }[] = [
 
 const REGION_FILTERS: { key: string; label: string }[] = [
   { key: 'ALL', label: 'Tất cả vùng miền' },
-  { key: 'MIEN_NAM', label: '🌴 Nam Bộ' },
-  { key: 'MIEN_BAC', label: '🏮 Bắc Bộ' },
+  { key: 'MIEN_BAC', label: '🏮 Miền Bắc' },
   { key: 'MIEN_TRUNG', label: '🌶️ Miền Trung' },
-  { key: 'DA_LAT', label: '🍓 Đà Lạt' },
+  { key: 'MIEN_NAM', label: '🌴 Miền Nam' },
   { key: 'MIEN_TAY', label: '🌾 Miền Tây' },
 ]
 
@@ -66,7 +65,10 @@ export default function SwapComboModal({
     }
 
     if (selectedRegion !== 'ALL') {
-      list = list.filter((c: BuildCombo) => c.region === selectedRegion)
+      list = list.filter(
+        (c: BuildCombo) =>
+          c.region === selectedRegion || (selectedRegion === 'MIEN_TRUNG' && c.region === 'DA_LAT'),
+      )
     }
 
     return list
@@ -281,10 +283,9 @@ export default function SwapComboModal({
                           <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-900 border border-amber-200/80">
                             {combo.regionDisplayName || (
                               combo.region === 'MIEN_BAC' ? '🏮 Miền Bắc' :
-                              combo.region === 'MIEN_TRUNG' ? '🌶️ Miền Trung' :
-                              combo.region === 'MIEN_NAM' ? '🌴 Nam Bộ' :
-                              combo.region === 'MIEN_TAY' ? '🌾 Miền Tây' :
-                              combo.region === 'DA_LAT' ? '🍓 Đà Lạt' : combo.region
+                              combo.region === 'MIEN_TRUNG' || combo.region === 'DA_LAT' ? '🌶️ Miền Trung' :
+                              combo.region === 'MIEN_NAM' ? '🌴 Miền Nam' :
+                              combo.region === 'MIEN_TAY' ? '🌾 Miền Tây' : combo.region
                             )}
                           </span>
                         )}

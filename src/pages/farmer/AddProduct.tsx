@@ -145,7 +145,17 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
   })
 
   const currentRegion = watch('region') || 'Đà Lạt (Lâm Đồng)'
+  const descriptionValue = watch('description') || ''
+  const descriptionRef = useRef<HTMLTextAreaElement | null>(null)
+  const { ref: descRegisterRef, ...descField } = register('description')
   const [isCustomRegion, setIsCustomRegion] = useState(() => !PRESET_REGIONS.includes(currentRegion))
+
+  useEffect(() => {
+    const el = descriptionRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(240, Math.max(124, el.scrollHeight))}px`
+  }, [descriptionValue])
 
   const handleAiSuggestDescription = async () => {
     const currentName = getValues('name')?.trim()
@@ -178,8 +188,8 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
   const buildRejectedErrorMessage = (rejectedItems: { name: string; reason: string }[]) => {
     if (rejectedItems.length === 0) return null
     return rejectedItems.length > 1
-      ? `❌ Có ${rejectedItems.length} ảnh bị AI từ chối: ${rejectedItems.map((x) => `${x.name} (${x.reason})`).join(' · ')}. Vui lòng xóa hoặc thay bằng ảnh nông sản hợp lệ rồi thử lại.`
-      : `❌ Ảnh bị từ chối: ${rejectedItems[0].name} (${rejectedItems[0].reason}). Vui lòng xóa hoặc thay bằng ảnh nông sản hợp lệ.`
+      ? `Có ${rejectedItems.length} ảnh không đạt kiểm duyệt AI. Vui lòng xóa hoặc thay các ảnh viền đỏ bên dưới để tiếp tục.`
+      : `Có 1 ảnh không đạt kiểm duyệt AI (${rejectedItems[0].reason}). Vui lòng xóa ảnh viền đỏ bên dưới để tiếp tục.`
   }
 
   const syncRejectedBanner = (
@@ -341,6 +351,33 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
     })
   }
 
+  const handleRemoveRejectedImages = () => {
+    setSelectedImages((prev) => {
+      const currentPrimaryId = prev[primaryIndex]?.id
+      const removedIds = new Set<string>()
+      const next = prev.filter((img) => {
+        if (imageStatuses[img.id] === 'rejected') {
+          URL.revokeObjectURL(img.previewUrl)
+          removedIds.add(img.id)
+          return false
+        }
+        return true
+      })
+      selectedImagesRef.current = next
+      setImageStatuses((s) => {
+        const copy = { ...s }
+        removedIds.forEach((id) => delete copy[id])
+        syncRejectedBanner(next, copy)
+        return copy
+      })
+      const nextPrimaryIdx = currentPrimaryId
+        ? next.findIndex((img) => img.id === currentPrimaryId)
+        : -1
+      setPrimaryIndex(nextPrimaryIdx >= 0 ? nextPrimaryIdx : 0)
+      return next
+    })
+  }
+
   const mapUploadError = (imgErr: any) => {
     const code = imgErr?.response?.data?.code ?? imgErr?.data?.code
     const rawMsg = getErrorMessage(imgErr)
@@ -479,8 +516,8 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
           }
           setAiError(
             failedImages.length > 1
-              ? `❌ Có ${failedImages.length} ảnh bị AI từ chối: ${failedImages.join(' · ')}. Vui lòng xóa hoặc thay bằng ảnh nông sản hợp lệ rồi thử lại.`
-              : `❌ Ảnh bị từ chối: ${failedImages[0] || 'Vui lòng chọn ảnh nông sản rõ nét hơn.'}`,
+              ? `Có ${failedImages.length} ảnh không đạt kiểm duyệt AI. Vui lòng xóa hoặc thay các ảnh viền đỏ bên dưới rồi thử lại.`
+              : `Có 1 ảnh không đạt kiểm duyệt AI. Vui lòng xóa hoặc thay bằng ảnh nông sản rõ nét hơn.`,
           )
           return
         }
@@ -523,6 +560,8 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
   }
 
   const hasCheckingImages = selectedImages.some((img) => imageStatuses[img.id] === 'checking')
+  const rejectedCount = selectedImages.filter((img) => imageStatuses[img.id] === 'rejected').length
+  const hasRejectedImages = rejectedCount > 0
   const isBusy = submitting || createMutation.isPending
   const heroImage = selectedImages[primaryIndex] || selectedImages[0]
 
@@ -565,9 +604,20 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
           <div className="flex-1 overflow-y-auto p-6 custom-scrollbar space-y-4">
             {/* AI Error Alert */}
             {aiError && (
-              <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold flex items-start gap-2">
-                <AlertCircle size={16} className="text-rose-600 shrink-0 mt-0.5" />
-                <span>{aiError}</span>
+              <div className="px-3.5 py-2.5 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold flex items-center justify-between gap-3">
+                <div className="flex items-start gap-2 min-w-0">
+                  <AlertCircle size={16} className="text-rose-600 shrink-0 mt-0.5" />
+                  <span className="leading-relaxed break-words">{aiError}</span>
+                </div>
+                {hasRejectedImages && !isBusy && (
+                  <button
+                    type="button"
+                    onClick={handleRemoveRejectedImages}
+                    className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold shrink-0 whitespace-nowrap transition-colors cursor-pointer"
+                  >
+                    {rejectedCount > 1 ? `Xóa ${rejectedCount} ảnh lỗi` : 'Xóa ảnh lỗi'}
+                  </button>
+                )}
               </div>
             )}
 
@@ -916,10 +966,17 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="product-desc" className="text-xs font-bold text-[#353d2f]">
-                Mô tả nguồn gốc &amp; chất lượng
-              </label>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <div className="flex items-center gap-2">
+                <label htmlFor="product-desc" className="text-xs font-bold text-[#353d2f]">
+                  Mô tả nguồn gốc &amp; chất lượng
+                </label>
+                {descriptionValue.length > 0 && (
+                  <span className="text-[11px] font-medium text-[#737c6e] tabular-nums">
+                    {descriptionValue.length} ký tự
+                  </span>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={handleAiSuggestDescription}
@@ -936,19 +993,24 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
             </div>
             <textarea
               id="product-desc"
-              rows={2}
-              {...register('description')}
+              rows={5}
+              {...descField}
+              ref={(el) => {
+                descRegisterRef(el)
+                descriptionRef.current = el
+              }}
               placeholder="VD: Nông sản thu hoạch sáng nay tại vườn hữu cơ, vỏ hơi đốm nhẹ nhưng ruột giòn ngọt..."
-              className={INPUT_CLASS}
+              className={`${INPUT_CLASS} min-h-[124px] max-h-[240px] resize-y leading-relaxed`}
             />
             {isAiGenerated && (
-              <div className="mt-2 p-2.5 rounded-xl bg-amber-50/90 border border-amber-200/80 text-amber-800 text-[11px] flex items-start justify-between gap-2 shadow-sm animate-fadeIn">
-                <div className="flex-1 leading-relaxed">
-                  <span className="font-bold text-amber-900">Lưu ý xác minh:</span> Nội dung mô tả được gợi ý tự động bởi Trợ lý AI. Vui lòng rà soát và điều chỉnh lại thông tin (vùng trồng, quy cách, chất lượng...) cho đúng thực tế nông sản của bạn trước khi xác nhận đăng bán.
-                </div>
+              <div className="mt-1.5 px-3 py-1.5 rounded-xl bg-amber-50/90 border border-amber-200/80 text-amber-800 text-[11px] flex items-center justify-between gap-2 animate-fadeIn">
+                <p className="flex-1 truncate" title="Nội dung do AI gợi ý. Vui lòng kiểm tra lại cho đúng thực tế trước khi đăng.">
+                  <span className="font-bold text-amber-900">Gợi ý bởi AI</span> — Vui lòng kiểm tra lại thông tin cho đúng thực tế trước khi đăng.
+                </p>
                 <button
                   type="button"
                   onClick={() => setIsAiGenerated(false)}
+                  aria-label="Đóng thông báo"
                   className="text-amber-500 hover:text-amber-800 font-bold px-1 cursor-pointer transition-colors shrink-0"
                   title="Đóng thông báo"
                 >
@@ -964,11 +1026,17 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
 
           {/* Fixed Footer */}
           <div className="px-6 py-4 border-t border-[#f1f4ed] bg-[#fafcf9] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
-            <p className="text-[11px] text-[#737c6e] font-medium">
+            <p
+              className={`text-[11px] font-medium ${
+                hasRejectedImages ? 'text-rose-600 font-semibold' : 'text-[#737c6e]'
+              }`}
+            >
               {uploadProgress ||
                 (hasCheckingImages
                   ? 'Đang kiểm duyệt AI cho các ảnh vừa chọn...'
-                  : 'Ảnh chính đạt kiểm duyệt AI sẽ đưa nông sản vào hàng Chờ duyệt.')}
+                  : hasRejectedImages
+                    ? `Còn ${rejectedCount} ảnh không đạt. Hãy xóa ảnh bị từ chối để tiếp tục đăng bán.`
+                    : 'Ảnh chính đạt kiểm duyệt AI sẽ đưa nông sản vào hàng Chờ duyệt.')}
             </p>
             <div className="flex items-center justify-end gap-2.5 shrink-0">
               <button
@@ -981,8 +1049,8 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
               </button>
               <button
                 type="submit"
-                disabled={isBusy || hasCheckingImages}
-                className="px-5 py-2.5 rounded-xl bg-[#326318] hover:bg-[#254b12] text-white font-black text-xs uppercase tracking-wider transition-all shadow-md cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+                disabled={isBusy || hasCheckingImages || hasRejectedImages}
+                className="px-5 py-2.5 rounded-xl bg-[#326318] hover:bg-[#254b12] text-white font-black text-xs uppercase tracking-wider transition-all shadow-md cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#326318]"
               >
                 {(isBusy || hasCheckingImages) && <Loader2 size={15} className="animate-spin" />}
                 <span>

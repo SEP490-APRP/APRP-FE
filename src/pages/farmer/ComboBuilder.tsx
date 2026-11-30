@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, type FormEvent } from 'react'
+import React, { useState, useRef, useEffect, useMemo, type FormEvent } from 'react'
 import { X, Sparkles, Loader2, Upload } from 'lucide-react'
 import { useAiSuggestDescription, useMyProducts, useCreateCombo, useUpdateCombo } from '@/features/product'
 import type { FarmerProduct } from './types'
@@ -22,7 +22,7 @@ interface SelectedComboProduct {
 }
 
 const MEAL_TYPE_OPTIONS: { value: MealType; label: string }[] = [
-  { value: 'DINNER', label: 'Bữa cơm gia đình ấm cúng' },
+  { value: 'DINNER', label: 'Bữa tối gia đình ấm cúng' },
   { value: 'LUNCH', label: 'Bữa trưa nhanh & tiện lợi' },
   { value: 'BREAKFAST', label: 'Bữa sáng dinh dưỡng' },
   { value: 'SNACK', label: 'Ăn nhẹ & tráng miệng' },
@@ -39,6 +39,20 @@ const COMBO_TYPE_OPTIONS: { value: string; label: string }[] = [
   { value: 'Nước Ép / Sinh Tố', label: 'Nước Ép / Sinh Tố' },
   { value: 'Tráng Miệng', label: 'Tráng Miệng' },
 ]
+
+const COMBO_REGION_OPTIONS: { value: string; label: string }[] = [
+  { value: 'MIEN_BAC', label: 'Miền Bắc' },
+  { value: 'MIEN_TRUNG', label: 'Miền Trung (gồm Đà Lạt & Tây Nguyên)' },
+  { value: 'MIEN_NAM', label: 'Miền Nam' },
+  { value: 'MIEN_TAY', label: 'Miền Tây' },
+]
+
+const normalizeComboRegion = (raw?: string): string => {
+  if (!raw || !raw.trim()) return 'MIEN_TRUNG'
+  const trimmed = raw.trim()
+  if (trimmed.toUpperCase() === 'DA_LAT') return 'MIEN_TRUNG'
+  return trimmed
+}
 
 export default function ComboBuilder({ initialCombo: rawInitialCombo, onAddCombo, onClose, onInfo }: ComboBuilderProps) {
   // Loại trừ React SyntheticEvent nếu bị truyền nhầm qua onClick
@@ -68,7 +82,11 @@ export default function ComboBuilder({ initialCombo: rawInitialCombo, onAddCombo
     type && !COMBO_TYPE_OPTIONS.some((opt) => opt.value === type)
       ? [{ value: type, label: type }, ...COMBO_TYPE_OPTIONS]
       : COMBO_TYPE_OPTIONS
-  const [region, setRegion] = useState(initialCombo?.region || 'Đà Lạt & Lâm Đồng')
+  const [region, setRegion] = useState(normalizeComboRegion(initialCombo?.region))
+  const comboRegionOptions =
+    region && !COMBO_REGION_OPTIONS.some((opt) => opt.value === region)
+      ? [{ value: region, label: region }, ...COMBO_REGION_OPTIONS]
+      : COMBO_REGION_OPTIONS
   const [description, setDescription] = useState(initialCombo?.description || '')
   const [imageUrl, setImageUrl] = useState(
     initialCombo?.imageUrl ||
@@ -98,13 +116,28 @@ export default function ComboBuilder({ initialCombo: rawInitialCombo, onAddCombo
 
   const [itemSearch, setItemSearch] = useState('')
 
-  // Lấy danh sách nông sản đang bán trong kho của nhà vườn
+  // Lấy danh sách nông sản đang bán trong kho của nhà vườn (lọc client-side mượt, không spam API khi gõ)
   const { data: myProductsData, isLoading: isLoadingProducts } = useMyProducts({
     status: 'ACTIVE',
-    keyword: itemSearch.trim() !== '' ? itemSearch.trim() : undefined,
     size: 100,
   })
   const availableProducts = myProductsData?.content || []
+
+  const filteredProducts = useMemo(() => {
+    const raw = itemSearch.trim().toLowerCase()
+    if (!raw) return availableProducts
+    const norm = (s: string) =>
+      s
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+    const normQuery = norm(raw)
+    return availableProducts.filter((p) => {
+      const name = p.productName || ''
+      return name.toLowerCase().includes(raw) || norm(name).includes(normQuery)
+    })
+  }, [availableProducts, itemSearch])
 
   // Tải chi tiết nguyên liệu thành phần một lần khi mở chế độ chỉnh sửa nếu chưa có sẵn items
   useEffect(() => {
@@ -490,13 +523,11 @@ export default function ComboBuilder({ initialCombo: rawInitialCombo, onAddCombo
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-[#353d2f] mb-1">Vùng miền xuất xứ</label>
-              <input
-                type="text"
-                maxLength={100}
+              <CustomSelect
                 value={region}
-                onChange={(e) => setRegion(e.target.value)}
-                placeholder="Đà Lạt & Lâm Đồng"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#f4f7f1] border border-transparent focus:border-[#326318] focus:bg-white text-xs text-[#1e2319] outline-none"
+                onChange={(val) => setRegion(String(val))}
+                options={comboRegionOptions}
+                placeholder="Chọn vùng miền..."
               />
             </div>
             <div>
@@ -573,9 +604,13 @@ export default function ComboBuilder({ initialCombo: rawInitialCombo, onAddCombo
               <div className="p-3 text-center text-gray-500 bg-[#edf6f7] border border-[#cae4e7] rounded-xl text-[11px]">
                 Kho chưa có nông sản nào đang bán để đóng combo. Vui lòng đăng bán nông sản trước!
               </div>
+            ) : filteredProducts.length === 0 ? (
+              <div className="p-3 text-center text-gray-500 bg-[#f4f7f1] border border-[#e2e8dc] rounded-xl text-[11px]">
+                Không tìm thấy nông sản nào khớp với &ldquo;{itemSearch.trim()}&rdquo;.
+              </div>
             ) : (
               <div className="max-h-40 overflow-y-auto border border-[#e2e8dc] rounded-xl p-2 divide-y divide-[#f1f4ed] bg-[#fafcf9]">
-                {availableProducts.map((p) => {
+                {filteredProducts.map((p) => {
                   const pId = p.productId || p.id
                   const isSelected = selectedItems.some((item) => item.productId === pId)
                   const currentItem = selectedItems.find((item) => item.productId === pId)
@@ -661,24 +696,25 @@ export default function ComboBuilder({ initialCombo: rawInitialCombo, onAddCombo
             </div>
 
             <textarea
-              rows={3}
+              rows={5}
               maxLength={500}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Set nguyên liệu tươi ngon được tuyển chọn cẩn thận cho bữa ăn gia đình..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#f4f7f1] border border-transparent focus:border-[#326318] focus:bg-white text-xs text-[#1e2319] outline-none resize-none"
+              className="w-full min-h-[124px] max-h-[240px] px-3.5 py-2.5 rounded-xl bg-[#f4f7f1] border border-transparent focus:border-[#326318] focus:bg-white text-xs text-[#1e2319] leading-relaxed outline-none resize-y"
             />
-            <p className="text-[10px] text-gray-400 text-right mt-0.5">
+            <p className="text-[10px] text-gray-400 text-right mt-0.5 tabular-nums">
               {description.length}/500 ký tự
             </p>
             {isAiGenerated && (
-              <div className="mt-2 p-2.5 rounded-xl bg-amber-50/90 border border-amber-200/80 text-amber-800 text-[11px] flex items-start justify-between gap-2 shadow-sm animate-fadeIn">
-                <div className="flex-1 leading-relaxed">
-                  <span className="font-bold text-amber-900">Lưu ý xác minh:</span> Nội dung mô tả combo được gợi ý tự động bởi Trợ lý AI. Vui lòng rà soát và điều chỉnh lại thông tin (nguyên liệu, cách chế biến, khẩu phần...) cho đúng thực tế trước khi xác nhận.
-                </div>
+              <div className="mt-1.5 px-3 py-1.5 rounded-xl bg-amber-50/90 border border-amber-200/80 text-amber-800 text-[11px] flex items-center justify-between gap-2 animate-fadeIn">
+                <p className="flex-1 truncate" title="Nội dung do AI gợi ý. Vui lòng kiểm tra lại thông tin cho đúng thực tế trước khi xác nhận.">
+                  <span className="font-bold text-amber-900">Gợi ý bởi AI</span> — Vui lòng kiểm tra lại thông tin cho đúng thực tế trước khi xác nhận.
+                </p>
                 <button
                   type="button"
                   onClick={() => setIsAiGenerated(false)}
+                  aria-label="Đóng thông báo"
                   className="text-amber-500 hover:text-amber-800 font-bold px-1 cursor-pointer transition-colors shrink-0"
                   title="Đóng thông báo"
                 >
