@@ -69,6 +69,7 @@ export interface OrderResponse {
   note?: string
   totalAmount: number
   shippingFee?: number
+  totalWeightKg?: number
   voucherDiscountAmount?: number
   refundAmount?: number
   refundReason?: string | null
@@ -129,6 +130,9 @@ export interface ShopOrderPreview {
   shopId: number
   shopName: string
   goodsAmount: number
+  totalWeightKg?: number
+  baseDistanceFee?: number
+  weightSurcharge?: number
   shippingFee: number
   voucherDiscount: number
   totalAmount: number

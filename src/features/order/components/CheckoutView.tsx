@@ -1600,6 +1600,14 @@ export const CheckoutView: React.FC = () => {
                         <span className="text-emerald-700 font-semibold ml-1 whitespace-nowrap">
                           +{shopShippingFee.toLocaleString('vi-VN')}&nbsp;đ
                         </span>
+                        {shopPreview?.totalWeightKg && shopPreview.totalWeightKg > 0 ? (
+                          <span className="text-[11px] text-ink-muted whitespace-nowrap">
+                            ({Number(shopPreview.totalWeightKg).toLocaleString('vi-VN')} kg
+                            {shopPreview.weightSurcharge && shopPreview.weightSurcharge > 0
+                              ? `: cước đường ${Number(shopPreview.baseDistanceFee || 0).toLocaleString('vi-VN')}đ + phụ phí hàng nặng ${Number(shopPreview.weightSurcharge).toLocaleString('vi-VN')}đ`
+                              : ' · miễn phụ phí ≤10kg'})
+                          </span>
+                        ) : null}
                         {shopPreview?.voucherDiscount && shopPreview.voucherDiscount > 0 ? (
                           <span className="text-red-600 font-bold ml-1 whitespace-nowrap">
                             · Giảm voucher: -{shopPreview.voucherDiscount.toLocaleString('vi-VN')}&nbsp;đ
@@ -1763,6 +1771,25 @@ export const CheckoutView: React.FC = () => {
                     )}
                   </span>
                 </div>
+                {(() => {
+                  const totalSurcharge = (previewData?.shopOrders || []).reduce(
+                    (acc, s) => acc + Number(s.weightSurcharge || 0),
+                    0,
+                  )
+                  const totalKg = (previewData?.shopOrders || []).reduce(
+                    (acc, s) => acc + Number(s.totalWeightKg || 0),
+                    0,
+                  )
+                  if (totalSurcharge <= 0) return null
+                  return (
+                    <div className="flex justify-between items-center text-[11px] text-amber-700 gap-2 pl-2">
+                      <span>↳ Đã gồm phụ phí hàng nặng ({totalKg.toLocaleString('vi-VN')} kg):</span>
+                      <span className="font-semibold whitespace-nowrap shrink-0">
+                        +{totalSurcharge.toLocaleString('vi-VN')}&nbsp;đ
+                      </span>
+                    </div>
+                  )
+                })()}
 
                 {discount > 0 && (
                   <div className="flex justify-between items-center text-red-600 gap-2">
