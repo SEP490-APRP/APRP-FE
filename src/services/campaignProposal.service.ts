@@ -68,6 +68,12 @@ export const campaignProposalService = {
   async declineInvite(memberId: number): Promise<CampaignProposal> {
     return unwrap(await axiosInstance.post(`${SHOP}/invites/${memberId}/decline`))
   },
+  async acceptAdjustment(id: number): Promise<CampaignProposal> {
+    return unwrap(await axiosInstance.post(`${SHOP}/${id}/accept-adjustment`))
+  },
+  async declineAdjustment(id: number): Promise<CampaignProposal> {
+    return unwrap(await axiosInstance.post(`${SHOP}/${id}/decline-adjustment`))
+  },
 
   // ── Admin ──
   async adminList(status?: string): Promise<CampaignProposal[]> {

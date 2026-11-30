@@ -1,8 +1,9 @@
 import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CreditCard, Flame, ChevronRight, XCircle, Clock, CheckCircle2, Truck, PackageCheck, AlertCircle, Scale } from 'lucide-react'
+import { CreditCard, Flame, ChevronRight, XCircle, Clock, CheckCircle2, Truck, PackageCheck, AlertCircle, Scale, Navigation, Eye } from 'lucide-react'
 import { DamageClaimDialog } from './DamageClaimDialog'
 import { Button } from '@/components/ui/Button'
+import Modal from '@/components/ui/Modal'
 import logoIcon from '@/assets/logo-icon.png'
 import type { PreOrderResponse } from '@/services'
 import { readyLabel } from '@/features/campaign/utils'
@@ -12,6 +13,7 @@ type PreStatus = PreOrderResponse['status']
 /** Đơn đặt trước rơi vào tab nào của trang Đơn hàng */
 export const PRE_ORDER_TAB_STATUSES: Record<string, PreStatus[] | undefined> = {
   ALL: undefined,
+  CAMPAIGN: undefined,
   AWAITING_PAYMENT: ['PENDING'],
   PENDING: ['DEPOSIT_PAID'],
   SHIPPING: ['PROCESSING', 'READY', 'SHIPPING'],
@@ -47,8 +49,11 @@ export const PreOrderCard: React.FC<{
   cancelling: boolean
   /** Sau khi gửi báo hư: tải lại danh sách và báo cho người mua */
   onChanged?: (message: string) => void
-}> = ({ p, onCancel, cancelling, onChanged }) => {
+  /** Theo dõi đơn / vị trí shipper trên Google Maps */
+  onTrackMap?: (p: PreOrderResponse) => void
+}> = ({ p, onCancel, cancelling, onChanged, onTrackMap }) => {
   const [claiming, setClaiming] = useState(false)
+  const [viewingPod, setViewingPod] = useState(false)
   // Báo hàng hư (không hoàn hàng): trong 24h sau khi nhận, chưa có yêu cầu đang chờ duyệt
   const claimOpen = p.status === 'DELIVERED' && !!p.damageClaimDeadline && Date.parse(p.damageClaimDeadline) > Date.now()
     && p.damageClaimStatus !== 'PENDING'
@@ -127,8 +132,10 @@ export const PreOrderCard: React.FC<{
             </p>
           )}
           {reduced && (
-            <p className="mt-1.5 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
-              Giảm từ {p.originalCrateQuantity} thùng do nhà vườn thiếu hàng
+            <p className="mt-1.5 inline-flex rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+              {p.hubIssueNote
+                ? `Điều chỉnh từ ${p.originalCrateQuantity} còn ${p.crateQuantity} thùng do thiếu / hư khi vận chuyển (${p.hubIssueNote}) · Đã hoàn ${vnd(p.shortfallRefundAmount ?? 0)} cọc vào ví`
+                : `Giảm từ ${p.originalCrateQuantity} còn ${p.crateQuantity} thùng do nhà vườn thiếu hàng${Number(p.shortfallRefundAmount ?? 0) > 0 ? ` · Đã hoàn ${vnd(p.shortfallRefundAmount ?? 0)} cọc vào ví` : ''}`}
             </p>
           )}
         </div>
@@ -163,6 +170,50 @@ export const PreOrderCard: React.FC<{
         </p>
       )}
 
+      {/* Vận chuyển & Shipper (khi đang giao hoặc đã tại Hub) */}
+      {(p.status === 'SHIPPING' || p.status === 'READY') && (
+        <div className="mx-6 mb-4 rounded-2xl bg-blue-50/80 border border-blue-200 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-blue-900">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+              <Truck size={16} />
+            </div>
+            <div className="min-w-0">
+              <p className="font-bold text-sm text-blue-950">
+                {p.status === 'SHIPPING'
+                  ? 'Shipper đang trên đường giao nông sản đến bạn'
+                  : p.hubName
+                  ? `Hàng tại Hub ${p.hubName} · Sắp giao`
+                  : 'Hệ thống đang chuẩn bị điều phối vận chuyển'}
+              </p>
+              <p className="text-[11px] text-blue-700 mt-0.5">
+                {p.shipperName ? (
+                  <>
+                    Tài xế giao hàng: <strong className="text-blue-900">{p.shipperName}</strong>
+                    {p.shipperPhone && (
+                      <a href={`tel:${p.shipperPhone}`} className="ml-1 text-blue-800 underline font-semibold">
+                        ({p.shipperPhone})
+                      </a>
+                    )}
+                  </>
+                ) : (
+                  'Hệ thống đang điều phối shipper gần nhất tại khu vực'
+                )}
+              </p>
+            </div>
+          </div>
+          {p.fulfillmentMethod !== 'PICKUP' && onTrackMap && (
+            <Button
+              variant="primary"
+              onClick={() => onTrackMap(p)}
+              className="gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm shrink-0"
+            >
+              <Navigation size={13} />
+              Theo dõi lộ trình (Map)
+            </Button>
+          )}
+        </div>
+      )}
+
       {(p.cancelReason || p.failReason) && (
         <p className="mx-6 mb-4 rounded-xl bg-neutral-50 px-3 py-2 text-xs text-ink-muted">Lý do: {p.cancelReason || p.failReason}</p>
       )}
@@ -181,6 +232,32 @@ export const PreOrderCard: React.FC<{
           {refund > 0 && <p className="font-semibold text-rose-600">Đã hoàn {vnd(refund)} vào ví</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {/* Đang vận chuyển -> Nút THEO DÕI LỘ TRÌNH (GOOGLE MAPS) */}
+          {(p.status === 'SHIPPING' || p.status === 'READY' || p.status === 'PROCESSING') &&
+            p.fulfillmentMethod !== 'PICKUP' &&
+            onTrackMap && (
+              <Button
+                variant="primary"
+                onClick={() => onTrackMap(p)}
+                className="gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-md shadow-blue-600/20"
+              >
+                <Navigation size={13} />
+                Theo dõi lộ trình (Map)
+              </Button>
+            )}
+
+          {/* Đã giao -> Xem ảnh bằng chứng giao hàng (PoD) nếu có */}
+          {p.status === 'DELIVERED' && p.podImageUrl && (
+            <Button
+              variant="secondary"
+              onClick={() => setViewingPod(true)}
+              className="gap-1 px-3 py-2 text-xs rounded-xl text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border-emerald-300 cursor-pointer"
+            >
+              <Eye size={13} />
+              Ảnh giao hàng
+            </Button>
+          )}
+
           {claimOpen && (
             <Button
               variant="secondary"
@@ -226,6 +303,24 @@ export const PreOrderCard: React.FC<{
           onClose={() => setClaiming(false)}
           onDone={(msg) => { setClaiming(false); onChanged?.(msg) }}
         />
+      )}
+      {viewingPod && p.podImageUrl && (
+        <Modal title="Ảnh xác nhận giao hàng (PoD)" onClose={() => setViewingPod(false)}>
+          <div className="space-y-3 p-1">
+            <p className="text-xs text-ink-muted">
+              Ảnh do tài xế chụp xác nhận khi bàn giao nông sản chiến dịch đến bạn:
+              {p.shippingAddress && <span className="block font-semibold text-ink mt-0.5">{p.shippingAddress}</span>}
+            </p>
+            <div className="rounded-2xl overflow-hidden border border-line bg-neutral-100 flex items-center justify-center max-h-[65vh]">
+              <img src={p.podImageUrl} alt="Ảnh giao hàng" className="max-h-[60vh] w-auto object-contain rounded-xl" />
+            </div>
+            <div className="flex justify-end pt-2">
+              <Button variant="secondary" onClick={() => setViewingPod(false)} className="rounded-xl text-xs">
+                Đóng
+              </Button>
+            </div>
+          </div>
+        </Modal>
       )}
     </div>
   )

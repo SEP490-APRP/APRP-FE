@@ -59,6 +59,7 @@ import CampaignBannerEditor from './CampaignBannerEditor'
 import { AddShopKgDialog, AddSupplyDialog, InviteShopsDialog } from './CampaignShopDialogs'
 import AdminCampaignProposals, { ProposalSourcePanel, type ApprovePrefill } from './AdminCampaignProposals'
 import { useNewProposalBadge } from '@/features/campaign/hooks/useNewProposalBadge'
+import { useDisputeBadge } from '@/features/campaign/hooks/useDisputeBadge'
 import { composeAddress, EMPTY_ADDRESS, PlaceSearch, type PlaceValue } from '@/components/common/AddressPicker'
 import { htmlToPlainText } from '@/components/common/RichTextEditor/RichTextContent'
 
@@ -88,6 +89,7 @@ const FILTERS: { id: string; label: string }[] = [
   { id: 'THRESHOLD_MET', label: 'Đủ ngưỡng' },
   { id: 'FULFILLING', label: 'Đang gom hàng' },
   { id: 'COMPLETED', label: 'Hoàn tất' },
+  { id: 'CANCELLED', label: 'Đã huỷ' },
 ]
 const PRE_ORDER_STATUS: Record<PreOrderResponse['status'], string> = {
   PENDING: 'Chờ cọc',
@@ -121,6 +123,8 @@ export default function AdminCampaigns() {
   const [approving, setApproving] = useState<ApprovePrefill | null>(null)
   // Số đề xuất mới từ shop: mở tab "Đề xuất từ shop" là tính đã xem, số biến mất
   const { count: newProposals, markSeen } = useNewProposalBadge()
+  // Số báo hư chiến dịch chưa xem
+  const { pendingDamageClaims } = useDisputeBadge()
   useEffect(() => {
     if (view === 'proposals' && selected == null) markSeen()
   }, [view, selected, markSeen])
@@ -132,6 +136,11 @@ export default function AdminCampaigns() {
           <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)}
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold ${view === id ? 'bg-[#326318] text-white' : 'bg-white text-[#326318] ring-1 ring-gray-200 hover:ring-[#9ed67d]'}`}>
             {label}
+            {id === 'campaigns' && pendingDamageClaims > 0 && (
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[11px] font-bold text-white animate-pulse" aria-label={`${pendingDamageClaims} báo hư mới`}>
+                {pendingDamageClaims}
+              </span>
+            )}
             {id === 'proposals' && newProposals > 0 && (
               <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[11px] font-bold text-white" aria-label={`${newProposals} đề xuất mới`}>
                 {newProposals}
@@ -166,6 +175,7 @@ function CampaignList({ at, onAt, onOpen, onCreate }: {
   onCreate: () => void
 }) {
   const { filter, page } = at
+  const { unseenClaimsByCampaign, markCampaignClaimsSeen } = useDisputeBadge()
   const [bannerOpen, setBannerOpen] = useState(false)
   const [bannerNote, setBannerNote] = useState('')
   // Giữ trang đang xem trong lúc tải trang kế để bảng không nháy
@@ -246,13 +256,22 @@ function CampaignList({ at, onAt, onOpen, onCreate }: {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {rows.map((c) => (
+              {rows.map((c) => {
+                const claimAlertCount = unseenClaimsByCampaign[c.campaignId] ?? 0
+                return (
                 <tr key={c.campaignId} className="hover:bg-[#f7faf4]">
                   <td className="max-w-[380px] px-4 py-3">
                     <div className="flex items-center gap-3">
                       <CoverThumb url={c.coverImageUrl || c.bannerImageUrl} />
                       <div className="min-w-0">
-                        <p className="truncate font-bold text-gray-900">{c.title}</p>
+                        <div className="flex items-center gap-2">
+                          <p className="truncate font-bold text-gray-900">{c.title}</p>
+                          {claimAlertCount > 0 && (
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-black text-white shadow-xs animate-pulse">
+                              {claimAlertCount} báo hư mới
+                            </span>
+                          )}
+                        </div>
                         <p className="truncate text-xs text-gray-500">{c.code} · {c.collectionSiteName || 'Chưa có điểm tập kết'}</p>
                       </div>
                     </div>
@@ -265,12 +284,28 @@ function CampaignList({ at, onAt, onOpen, onCreate }: {
                   </td>
                   <td className="px-4 py-3 text-xs text-gray-600">{new Date(c.cutoffAt).toLocaleString('vi-VN')}</td>
                   <td className="px-4 py-3 text-right">
-                    <button type="button" onClick={() => onOpen(c.campaignId)} className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-bold text-[#326318] hover:border-[#326318]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        markCampaignClaimsSeen(c.campaignId)
+                        onOpen(c.campaignId)
+                      }}
+                      className={
+                        claimAlertCount > 0
+                          ? 'inline-flex items-center gap-1.5 rounded-lg border border-rose-500 bg-rose-500 px-3 py-1.5 text-xs font-black text-white shadow-sm hover:bg-rose-600 transition-all'
+                          : 'rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-bold text-[#326318] hover:border-[#326318]'
+                      }
+                    >
                       Quản lý
+                      {claimAlertCount > 0 && (
+                        <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-white px-1 text-[10px] font-black text-rose-600">
+                          {claimAlertCount}
+                        </span>
+                      )}
                     </button>
                   </td>
                 </tr>
-              ))}
+              )})}
             </tbody>
           </table>
         </div>
@@ -284,6 +319,10 @@ function CampaignList({ at, onAt, onOpen, onCreate }: {
 
 function CampaignDetail({ id, onBack, justCreated = false }: { id: number; onBack: () => void; justCreated?: boolean }) {
   const qc = useQueryClient()
+  const { markCampaignClaimsSeen } = useDisputeBadge()
+  useEffect(() => {
+    markCampaignClaimsSeen(id)
+  }, [id, markCampaignClaimsSeen])
   const campaign = useQuery({ queryKey: keys.one(id), queryFn: () => adminCampaignService.get(id) })
   const regs = useQuery({ queryKey: keys.regs(id), queryFn: () => adminCampaignService.registrations(id) })
   const orders = useQuery({ queryKey: keys.orders(id), queryFn: () => adminCampaignService.preOrders(id) })
@@ -378,8 +417,12 @@ function CampaignDetail({ id, onBack, justCreated = false }: { id: number; onBac
   const trucksReady = !orders.isPending && !trips.isPending &&
     (deliveryOrders.length === 0 || (activeTrips.length > 0 && drivenTrips === activeTrips.length))
   const trucksCalled = !orders.isPending && !trips.isPending && (deliveryOrders.length === 0 || activeTrips.length > 0)
-  // Mọi đơn đã có shipper lấy: mới tới lúc hoàn tất
-  const allClaimed = planDone && !deliveryOrders.some(plannable)
+  // Mọi đơn đặt trước hợp lệ đều đã giao tới tay người mua (DELIVERED) hoặc đã kết thúc (FAILED do khách không nhận)
+  // Chỉ khi không còn đơn nào đang chờ đóng gói, tại hub hay đang giao thì mới tới lúc hoàn tất & chi trả
+  const allOrders = orders.data ?? []
+  const activeOrders = allOrders.filter((o) => !['PENDING', 'CANCELLED'].includes(o.status))
+  const pendingDeliveryCount = activeOrders.filter((o) => ['DEPOSIT_PAID', 'PROCESSING', 'READY', 'SHIPPING'].includes(o.status)).length
+  const allDelivered = fulfilling && activeOrders.length > 0 && pendingDeliveryCount === 0
   const unpacked = deliveryOrders.filter((o) => o.status === 'DEPOSIT_PAID').length
   const subSteps: { label: string; done: boolean; action?: ReactNode; hint?: string }[] = [
     {
@@ -482,8 +525,12 @@ function CampaignDetail({ id, onBack, justCreated = false }: { id: number; onBac
     {
       label: 'Hoàn tất & chi trả',
       done: c.status === 'COMPLETED',
-      action: allClaimed ? button('complete', 'Hoàn tất & chi trả', 'Đã hoàn tất: giải ngân cọc và chi trả nhà vườn.', <CheckCircle2 size={16} />) : undefined,
-      hint: fulfilling && !planDone ? 'Sau khi chốt kế hoạch xe và giao xong đơn' : 'Sau khi giao xong đơn đặt trước',
+      action: allDelivered ? button('complete', 'Hoàn tất & chi trả', 'Đã hoàn tất: giải ngân cọc và chi trả nhà vườn.', <CheckCircle2 size={16} />) : undefined,
+      hint: fulfilling
+        ? pendingDeliveryCount > 0
+          ? `Chờ giao xong ${pendingDeliveryCount} đơn tới tay người mua`
+          : 'Có thể hoàn tất và chi trả'
+        : 'Sau khi giao xong đơn đặt trước',
     },
   ]
   const toolBtn = 'inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-bold text-gray-800 hover:border-[#326318] hover:text-[#326318]'
@@ -497,7 +544,9 @@ function CampaignDetail({ id, onBack, justCreated = false }: { id: number; onBac
     { label: 'Chốt đơn đặt trước', ...splitDateTime(c.cutoffAt), done: new Date(c.cutoffAt).getTime() <= now },
     c.startDate ? { label: 'Bắt đầu mở điểm tập kết', date: fmtYmd(c.startDate), time: '', done: new Date(c.startDate + 'T00:00:00').getTime() <= now } : null,
     c.endDate ? { label: 'Kết thúc mở điểm tập kết', date: fmtYmd(c.endDate), time: '', done: new Date(c.endDate + 'T23:59:59').getTime() <= now } : null,
-    c.finishDate ? { label: 'Kết thúc chiến dịch (giao xong)', date: fmtYmd(c.finishDate), time: '', done: c.status === 'COMPLETED' } : null,
+    c.status === 'COMPLETED' && c.completedAt
+      ? { label: 'Kết thúc chiến dịch', date: splitDateTime(c.completedAt).date, time: splitDateTime(c.completedAt).time, done: true }
+      : null,
   ].filter((x): x is { label: string; date: string; time: string; done: boolean } => x != null)
 
   return (
@@ -762,6 +811,35 @@ function CampaignDetail({ id, onBack, justCreated = false }: { id: number; onBac
         >
           <span>{notice.text}</span>
           <button type="button" aria-label="Đóng" onClick={() => setNotice(null)}><X size={16} /></button>
+        </div>
+      )}
+
+      {/* Cảnh báo nổi bật khi có yêu cầu báo hàng hư chờ duyệt */}
+      {claims.data && claims.data.some((x) => x.status === 'PENDING') && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50/90 p-4 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-200 text-amber-800 shadow-xs">
+              <Scale size={22} />
+            </div>
+            <div>
+              <p className="text-sm font-black text-amber-900">
+                Có {claims.data.filter((x) => x.status === 'PENDING').length} yêu cầu báo hàng hư / dập nát đang chờ duyệt!
+              </p>
+              <p className="text-xs text-amber-700">
+                Người mua đã gửi ảnh và số kg dập nát. Vui lòng kiểm tra bằng chứng và duyệt hoàn tiền.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setTab('claims')
+              tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }}
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2.5 text-xs font-black text-white shadow-sm hover:bg-amber-700 transition"
+          >
+            Xem & Duyệt báo hư
+          </button>
         </div>
       )}
 
@@ -1354,9 +1432,9 @@ function IntakeDialog({ c, r, onClose, onSaved }: { c: CampaignResponse; r: Farm
 function CreateDialog({ onClose, onCreated, prefill, editing }: { onClose: () => void; onCreated: (id: number) => void; prefill?: ApprovePrefill; editing?: CampaignResponse }) {
   const inDays = (n: number) => new Date(Date.now() + n * 86400000)
   const local = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString()
-  const [f, setF] = useState(() => withFinish({
+  const [f, setF] = useState(() => ({
     title: '', product: '', description: '', season: '', target: '', price: '', deposit: '30',
-    publish: local(new Date(Math.ceil(Date.now() / 3600000) * 3600000 + 3600000)).slice(0, 16), farmCutoff: local(inDays(5)).slice(0, 16), cutoff: local(inDays(7)).slice(0, 16), start: local(inDays(8)).slice(0, 10), end: local(inDays(14)).slice(0, 10), finish: '', site: '',
+    publish: local(new Date(Math.ceil(Date.now() / 3600000) * 3600000 + 3600000)).slice(0, 16), farmCutoff: local(inDays(5)).slice(0, 16), cutoff: local(inDays(7)).slice(0, 16), start: local(inDays(8)).slice(0, 10), end: local(inDays(14)).slice(0, 10), site: '',
     ...prefill?.fields,
     ...(editing ? fieldsOf(editing) : {}),
   }))
@@ -1392,7 +1470,7 @@ function CreateDialog({ onClose, onCreated, prefill, editing }: { onClose: () =>
       const body: CampaignUpsertRequest = {
         title: f.title.trim(), productName: f.product.trim(), description: htmlToPlainText(f.description).trim() ? f.description : undefined, season: f.season.trim() || undefined,
         targetVolumeKg: Number(f.target), minThresholdKg: Number(f.target) / 2, rescuePricePerKg: Number(f.price),
-        depositPercent: Number(f.deposit) / 100, cutoffAt: `${f.cutoff}:00`, startDate: f.start || undefined, endDate: f.end || undefined, finishDate: f.finish || undefined, publishAt: f.publish ? `${f.publish}:00` : undefined, farmCutoffAt: f.farmCutoff ? `${f.farmCutoff}:00` : undefined,
+        depositPercent: Number(f.deposit) / 100, cutoffAt: `${f.cutoff}:00`, startDate: f.start || undefined, endDate: f.end || undefined, publishAt: f.publish ? `${f.publish}:00` : undefined, farmCutoffAt: f.farmCutoff ? `${f.farmCutoff}:00` : undefined,
         collectionSiteName: site.name.trim() || undefined, collectionSiteAddress: site.address.trim() || undefined,
         collectionSiteLatitude: site.lat, collectionSiteLongitude: site.lng,
         pickupEnabled,
@@ -1479,10 +1557,6 @@ function CreateDialog({ onClose, onCreated, prefill, editing }: { onClose: () =>
             setFormError('Ngày kết thúc mở điểm tập kết không được trước ngày bắt đầu mở điểm tập kết.')
             return
           }
-          if (f.finish && f.end && f.finish < f.end) {
-            setFormError('Ngày kết thúc chiến dịch (giao xong) không được trước ngày kết thúc mở điểm tập kết.')
-            return
-          }
           setFormError(null)
           create.mutate()
         }}>
@@ -1533,19 +1607,16 @@ function CreateDialog({ onClose, onCreated, prefill, editing }: { onClose: () =>
           <TextField id="cd-cutoff" label="Hạn chốt đơn đặt trước" type="datetime-local" value={f.cutoff} onChange={set('cutoff')} required wide
             min={f.farmCutoff || undefined}
             error={f.cutoff && f.farmCutoff && f.cutoff <= f.farmCutoff ? 'Phải sau hạn chốt góp hàng của nhà vườn' : undefined} />
-          <p className="mt-1 text-xs font-extrabold uppercase tracking-wide text-[#4a7c2f] sm:col-span-2">Nhận hàng, giao hàng và kết thúc</p>
+          <p className="mt-1 text-xs font-extrabold uppercase tracking-wide text-[#4a7c2f] sm:col-span-2">Nhận hàng và mở điểm tập kết</p>
           <TextField id="cd-start" label="Ngày bắt đầu mở điểm tập kết" type="date" value={f.start} onChange={set('start')} required
             min={cutoffDay ? nextDay(cutoffDay) : undefined}
             error={f.start && cutoffDay && f.start <= cutoffDay ? `Phải sau hạn chốt đơn đặt trước (từ ${fmtYmd(nextDay(cutoffDay))})` : undefined} />
-          <TextField id="cd-end" label="Ngày kết thúc mở điểm tập kết " type="date" value={f.end}
-            onChange={(v) => setF((s) => withFinish({ ...s, end: v }))} required
+          <TextField id="cd-end" label="Ngày kết thúc mở điểm tập kết" type="date" value={f.end}
+            onChange={set('end')} required
             min={f.start || (cutoffDay ? nextDay(cutoffDay) : undefined)}
             error={f.end && cutoffDay && f.end <= cutoffDay ? 'Phải sau hạn chốt đơn đặt trước'
               : f.end && f.start && f.end < f.start ? 'Không được trước ngày bắt đầu mở điểm tập kết' : undefined} />
-          <TextField id="cd-finish" label="Ngày kết thúc chiến dịch " type="date" value={f.finish} onChange={set('finish')}
-            min={f.end || f.start || undefined}
-            error={f.finish && f.end && f.finish < f.end ? 'Không được trước ngày kết thúc mở điểm tập kết' : undefined} />
-          <TextField id="cd-season" label="Mùa vụ" value={f.season} onChange={set('season')} />
+          <TextField id="cd-season" label="Mùa vụ" value={f.season} onChange={set('season')} wide />
           <div className="sm:col-span-2">
             <PlaceSearch id="cd-site" label="Điểm tập kết" value={site} onChange={setSite} placeholder="Nhập địa chỉ điểm tập kết, vd: 20 Võ Văn Ngân, Thủ Đức" />
           </div>
@@ -1756,16 +1827,6 @@ function NumField({ id, label, value, onChange, disabled }: { id: string; label:
 }
 
 // Ngày (yyyy-mm-dd) kế tiếp, tính theo UTC để không lệch múi giờ
-/** Ngày kết thúc chiến dịch mặc định = kết thúc mở điểm tập kết + 3 ngày (thời gian giao xong); chỉnh lại nếu đang trống hoặc trước ngày kết thúc mở điểm tập kết */
-function withFinish<T extends { end: string; finish: string }>(o: T): T {
-  if (o.end && (!o.finish || o.finish < o.end)) {
-    const d = new Date(o.end + 'T00:00:00Z')
-    d.setUTCDate(d.getUTCDate() + 3)
-    return { ...o, finish: d.toISOString().slice(0, 10) }
-  }
-  return o
-}
-
 function nextDay(day: string) {
   const d = new Date(day + 'T00:00:00Z')
   d.setUTCDate(d.getUTCDate() + 1)
@@ -1781,7 +1842,7 @@ function fieldsOf(c: CampaignResponse) {
     target: num(c.plannedTargetKg ?? c.targetVolumeKg), price: num(c.rescuePricePerKg),
     deposit: c.depositPercent != null ? String(Math.round(Number(c.depositPercent) * 100)) : '30',
     publish: c.publishAt ? c.publishAt.slice(0, 16) : '', farmCutoff: c.farmCutoffAt ? c.farmCutoffAt.slice(0, 16) : '', cutoff: c.cutoffAt ? c.cutoffAt.slice(0, 16) : '',
-    start: c.startDate ?? '', end: c.endDate ?? '', finish: c.finishDate ?? '', site: c.collectionSiteName ?? '',
+    start: c.startDate ?? '', end: c.endDate ?? '', site: c.collectionSiteName ?? '',
   }
 }
 

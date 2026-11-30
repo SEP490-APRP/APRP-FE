@@ -45,6 +45,7 @@ import { EmptyState } from '@/components/ui/StateViews'
 import { cn } from '@/utils'
 import { useNewProposalBadge } from '@/features/campaign/hooks/useNewProposalBadge'
 import { useHubArrivalBadge } from '@/features/campaign/hooks/useHubArrivalBadge'
+import { useDisputeBadge } from '@/features/campaign/hooks/useDisputeBadge'
 
 /* ------------------------------------------------------------------ */
 /* Tách code theo tab: người mua không phải tải ~250KB code admin       */
@@ -92,7 +93,6 @@ const TABS = {
     name: 'Chiến dịch giải cứu',
     icon: Flame,
     page: lazy(() => import('./AdminCampaigns')),
-    badge: 'Mới',
   },
   hubs: {
     name: 'Điểm trung chuyển (Hub)',
@@ -162,6 +162,9 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
   const { count: newProposals } = useNewProposalBadge()
   // Số đơn xe tải đã giao tới hub đang chờ xác nhận
   const { count: newArrivals } = useHubArrivalBadge()
+  // Số khiếu nại sàn + báo hàng hư chiến dịch chờ xử lý
+  const { count: disputeCount, pendingDamageClaims } = useDisputeBadge()
+  const campaignAlertCount = newProposals + pendingDamageClaims
   const { unreadCount, isOpen: notifOpen, setIsOpen: setNotifOpen } = useNotificationStore()
   const routerNavigate = useNavigate()
   const routerLocation = useLocation()
@@ -296,9 +299,13 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
                           <span className="rounded-full px-2 py-0.5 text-caption font-bold bg-rose-500 text-white animate-pulse">
                             {unreadTotal}
                           </span>
-                        ) : id === 'campaigns' && newProposals > 0 ? (
-                          <span className="rounded-full bg-rose-500 px-2 py-0.5 text-caption font-bold text-white" aria-label={`${newProposals} đề xuất mới từ shop`}>
-                            {newProposals}
+                        ) : id === 'disputes' && disputeCount > 0 ? (
+                          <span className="rounded-full bg-rose-500 px-2 py-0.5 text-caption font-bold text-white animate-pulse" aria-label={`${disputeCount} khiếu nại / hoàn tiền cần xử lý`}>
+                            {disputeCount}
+                          </span>
+                        ) : id === 'campaigns' && campaignAlertCount > 0 ? (
+                          <span className="rounded-full bg-rose-500 px-2 py-0.5 text-caption font-bold text-white animate-pulse" aria-label={`${campaignAlertCount} đề xuất / báo hư cần xử lý`}>
+                            {campaignAlertCount}
                           </span>
                         ) : id === 'hubs' && newArrivals > 0 ? (
                           <span className="rounded-full bg-rose-500 px-2 py-0.5 text-caption font-bold text-white" aria-label={`${newArrivals} đơn chờ hub xác nhận`}>

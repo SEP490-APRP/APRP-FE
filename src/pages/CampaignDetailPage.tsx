@@ -749,7 +749,7 @@ function FarmJoinBox({ c, open, compact }: { c: CampaignResponse; open: boolean;
 /* ─────────────────────────── Khung đặt trước ở cuối bài ─────────────────────────── */
 
 /** Mức kg chọn nhanh (30 kg và 50 kg là hai mốc giảm phí giao) */
-const QUICK_KG = [10, 20, 30, 50]
+const QUICK_KG = [10, 20, 30, 50, 100]
 
 function PreOrderBox({ c }: { c: CampaignResponse }) {
   const { user } = useAuth()

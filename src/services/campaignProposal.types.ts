@@ -63,6 +63,10 @@ export interface CampaignProposal {
   myInvite?: ProposalMember | null
   members: ProposalMember[]
   initiatorPastRegistrations?: number | null
+  adjustments?: string[]
+  alreadyRegistered?: boolean
+  myMemberStatus?: string | null
+  adjustmentDeclined?: boolean
 }
 
 export interface CampaignProposalRequest {

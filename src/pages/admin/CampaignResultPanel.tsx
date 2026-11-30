@@ -112,7 +112,7 @@ export default function CampaignResultPanel({ c, orders, regs }: { c: CampaignRe
         {/* Mốc ngày */}
         <ol className="grid grid-cols-3 rounded-2xl border border-gray-100 py-3" aria-label="Mốc ngày">
           <Milestone label="Đóng tập kết" value={fmtDay(c.endDate)} reached={!!c.endDate && new Date(`${c.endDate.slice(0, 10)}T23:59:59`).getTime() <= Date.now()} />
-          <Milestone label="Hạn chiến dịch" value={fmtDay(c.finishDate)} reached={done} />
+          <Milestone label="Kết thúc chiến dịch" value={done && c.completedAt ? fmtDay(c.completedAt) : 'Chờ hoàn tất'} reached={done} />
           <Milestone
             label={lateDays == null ? 'Giao xong' : lateDays > 0 ? `Trễ ${lateDays} ngày` : lateDays < 0 ? `Sớm ${-lateDays} ngày` : 'Đúng hạn'}
             value={allDelivered ? fmtDay(s.lastDelivered) : '—'}

@@ -110,6 +110,8 @@ describe('cước xe ra hub (khớp HubTripFeeCalculatorTest ở BE)', () => {
     expect(tripFee(cfg, 15, 1001)).toBe(515_000)
     expect(tripFee(cfg, 15, 4000)).toBe(720_000)
     expect(tripFee(cfg, null, 100)).toBe(250_000)
+    // Thuê xe 5 tấn chở 1000 kg tính theo cước xe tải lớn 5 tấn (720k)
+    expect(tripFee(cfg, 15, 1000, 5000)).toBe(720_000)
   })
 
   it('tiền tài xế nhận sau phí dịch vụ 3%', () => {

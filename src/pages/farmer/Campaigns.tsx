@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock,
+  GitCompare,
   HandCoins,
   Lock,
   ImagePlus,
@@ -36,7 +37,9 @@ import { getErrorMessage } from '@/utils'
 import { ShopPageHeader } from '@/features/shop'
 import logoIcon from '@/assets/logo-icon.png'
 import CampaignProposals from './CampaignProposals'
+import { ProposalAdjustmentModal } from './ProposalAdjustmentModal'
 import { campaignProposalService } from '@/services/campaignProposal.service'
+import type { CampaignProposal } from '@/services/campaignProposal.types'
 
 const FARMER_KEEP_RATE = 0.7 // nhà vườn nhận 70% sau phí dịch vụ 30% (khớp capnong.campaign.farmer-fee-rate)
 
@@ -47,8 +50,14 @@ export const SHELF_LIFE: { id: ShelfLifeTier; level: number; min: number; max: n
   { id: 'DAYS_5_6', level: 3, min: 5, max: 6, label: '5 – 6 ngày', hint: 'Củ, quả vỏ dày (bí, khoai, dưa hấu): bảo quản lâu', tone: 'text-[#2b5619] bg-[#e7f3de]' },
 ]
 const SHELF_MAX_DAYS: Record<ShelfLifeTier, number> = { DAYS_2_3: 3, DAYS_3_4: 4, DAYS_5_6: 6 } // khớp ShelfLifeTier.maxDays ở BE
-const addDays = (iso: string, n: number) => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return localIsoDate(d) }
-const localIsoDate = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+const addDays = (iso: string, n: number) => {
+  const s = (iso || '').split(/[T ]/)[0]
+  const d = new Date(s + 'T00:00:00')
+  if (isNaN(d.getTime())) return ''
+  d.setDate(d.getDate() + n)
+  return localIsoDate(d)
+}
+const localIsoDate = (d: Date) => (isNaN(d.getTime()) ? '' : new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10))
 const fmtDay = (iso: string) => iso.slice(8, 10) // 'YYYY-MM-DD' -> 'DD'
 const shelfLabel = (t?: ShelfLifeTier | null) => SHELF_LIFE.find((s) => s.id === t)?.label ?? '—'
 const fmtDate = (v?: string | null) => (v ? new Date(v).toLocaleDateString('vi-VN') : '—')
@@ -59,9 +68,20 @@ const keys = {
   mine: ['shop-campaigns', 'mine'] as const,
 }
 
+const REGISTRATION_FILTERS = [
+  { id: 'ALL', label: 'Tất cả' },
+  { id: 'PENDING', label: 'Chờ duyệt' },
+  { id: 'APPROVED', label: 'Đã duyệt' },
+  { id: 'REJECTED', label: 'Bị từ chối' },
+  { id: 'CANCELLED', label: 'Đã huỷ' },
+] as const
+
+type RegFilterKey = (typeof REGISTRATION_FILTERS)[number]['id']
+
 /** Kênh Nhà Vườn › Chiến dịch giải cứu: xem lời kêu gọi, đăng ký lô hàng, theo dõi duyệt / cân / chi trả */
 export default function Campaigns({ onInfo }: { onInfo?: (msg: string) => void }) {
   const [view, setView] = useState<'calls' | 'mine' | 'propose'>('calls')
+  const [regFilter, setRegFilter] = useState<RegFilterKey>('ALL')
   const [registering, setRegistering] = useState<CampaignResponse | null>(null)
   const calls = useQuery({ queryKey: keys.calls, queryFn: () => campaignService.getOpenFarmCalls(), retry: 1 })
   const mine = useQuery({ queryKey: keys.mine, queryFn: () => campaignService.getMyRegistrations(), retry: 1 })
@@ -75,6 +95,34 @@ export default function Campaigns({ onInfo }: { onInfo?: (msg: string) => void }
     retry: 1,
   })
   const [dismissTick, setDismissTick] = useState(0)
+  const myProposals = useQuery({
+    queryKey: ['campaign-proposals', 'mine'],
+    queryFn: () => campaignProposalService.getMine(),
+    retry: 1,
+  })
+  const [adjustingProposal, setAdjustingProposal] = useState<CampaignProposal | null>(null)
+  const pendingAdjustmentProposals = useMemo(() => {
+    return (myProposals.data ?? []).filter(
+      (p) =>
+        p.status === 'APPROVED' &&
+        (p.adjustments?.length ?? 0) > 0 &&
+        !p.alreadyRegistered &&
+        !p.adjustmentDeclined &&
+        p.myMemberStatus !== 'DECLINED' &&
+        !localStorage.getItem(`declined_adj_proposal_${p.proposalId}`),
+    )
+  }, [myProposals.data, dismissTick])
+
+  useEffect(() => {
+    if (pendingAdjustmentProposals.length > 0 && !adjustingProposal) {
+      const first = pendingAdjustmentProposals[0]
+      const seenKey = `seen_adj_proposal_${first.proposalId}`
+      if (!sessionStorage.getItem(seenKey)) {
+        sessionStorage.setItem(seenKey, '1')
+        setAdjustingProposal(first)
+      }
+    }
+  }, [pendingAdjustmentProposals, adjustingProposal])
   const [invitePopup, setInvitePopup] = useState(false)
   // Một shop có thể góp nhiều lô vào cùng chiến dịch
   const myByCampaign = useMemo(() => {
@@ -89,6 +137,27 @@ export default function Campaigns({ onInfo }: { onInfo?: (msg: string) => void }
     [adminInvites.data, calls.data, myByCampaign, dismissTick],
   )
   const invitedIds = new Set(pendingAdminInvites.map((i) => i.campaign.campaignId))
+
+  const regCounts = useMemo(() => {
+    const list = mine.data ?? []
+    return {
+      ALL: list.length,
+      PENDING: list.filter((r) => r.status === 'PENDING' && r.campaignStatus !== 'CANCELLED').length,
+      APPROVED: list.filter((r) => r.status === 'APPROVED' && r.campaignStatus !== 'CANCELLED').length,
+      REJECTED: list.filter((r) => r.status === 'REJECTED').length,
+      CANCELLED: list.filter((r) => r.status === 'CANCELLED' || r.campaignStatus === 'CANCELLED').length,
+    }
+  }, [mine.data])
+
+  const filteredRegistrations = useMemo(() => {
+    const list = mine.data ?? []
+    if (regFilter === 'PENDING') return list.filter((r) => r.status === 'PENDING' && r.campaignStatus !== 'CANCELLED')
+    if (regFilter === 'APPROVED') return list.filter((r) => r.status === 'APPROVED' && r.campaignStatus !== 'CANCELLED')
+    if (regFilter === 'REJECTED') return list.filter((r) => r.status === 'REJECTED')
+    if (regFilter === 'CANCELLED') return list.filter((r) => r.status === 'CANCELLED' || r.campaignStatus === 'CANCELLED')
+    return list
+  }, [mine.data, regFilter])
+
   // Tự bật popup một lần cho mỗi lời mời mới (admin mời lại là thông báo mới nên bật lại)
   useEffect(() => {
     const fresh = pendingAdminInvites.filter((i) => !inviteSeen(i))
@@ -143,6 +212,29 @@ export default function Campaigns({ onInfo }: { onInfo?: (msg: string) => void }
           )
         })}
       </div>
+
+      {pendingAdjustmentProposals.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setAdjustingProposal(pendingAdjustmentProposals[0])}
+          className="flex w-full items-center gap-3 rounded-2xl border-2 border-amber-400 bg-amber-50 px-4 py-3.5 text-left transition hover:bg-amber-100 shadow-sm"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-xs">
+            <GitCompare size={20} />
+          </span>
+          <span className="min-w-0 flex-1 text-sm text-amber-950">
+            <b className="font-extrabold">
+              Đề xuất #{pendingAdjustmentProposals[0].code} đã được CapNong duyệt mở chiến dịch (có điều chỉnh)
+            </b>
+            <span className="block truncate text-xs text-amber-800 mt-0.5">
+              Thay đổi: {pendingAdjustmentProposals[0].adjustments?.join('; ')}. Bấm để xem đối chiếu và chấp thuận hoặc từ chối tham gia.
+            </span>
+          </span>
+          <span className="shrink-0 rounded-full bg-[#326318] px-3.5 py-1.5 text-xs font-black text-white shadow-xs">
+            Xem đối chiếu
+          </span>
+        </button>
+      )}
 
       {pendingAdminInvites.length > 0 && (
         <button
@@ -202,9 +294,47 @@ export default function Campaigns({ onInfo }: { onInfo?: (msg: string) => void }
         <Empty text="Bạn chưa đăng ký chiến dịch nào." />
       ) : (
         <div className="space-y-4">
-          {mine.data.map((r) => (
-            <RegistrationRow key={r.registrationId} r={r} />
-          ))}
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Lọc lô hàng đã đăng ký">
+            {REGISTRATION_FILTERS.map((f) => {
+              const on = regFilter === f.id
+              const count = regCounts[f.id]
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => setRegFilter(f.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${
+                    on
+                      ? 'border-[#326318] bg-[#326318] text-white'
+                      : 'border-[#e4ede0] bg-white text-[#5d6657] hover:border-[#9ed67d] hover:bg-[#fafcf8]'
+                  }`}
+                >
+                  <span>{f.label}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                      on ? 'bg-white/20 text-white' : 'bg-[#eef2ea] text-[#7e8779]'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+
+          {filteredRegistrations.length === 0 ? (
+            <Empty
+              text={`Không có lô hàng nào ở mục "${
+                REGISTRATION_FILTERS.find((f) => f.id === regFilter)?.label
+              }".`}
+            />
+          ) : (
+            filteredRegistrations.map((r) => (
+              <RegistrationRow key={r.registrationId} r={r} />
+            ))
+          )}
         </div>
       )}
 
@@ -225,6 +355,23 @@ export default function Campaigns({ onInfo }: { onInfo?: (msg: string) => void }
             setRegistering(null)
             setView('mine')
             onInfo?.('Đã gửi đăng ký. CapNong sẽ duyệt lô hàng của bạn.')
+          }}
+        />
+      )}
+
+      {adjustingProposal && (
+        <ProposalAdjustmentModal
+          proposal={adjustingProposal}
+          onClose={() => setAdjustingProposal(null)}
+          onAcceptSuccess={() => {
+            setAdjustingProposal(null)
+            setView('mine')
+            onInfo?.('Bạn đã chấp thuận tham gia! Vườn của bạn đã có sẵn trong danh sách Đăng ký của tôi.')
+          }}
+          onDeclineSuccess={() => {
+            setAdjustingProposal(null)
+            setDismissTick((t) => t + 1)
+            onInfo?.('Đã từ chối tham gia chiến dịch.')
           }}
         />
       )}
@@ -667,7 +814,7 @@ export function RegisterDialog({ c, onClose, onDone }: { c: CampaignResponse; on
               <li className="flex gap-2">
                 <CalendarClock size={15} className="mt-0.5 shrink-0 text-[#4a7c2f]" />
                 <span>
-                  <span className="block font-bold text-[#1c2216]">Hạn góp hàng</span>
+                  <span className="block font-bold text-[#1c2216]">Hạn đăng ký</span>
                   <span className="text-[#5d6657]">{fmtDate(c.farmCutoffAt ?? c.cutoffAt)}</span>
                 </span>
               </li>
