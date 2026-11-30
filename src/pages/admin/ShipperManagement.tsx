@@ -372,13 +372,32 @@ const ShipperManagement: React.FC = () => {
                             </div>
                           </div>
 
-                          <h4 className="font-bold text-gray-900 text-sm line-clamp-1 mb-1">
-                            {shipper.fullName || shipper.email || 'Người giao hàng'}
-                          </h4>
-
-                          <p className="text-xs text-gray-500 line-clamp-1 mb-1">
-                            Biển số: <span className="font-semibold text-gray-700">{shipper.vehicleNumber || shipper.licensePlate || 'Chưa cung cấp'}</span>
-                          </p>
+                          {/* Shipper Avatar + Name + Vehicle */}
+                          <div className="flex items-start gap-3 mb-2.5">
+                            <img
+                              src={
+                                formatImageUrl(shipper.logoUrl || shipper.avatar) ||
+                                `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                                  shipper.fullName || shipper.email || 'Shipper',
+                                )}&background=7c3aed&color=fff&bold=true`
+                              }
+                              alt={shipper.fullName || 'Shipper'}
+                              className="size-12 rounded-xl object-cover border border-gray-200 shadow-2xs shrink-0 bg-gray-50"
+                              onError={(e) => {
+                                e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                                  shipper.fullName || shipper.email || 'Shipper',
+                                )}&background=7c3aed&color=fff&bold=true`
+                              }}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <h4 className="font-bold text-gray-900 text-sm line-clamp-1 mb-0.5">
+                                {shipper.fullName || shipper.email || 'Người giao hàng'}
+                              </h4>
+                              <p className="text-xs text-gray-500 line-clamp-1">
+                                Biển số: <span className="font-semibold text-gray-700">{shipper.vehicleNumber || shipper.licensePlate || 'Chưa cung cấp'}</span>
+                              </p>
+                            </div>
+                          </div>
 
                           {shipper.phoneNumber && (
                             <p className="text-[11px] text-gray-400 mb-2">
@@ -475,18 +494,35 @@ const ShipperManagement: React.FC = () => {
         {selectedShipper && (
           <div className="lg:col-span-4 sticky top-6">
             <div className="rounded-3xl border border-gray-100 bg-white p-5 shadow-sm space-y-5 animate-in fade-in slide-in-from-right-4 duration-200">
-              {/* Header: Mã Shipper | Họ tên + Nút Đóng [X] */}
-              <div className="flex items-start justify-between gap-2 border-b border-gray-100 pb-3">
-                <div>
-                  <span className="text-[10px] font-black uppercase tracking-wider text-violet-600 bg-violet-50 px-2 py-0.5 rounded-md">
-                    Chi tiết Người giao hàng #{selectedShipper.id}
-                  </span>
-                  <h3 className="font-bold text-gray-900 text-sm mt-1.5 leading-snug">
-                    {selectedShipper.fullName || selectedShipper.email || 'Chưa cung cấp tên'}
-                  </h3>
-                  <p className="text-xs text-gray-500 mt-0.5">
-                    Khu vực: <span className="font-semibold text-gray-800">{selectedShipper.address || 'Toàn quốc'}</span>
-                  </p>
+              {/* Header: Mã Shipper | Ảnh đại diện | Họ tên + Nút Đóng [X] */}
+              <div className="flex items-start justify-between gap-3 border-b border-gray-100 pb-3.5">
+                <div className="flex items-start gap-3">
+                  <img
+                    src={
+                      formatImageUrl(selectedShipper.logoUrl || selectedShipper.avatar) ||
+                      `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                        selectedShipper.fullName || selectedShipper.email || 'Shipper',
+                      )}&background=7c3aed&color=fff&bold=true`
+                    }
+                    alt={selectedShipper.fullName || 'Shipper'}
+                    className="size-14 rounded-2xl object-cover border border-gray-200 shadow-2xs shrink-0 bg-gray-50"
+                    onError={(e) => {
+                      e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                        selectedShipper.fullName || selectedShipper.email || 'Shipper',
+                      )}&background=7c3aed&color=fff&bold=true`
+                    }}
+                  />
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-violet-600 bg-violet-50 px-2 py-0.5 rounded-md">
+                      Người giao hàng #{selectedShipper.id}
+                    </span>
+                    <h3 className="font-bold text-gray-900 text-sm mt-1 leading-snug">
+                      {selectedShipper.fullName || selectedShipper.email || 'Chưa cung cấp tên'}
+                    </h3>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      Khu vực: <span className="font-semibold text-gray-800">{selectedShipper.address || 'Toàn quốc'}</span>
+                    </p>
+                  </div>
                 </div>
 
                 <button

@@ -950,24 +950,64 @@ export default function Orders({ onOpenOrderPrep, onInfo }: OrdersProps) {
                 <div className="font-bold text-[#326318] uppercase text-[11px]">
                   Danh Sách Sản Phẩm
                 </div>
-                {(selectedOrder.items || []).map((it, idx) => (
-                  <div
-                    key={it.orderDetailId || idx}
-                    className="flex items-center justify-between p-2.5 rounded-lg bg-gray-50 border border-gray-100"
-                  >
-                    <div>
-                      <span className="font-bold text-[#1c2216]">
-                        {it.itemName || it.productName || it.mysteryBoxType}
-                      </span>
-                      <span className="text-[11px] text-[#747e70] block whitespace-nowrap">
-                        Số lượng: {it.quantity} × {(it.unitPrice || 0).toLocaleString('vi-VN')}&nbsp;đ
-                      </span>
+                {(selectedOrder.items || []).map((it, idx) => {
+                  const name = it.itemName || it.productName || it.mysteryBoxType || 'Nông sản sạch'
+                  const isMystery = it.itemType === 'MYSTERY_BOX' || it.mysteryBoxType != null
+                  const isReturned = Boolean(it.isRequestedReturn)
+                  return (
+                    <div
+                      key={it.orderDetailId || idx}
+                      className={`flex items-center justify-between gap-3 p-2.5 rounded-lg border transition-colors ${
+                        isReturned ? 'bg-rose-50/70 border-rose-200' : 'bg-gray-50 border-gray-100'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {it.imageUrl ? (
+                          <img
+                            src={it.imageUrl}
+                            alt={name}
+                            className={`size-11 rounded-lg object-cover border shrink-0 ${
+                              isReturned ? 'border-rose-300 opacity-90' : 'border-[#dbe6d4]'
+                            }`}
+                          />
+                        ) : (
+                          <div
+                            className={`size-11 rounded-lg flex items-center justify-center shrink-0 ${
+                              isReturned ? 'bg-rose-100 text-rose-700' : 'bg-[#eef5ea] text-[#326318]'
+                            }`}
+                          >
+                            {isMystery ? <Gift size={18} /> : <Package size={18} />}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-bold text-[#1c2216] truncate">
+                              {name}
+                            </span>
+                            {isReturned && (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-rose-100 text-rose-700 border border-rose-300 shrink-0">
+                                <RotateCcw size={9} /> Đã hoàn trả / hoàn tiền
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[11px] text-[#747e70] block whitespace-nowrap">
+                            Số lượng: <strong className="text-[#1c2216]">{it.quantity}</strong> × {(it.unitPrice || 0).toLocaleString('vi-VN')}&nbsp;đ
+                          </span>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <strong className={`text-xs whitespace-nowrap block ${isReturned ? 'line-through text-gray-400 font-medium' : 'text-[#1c2216]'}`}>
+                          {(it.subtotal || (it.unitPrice || 0) * it.quantity).toLocaleString('vi-VN')}&nbsp;đ
+                        </strong>
+                        {isReturned && (
+                          <span className="text-[10px] font-bold text-rose-600 block">
+                            Đã hoàn tiền
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <strong className="whitespace-nowrap shrink-0">
-                      {(it.subtotal || (it.unitPrice || 0) * it.quantity).toLocaleString('vi-VN')}&nbsp;đ
-                    </strong>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
 
               <div className="p-3.5 rounded-lg bg-[#f4f8f0] border border-[#dce8d6] flex justify-between items-center text-sm gap-2">

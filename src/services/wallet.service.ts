@@ -170,7 +170,7 @@ export const WALLET_TX_LABEL: Record<WalletTransactionType, string> = {
   SHOP_INCOME: 'Tiền hàng về ví',
   SHIPPER_INCOME: 'Cước giao hàng về ví',
   PLATFORM_FARMER_FEE: 'Phí dịch vụ nông dân',
-  PLATFORM_SHIPPER_FEE: 'Phí dịch vụ shipper',
+  PLATFORM_SHIPPER_FEE: 'Phí dịch vụ giao hàng',
   PLATFORM_VOUCHER_SUBSIDY: 'Sàn bù voucher',
   PLATFORM_FREESHIP_SUBSIDY: 'Sàn bù freeship',
   COD_CASH_COLLECTED: 'Thu tiền mặt COD',

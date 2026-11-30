@@ -1,15 +1,17 @@
 import { useState } from 'react'
-import { History, Undo2, Percent } from 'lucide-react'
+import { History, Undo2, Percent, ExternalLink } from 'lucide-react'
 import { formatBackendDate, formatVnd } from '@/services/wallet.service'
 import { useMyWallet, usePlatformWalletTransactions, useRefundsDue } from '../hooks/useWalletQueries'
 import { WalletTransactionList } from './WalletTransactionList'
 import { OrderSettlementCard } from './OrderSettlementCard'
+import { ReviewOrderDetailModal } from '@/features/review/components/ReviewOrderDetailModal'
 
 /** Admin: phí dịch vụ đã thu, sổ cái ví sàn, danh sách đơn cần hoàn tiền, tra cứu chia tiền theo đơn */
 export function AdminPlatformLedger() {
   const [page, setPage] = useState(0)
   const [lookupInput, setLookupInput] = useState('')
   const [lookupId, setLookupId] = useState<number | null>(null)
+  const [viewingOrderId, setViewingOrderId] = useState<number | null>(null)
   const platform = useMyWallet()
   const txQuery = usePlatformWalletTransactions(page, 10)
   const refunds = useRefundsDue()
@@ -100,13 +102,28 @@ export function AdminPlatformLedger() {
               {(refunds.data ?? []).map((r) => (
                 <div key={r.orderId} className="py-3 flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-sm font-bold text-gray-900">
-                      Đơn #{r.orderId} · {r.buyerName || r.buyerEmail || `Buyer #${r.buyerId}`}
-                    </p>
-                    <p className="text-xs text-gray-500 truncate" title={r.refundReason}>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setViewingOrderId(r.orderId)
+                          setLookupId(r.orderId)
+                          setLookupInput(String(r.orderId))
+                        }}
+                        className="text-sm font-black text-emerald-700 hover:text-emerald-800 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                        title="Bấm để xem chi tiết đơn hàng này"
+                      >
+                        <span>Đơn #{r.orderId}</span>
+                        <ExternalLink size={12} />
+                      </button>
+                      <span className="text-xs font-bold text-gray-700">
+                        · {r.buyerName || r.buyerEmail || `Buyer #${r.buyerId}`}
+                      </span>
+                    </div>
+                    <p className="text-xs text-gray-500 truncate mt-0.5" title={r.refundReason}>
                       {r.refundReason}
                     </p>
-                    <p className="text-[10px] text-gray-400">
+                    <p className="text-[10px] text-gray-400 mt-0.5">
                       {r.orderStatus} · {r.paymentMethod} · {formatBackendDate(r.createdAt)}
                     </p>
                   </div>
@@ -122,6 +139,13 @@ export function AdminPlatformLedger() {
           )}
         </div>
       </div>
+
+      {/* Modal Chi Tiết Đơn Hàng */}
+      <ReviewOrderDetailModal
+        orderId={viewingOrderId}
+        isOpen={Boolean(viewingOrderId)}
+        onClose={() => setViewingOrderId(null)}
+      />
     </div>
   )
 }

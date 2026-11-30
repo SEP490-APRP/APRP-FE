@@ -121,7 +121,14 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
                       <div className="size-12 rounded-xl bg-gray-100 flex items-center justify-center text-gray-400 text-lg">🥬</div>
                     )}
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-bold text-gray-800 truncate">{name}</p>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <p className="text-sm font-bold text-gray-800 truncate">{name}</p>
+                        {item.isRequestedReturn && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-100 text-rose-700 border border-rose-200 shrink-0">
+                            <RotateCcw size={9} /> Đã hoàn trả
+                          </span>
+                        )}
+                      </div>
                       <p className="text-xs text-gray-500">
                         {qty} {unit} × {price.toLocaleString('vi-VN')}đ/{unit}
                       </p>
