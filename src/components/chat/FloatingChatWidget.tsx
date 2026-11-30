@@ -15,7 +15,7 @@ import {
   Film,
   Trash2,
 } from 'lucide-react'
-import { useAuth, useChatStore, useUiStore } from '@/stores'
+import { useAuth, useChatStore } from '@/stores'
 import { uploadService } from '@/services/upload.service'
 import { globalShowConfirm, globalShowAlert } from '@/components/common/Popup'
 import type { Conversation } from '@/types/chat'
@@ -28,9 +28,6 @@ const isVideoMedia = (url?: string, type?: string) => {
 
 export const FloatingChatWidget: React.FC = () => {
   const { user, token } = useAuth()
-  const cartOpen = useUiStore((s) => s.cartOpen)
-  const cartMinimized = useUiStore((s) => s.cartMinimized)
-  const isCartDrawerActive = cartOpen && !cartMinimized
   const {
     isOpen,
     setOpen,
@@ -251,9 +248,7 @@ export const FloatingChatWidget: React.FC = () => {
   return (
     <aside
       aria-label="Khung chat trực tuyến"
-      className={`fixed bottom-6 z-50 flex flex-col items-end select-none pointer-events-auto transition-all duration-300 ease-in-out ${
-        isCartDrawerActive ? 'hidden md:flex right-6 md:right-[436px]' : 'right-6'
-      }`}
+      className="fixed bottom-6 right-6 z-50 flex flex-col items-end select-none pointer-events-auto transition-all duration-300 ease-in-out"
     >
       {/* 1. KHUNG CHAT WINDOW (KHI MỞ) */}
       {isOpen && (
