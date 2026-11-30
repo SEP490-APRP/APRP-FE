@@ -362,9 +362,19 @@ const AdminDashboard: React.FC = () => {
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-3">
                             <img
-                              src={item.logoUrl || `https://picsum.photos/seed/k${i}/80/80`}
+                              src={
+                                item.logoUrl ||
+                                `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                                  item.fullName || 'User',
+                                )}&background=059669&color=fff&bold=true`
+                              }
                               alt={item.fullName || 'User'}
-                              className="size-9 rounded-full object-cover border border-gray-200"
+                              className="size-9 rounded-full object-cover border border-gray-200 bg-gray-50 shrink-0"
+                              onError={(e) => {
+                                e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                                  item.fullName || 'User',
+                                )}&background=059669&color=fff&bold=true`
+                              }}
                             />
                             <span className="text-xs font-bold text-gray-900">
                               {item.fullName || 'N/A'}
@@ -458,9 +468,22 @@ const AdminDashboard: React.FC = () => {
                         </td>
                         <td className="px-4 py-4">
                           <div className="flex items-center gap-2">
-                            <div className="size-6 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 shrink-0">
-                              <User className="size-3.5" />
-                            </div>
+                            <img
+                              src={
+                                (order as any).buyerAvatar ||
+                                (order as any).customerAvatar ||
+                                `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                                  buyerNameDisplay,
+                                )}&background=3b82f6&color=fff&bold=true`
+                              }
+                              alt={buyerNameDisplay}
+                              className="size-6 rounded-full object-cover border border-gray-200 shrink-0 bg-gray-100"
+                              onError={(e) => {
+                                e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                                  buyerNameDisplay,
+                                )}&background=3b82f6&color=fff&bold=true`
+                              }}
+                            />
                             <span className="text-xs font-semibold text-gray-800 truncate max-w-[140px]">
                               {buyerNameDisplay}
                             </span>

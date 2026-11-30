@@ -241,20 +241,41 @@ const KYCApproval: React.FC = () => {
                           </>
                         ) : (
                           <>
-                            {u.achievement ? (
-                              <a
-                                href={getImageUrl(u.achievement)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="flex items-center gap-2 px-3 py-1.5 bg-primary/5 text-primary text-[10px] font-black rounded-lg hover:bg-primary/10 transition-all uppercase"
-                              >
-                                <FileText className="size-3" /> Xem chứng chỉ
-                              </a>
-                            ) : (
-                              <span className="text-[10px] text-gray-300 font-bold italic">
-                                Chưa tải lên
-                              </span>
-                            )}
+                            {(() => {
+                              const isImg = (str?: string) => {
+                                if (!str) return false
+                                const t = str.trim()
+                                return t.startsWith('http') || t.startsWith('data:') || /\.(jpg|jpeg|png|webp|gif)/i.test(t)
+                              }
+                              const certImg = isImg(u.achievement)
+                                ? u.achievement
+                                : u.businessLicenseUrl || u.licenseImageUrl
+
+                              if (certImg) {
+                                return (
+                                  <a
+                                    href={getImageUrl(certImg)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="flex items-center gap-2 px-3 py-1.5 bg-primary/5 text-primary text-[10px] font-black rounded-lg hover:bg-primary/10 transition-all uppercase"
+                                  >
+                                    <FileText className="size-3" /> Xem chứng chỉ / GPKD
+                                  </a>
+                                )
+                              }
+                              if (u.achievement) {
+                                return (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 text-emerald-800 text-[10px] font-bold rounded-lg border border-emerald-200">
+                                    🌱 {u.achievement}
+                                  </span>
+                                )
+                              }
+                              return (
+                                <span className="text-[10px] text-gray-300 font-bold italic">
+                                  Chưa tải lên
+                                </span>
+                              )
+                            })()}
                             {u.logoUrl && (
                               <a
                                 href={getImageUrl(u.logoUrl)}
@@ -579,32 +600,88 @@ const KYCApproval: React.FC = () => {
                         </div>
                       )
                     })()
-                  ) : viewingUser.achievement ? (
-                    <a
-                      href={getImageUrl(viewingUser.achievement)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="block w-full"
-                    >
-                      <div className="h-48 w-full bg-gray-100 rounded-2xl border border-gray-200 overflow-hidden relative group">
-                        <img
-                          src={getImageUrl(viewingUser.achievement)}
-                          className="w-full h-full object-contain bg-white group-hover:scale-105 transition-transform duration-500"
-                          alt="Chứng chỉ"
-                        />
-                        <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                          <span className="text-white font-bold bg-black/50 px-4 py-2 rounded-full backdrop-blur-md flex items-center gap-2">
-                            <ExternalLink className="size-4" /> Mở xem toàn màn hình
-                          </span>
-                        </div>
-                      </div>
-                    </a>
                   ) : (
-                    <div className="bg-gray-50 border border-gray-100 border-dashed rounded-2xl p-6 text-center">
-                      <p className="text-gray-400 font-bold text-sm">
-                        Chưa tải lên chứng chỉ/hoặc giấy phép
-                      </p>
-                    </div>
+                    (() => {
+                      const isImg = (str?: string) => {
+                        if (!str) return false
+                        const t = str.trim()
+                        return t.startsWith('http') || t.startsWith('data:') || /\.(jpg|jpeg|png|webp|gif)/i.test(t)
+                      }
+
+                      const shopDocs = [
+                        ...(isImg(viewingUser.achievement)
+                          ? [{ url: viewingUser.achievement, label: 'Chứng nhận chất lượng / VietGAP' }]
+                          : []),
+                        ...(viewingUser.businessLicenseUrl
+                          ? [{ url: viewingUser.businessLicenseUrl, label: 'Giấy phép kinh doanh (GPKD)' }]
+                          : []),
+                        ...(viewingUser.licenseImageUrl
+                          ? [{ url: viewingUser.licenseImageUrl, label: 'Chứng nhận ATTP' }]
+                          : []),
+                      ]
+
+                      const hasTextStandard = viewingUser.achievement && !isImg(viewingUser.achievement)
+
+                      if (shopDocs.length === 0 && !hasTextStandard) {
+                        return (
+                          <div className="bg-gray-50 border border-gray-100 border-dashed rounded-2xl p-6 text-center">
+                            <p className="text-gray-400 font-bold text-sm">
+                              Chưa tải lên chứng chỉ hoặc giấy phép kinh doanh
+                            </p>
+                          </div>
+                        )
+                      }
+
+                      return (
+                        <div className="space-y-4">
+                          {hasTextStandard && (
+                            <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-center justify-between">
+                              <div>
+                                <span className="text-[10px] font-black text-emerald-800 uppercase tracking-wider block">
+                                  Tiêu chuẩn nông sản cam kết
+                                </span>
+                                <span className="text-sm font-black text-emerald-950 mt-0.5 block">
+                                  🌱 {viewingUser.achievement}
+                                </span>
+                              </div>
+                              <span className="px-3 py-1 bg-emerald-100 text-emerald-800 text-xs font-black rounded-xl">
+                                Đã khai báo
+                              </span>
+                            </div>
+                          )}
+
+                          {shopDocs.length > 0 && (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                              {shopDocs.map((doc) => (
+                                <a
+                                  key={doc.label}
+                                  href={getImageUrl(doc.url)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="block w-full"
+                                >
+                                  <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">
+                                    {doc.label}
+                                  </p>
+                                  <div className="h-44 w-full bg-gray-100 rounded-2xl border border-gray-200 overflow-hidden relative group">
+                                    <img
+                                      src={getImageUrl(doc.url)}
+                                      className="w-full h-full object-contain bg-white group-hover:scale-105 transition-transform duration-500"
+                                      alt={doc.label}
+                                    />
+                                    <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                      <span className="text-white font-bold bg-black/50 px-4 py-2 rounded-full backdrop-blur-md flex items-center gap-2 text-xs">
+                                        <ExternalLink className="size-3.5" /> Xem đầy đủ
+                                      </span>
+                                    </div>
+                                  </div>
+                                </a>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })()
                   )}
                 </div>
               </div>
