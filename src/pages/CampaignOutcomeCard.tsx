@@ -23,7 +23,7 @@ export default function CampaignOutcomeCard({ c }: { c: CampaignResponse }) {
   ]
   const max = Math.max(1, ...columns.map((x) => x.kg))
   const start = fmtDay(c.callPostedAt ?? c.publishedAt ?? c.createdAt)
-  const end = fmtDay(c.finishDate ?? c.completedAt)
+  const end = fmtDay(c.completedAt ?? c.finishDate)
   const R = 52
   const circle = 2 * Math.PI * R
 

@@ -1,3 +1,4 @@
+
 import type { CampaignResponse, FarmRegistrationResponse, HubTrip, PreOrderResponse } from '@/services'
 
 /** Số liệu tổng kết một chiến dịch: dùng chung cho popup Báo cáo và file PDF / Excel xuất ra */
@@ -38,9 +39,9 @@ export function buildReport(c: CampaignResponse, orders: PreOrderResponse[], reg
   const sum = <T,>(xs: T[], f: (x: T) => number) => xs.reduce((n, x) => n + f(x), 0)
 
   const start = ymd(c.callPostedAt ?? c.publishAt ?? c.publishedAt ?? c.createdAt)
-  // Ngày kết thúc lấy từ ô "Kết thúc chiến dịch"; chiến dịch cũ chưa nhập thì lấy ngày bấm hoàn tất
-  const finish = ymd(c.finishDate)
-  const end = finish ?? ymd(c.completedAt)
+  // Ngày kết thúc lấy từ completedAt khi admin hoàn tất & chi trả; nếu chưa có thì lấy finishDate
+  const end = ymd(c.completedAt) ?? ymd(c.finishDate)
+  const finish = end
   const days = start && end ? Math.max(1, Math.round((at(end).getTime() - at(start).getTime()) / 86_400_000) + 1) : null
 
   const valid = orders.filter((o) => !['CANCELLED', 'PENDING'].includes(o.status))

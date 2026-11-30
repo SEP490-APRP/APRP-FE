@@ -58,6 +58,8 @@ export interface PlanVehicle {
   unit: string
   stops: VehicleStop[]
   totalKg: number
+  /** Sức chở / cỡ xe (kg) */
+  vehicleKg?: number
   /** Quãng đường ước tính điểm tập kết -> các hub theo thứ tự ghé (km) */
   routeKm: number | null
 }
@@ -197,6 +199,7 @@ export function packVehicles(loads: HubLoad[], site: LatLng | null, capacityKg: 
         unit: unit.key,
         stops: bin.stops,
         totalKg: bin.kg,
+        vehicleKg: cap,
         routeKm: routeKmOf(site, bin.stops.map((s) => s.hub)),
       })
     }
@@ -317,6 +320,7 @@ export function composeFleet(
       unit: stops.map((s) => s.hub.hubId).sort((a, b) => a - b).join('-'),
       stops,
       totalKg: moved ? Number(t.totalKg) : stops.reduce((sum, s) => sum + s.kg, 0),
+      vehicleKg: t.vehicleKg ?? opts.vehicleKg,
       routeKm: sameStops && t.routeKm != null ? t.routeKm : routeKmOf(site, stops.map((s) => s.hub)),
     })
   }
@@ -331,7 +335,7 @@ export function composeFleet(
   const fresh: FleetVehicle[] = packVehicles(rest, site, opts.vehicleKg, opts.group(rest)).map((v) => {
     while (used.has(next)) next++
     used.add(next)
-    return { ...v, key: `xe-${next}`, tripNo: next }
+    return { ...v, key: `xe-${next}`, tripNo: next, vehicleKg: opts.vehicleKg }
   })
   return { ...base, vehicles: [...saved, ...fresh].sort((a, b) => a.tripNo - b.tripNo), emptied }
 }
@@ -371,7 +375,14 @@ export interface TripChange {
 export function tripChanges(fleet: Fleet, cfg: HubFeeConfig): TripChange[] {
   const changed = fleet.vehicles
     .filter((v) => v.trip && (Math.abs(Number(v.trip.totalKg) - v.totalKg) > 0.001 || v.trip.stops.length !== v.stops.length))
-    .map((v) => ({ tripNo: v.tripNo, driverName: v.trip!.driverName, oldKg: Number(v.trip!.totalKg), newKg: v.totalKg, oldFee: Number(v.trip!.feeAmount), newFee: tripFee(cfg, v.routeKm, v.totalKg) }))
+    .map((v) => ({
+      tripNo: v.tripNo,
+      driverName: v.trip!.driverName,
+      oldKg: Number(v.trip!.totalKg),
+      newKg: v.totalKg,
+      oldFee: Number(v.trip!.feeAmount),
+      newFee: tripFee(cfg, v.routeKm, v.totalKg, v.trip?.vehicleKg ?? v.vehicleKg),
+    }))
   const gone = fleet.emptied.map((t) => ({ tripNo: t.tripNo, driverName: t.driverName, oldKg: Number(t.totalKg), newKg: 0, oldFee: Number(t.feeAmount), newFee: 0 }))
   return [...changed, ...gone].sort((a, b) => a.tripNo - b.tripNo)
 }
@@ -484,12 +495,15 @@ export function coverageAround(orders: PreOrderResponse[], at: LatLng, radiusKm:
 
 /* ───────────── Ước tính cước (khớp HubTripFeeCalculator ở BE) và dự toán tiền thu về ───────────── */
 
-/** Hạng xe tính cước theo số kg trên xe; nặng hơn mọi hạng thì tính xe lớn nhất */
-export const truckTier = (cfg: HubFeeConfig, totalKg: number) => cfg.tiers.find((t) => totalKg <= t.maxKg) ?? cfg.tiers[cfg.tiers.length - 1]
+/** Hạng xe tính cước theo cỡ xe hoặc số kg trên xe; nặng hơn mọi hạng thì tính xe lớn nhất */
+export const truckTier = (cfg: HubFeeConfig, totalKg: number, vehicleKg?: number) => {
+  const billKg = vehicleKg != null && vehicleKg > 0 ? Math.max(totalKg, vehicleKg) : totalKg
+  return cfg.tiers.find((t) => billKg <= t.maxKg) ?? cfg.tiers[cfg.tiers.length - 1]
+}
 
 /** Cước gộp một chuyến xe ra hub: giá mở cửa + km thứ 5-20 + km trên 20, làm tròn 1.000đ */
-export function tripFee(cfg: HubFeeConfig, routeKm: number | null, totalKg: number): number {
-  const t = truckTier(cfg, totalKg)
+export function tripFee(cfg: HubFeeConfig, routeKm: number | null, totalKg: number, vehicleKg?: number): number {
+  const t = truckTier(cfg, totalKg, vehicleKg)
   const km = routeKm ?? 0
   const raw = t.openFee + Math.max(0, Math.min(km, 20) - cfg.openKm) * t.perKm + Math.max(0, km - 20) * t.perKmOver20
   return Math.round(raw / 1000) * 1000
@@ -507,7 +521,7 @@ export function lastMileFee(cfg: HubFeeConfig, km: number): number {
   return t.from10to20 + Math.ceil(km - 20) * t.perKmOver20
 }
 
-const MAX_STOPS = 4
+const MAX_STOPS = 8
 
 /**
  * Gợi ý gộp hub chung xe: mặc định mỗi hub một xe, chỉ ghép khi có xe chở chưa tới nửa tải, tổng hàng vẫn vừa một xe
@@ -516,7 +530,7 @@ const MAX_STOPS = 4
 export function suggestGroups(loads: HubLoad[], site: LatLng | null, cfg: HubFeeConfig, capacityKg: number): number[][] {
   if (!site) return []
   const cost = (xs: HubLoad[]) =>
-    tripFee(cfg, routeKmOf(site, bestRoute(xs, site).map((l) => l.hub)), xs.reduce((s, l) => s + l.totalKg, 0))
+    tripFee(cfg, routeKmOf(site, bestRoute(xs, site).map((l) => l.hub)), xs.reduce((s, l) => s + l.totalKg, 0), capacityKg)
   const kg = (xs: HubLoad[]) => xs.reduce((s, l) => s + l.totalKg, 0)
   // Hub cần từ 2 xe trở lên không ghép
   const sets = loads.filter((l) => l.totalKg <= capacityKg).map((l) => [l])
@@ -575,7 +589,7 @@ export interface Forecast {
   profit: number
 }
 
-export function forecast(orders: PreOrderResponse[], plan: DeliveryPlan, cfg: HubFeeConfig): Forecast {
+export function forecast(orders: PreOrderResponse[], plan: DeliveryPlan, cfg: HubFeeConfig, vehicleKg?: number): Forecast {
   // Đơn chưa có hub gần: chưa biết tiền vận chuyển nên bỏ cả tiền hàng, tránh dự toán lệch
   const far = new Set(plan.farOrders.map((f) => f.order.preOrderId))
   const sold = orders.filter((o) => SOLD.includes(o.status) && !far.has(o.preOrderId))
@@ -592,7 +606,9 @@ export function forecast(orders: PreOrderResponse[], plan: DeliveryPlan, cfg: Hu
       const at = coordOf(o)
       return hub && at ? lastMileFee(cfg, haversineKm(hubPoint(hub), at) * ROAD_FACTOR) : Number(o.shippingBaseFee ?? 0)
     })
-  const vehicleGross = plan.vehicles.map((v) => tripFee(cfg, v.routeKm, v.totalKg))
+  const vehicleGross = plan.vehicles.map((v) =>
+    tripFee(cfg, v.routeKm, v.totalKg, (v as FleetVehicle).trip?.vehicleKg ?? (v as FleetVehicle).vehicleKg ?? vehicleKg),
+  )
   const tripCost = sum(vehicleGross.map((g) => netOf(g, cfg.hubServiceFeeRate)))
   const lastMileCost = sum(lastMile.map((g) => netOf(g, cfg.serviceFeeRate)))
   return {
@@ -643,11 +659,11 @@ export function farOrderOptions(
   const { orders, hubs, site, trips, opts, cfg } = input
   const at = coordOf(far.order)
   if (!at) return []
-  const base = forecast(orders, current, cfg)
+  const base = forecast(orders, current, cfg, opts.vehicleKg)
   const kmTo = (h: DeliveryHub) => haversineKm(hubPoint(h), at) * ROAD_FACTOR
   const evaluate = (hub: DeliveryHub | null, hubOrders: number, hubList: DeliveryHub[], overrides: Record<number, number>): FarOption => {
     const fleet = composeFleet(orders, hubList, site, trips, { ...opts, overrides })
-    const f = forecast(orders, fleet, cfg)
+    const f = forecast(orders, fleet, cfg, opts.vehicleKg)
     const tripDelta = f.tripCost - base.tripCost
     const lastMileDelta = f.lastMileCost - base.lastMileCost
     return {
@@ -720,7 +736,7 @@ export function compareVehicleSizes(
   const { orders, hubs, site, trips, cfg, overrides, replan, driverCaps } = input
   const list = sizes.map((kg) => {
     const fleet = composeFleet(orders, hubs, site, trips, { vehicleKg: kg, replan, overrides, group: (loads) => suggestGroups(loads, site, cfg, kg) })
-    const f = forecast(orders, fleet, cfg)
+    const f = forecast(orders, fleet, cfg, kg)
     const open = fleet.vehicles.filter((v) => v.trip?.driverId == null)
     return { kg, vehicles: fleet.vehicles.length, tripCost: f.tripCost, profit: f.profit, noDriver: vehiclesWithoutDriver(open.map((v) => v.totalKg), driverCaps), best: false }
   })

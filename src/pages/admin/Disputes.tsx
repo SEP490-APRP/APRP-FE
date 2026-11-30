@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import {
   Search,
   Clock,
@@ -14,12 +15,16 @@ import {
   User,
   Store,
   ShieldCheck,
+  Scale,
   X,
 } from 'lucide-react'
 import { returnService, ReturnRequestResponse } from '@/services/return.service'
+import { adminCampaignService } from '@/services'
+import { ClaimCard } from './CampaignDamageClaims'
 import { useCheckDisputePayout, useDisputeAction, useDisputes } from '@/features/order'
 import { globalShowAlert } from '@/components/common/Popup'
 import { QRCodeSVG } from 'qrcode.react'
+import { useDisputeBadge } from '@/features/campaign/hooks/useDisputeBadge'
 
 const formatDate = (dateStr?: string) => {
   if (!dateStr) return ''
@@ -51,16 +56,39 @@ const Disputes: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('')
   const [activeEvidence, setActiveEvidence] = useState(0)
   const [isZoomOpen, setIsZoomOpen] = useState(false)
+  const [activeTabType, setActiveTabType] = useState<'shop' | 'campaign'>('shop')
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
 
   const disputesQuery = useDisputes()
   const disputeAction = useDisputeAction()
   const checkPayout = useCheckDisputePayout()
+  const { markAllClaimsSeen, markAllDisputesSeen } = useDisputeBadge()
+
+  const campaignClaimsQuery = useQuery({
+    queryKey: ['admin-damage-claims'],
+    queryFn: adminCampaignService.allDamageClaims,
+  })
+  const campaignClaims = campaignClaimsQuery.data ?? []
+  const pendingCampaignClaims = campaignClaims.filter((c) => c.status === 'PENDING').length
 
   const disputes = disputesQuery.data ?? []
   const loading = disputesQuery.isFetching
   const submitting = disputeAction.isPending
 
   const fetchDisputes = () => void disputesQuery.refetch()
+
+  // Đánh dấu đã xem khi admin mở tab tương ứng
+  useEffect(() => {
+    if (activeTabType === 'campaign' && campaignClaims.length > 0) {
+      markAllClaimsSeen()
+    }
+  }, [activeTabType, campaignClaims.length, markAllClaimsSeen])
+
+  useEffect(() => {
+    if (activeTabType === 'shop' && disputes.length > 0) {
+      markAllDisputesSeen()
+    }
+  }, [activeTabType, disputes.length, markAllDisputesSeen])
 
   // Lọc theo từ khóa và trạng thái
   const filteredDisputes = useMemo(() => {
@@ -221,8 +249,89 @@ const Disputes: React.FC = () => {
 
   return (
     <div className="flex flex-col h-[calc(100vh-68px)] p-6 bg-[#f8faf8] overflow-hidden">
-      {/* 3 Cột chính đồng bộ giao diện */}
-      <div className="flex flex-col lg:flex-row gap-5 flex-1 min-h-0 overflow-hidden">
+      {/* Toast thông báo */}
+      {notice && (
+        <div
+          role={notice.ok ? 'status' : 'alert'}
+          className={`fixed bottom-6 left-1/2 z-[1100] flex w-[min(92vw,34rem)] -translate-x-1/2 items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-semibold shadow-lg ${
+            notice.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-red-200 bg-red-50 text-red-700'
+          }`}
+        >
+          <span>{notice.text}</span>
+          <button type="button" aria-label="Đóng" onClick={() => setNotice(null)}><X size={16} /></button>
+        </div>
+      )}
+
+      {/* Tabs chuyển đổi giữa Khiếu nại sàn và Báo hàng hư chiến dịch */}
+      <div className="flex items-center gap-2 mb-4 shrink-0">
+        <button
+          type="button"
+          onClick={() => setActiveTabType('shop')}
+          className={`px-4 py-2 text-xs font-black rounded-xl transition-all ${
+            activeTabType === 'shop'
+              ? 'bg-[#326318] text-white shadow-sm'
+              : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+          }`}
+        >
+          Khiếu nại đổi trả sàn (Shop)
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTabType('campaign')}
+          className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-black rounded-xl transition-all ${
+            activeTabType === 'campaign'
+              ? 'bg-[#326318] text-white shadow-sm'
+              : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+          }`}
+        >
+          <span>Báo hàng hư Chiến dịch giải cứu</span>
+          {pendingCampaignClaims > 0 && (
+            <span className="px-2 py-0.5 rounded-full bg-amber-500 text-white text-[11px] font-black animate-pulse">
+              {pendingCampaignClaims} chờ duyệt
+            </span>
+          )}
+        </button>
+      </div>
+
+      {activeTabType === 'campaign' ? (
+        <div className="flex-1 overflow-y-auto rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-gray-100">
+            <div>
+              <h2 className="text-base font-black text-gray-900 flex items-center gap-2">
+                <Scale className="size-5 text-[#326318]" />
+                Danh sách báo hàng hư / dập nát từ các Chiến dịch giải cứu
+              </h2>
+              <p className="text-xs text-gray-500 mt-0.5">
+                Người mua gửi ảnh và số kg hàng hỏng sau khi nhận đơn. Admin xem bằng chứng và duyệt hoàn tiền từ ví sàn vào ví người mua.
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-xs font-bold text-gray-500">
+                Chờ duyệt: <b className="text-amber-700 text-sm">{pendingCampaignClaims}</b>
+              </span>
+              <span className="text-xs font-bold text-gray-500">
+                Tổng số: <b className="text-gray-900 text-sm">{campaignClaims.length}</b>
+              </span>
+            </div>
+          </div>
+
+          {campaignClaimsQuery.isPending ? (
+            <div className="h-40 animate-pulse rounded-2xl bg-gray-100" />
+          ) : campaignClaims.length === 0 ? (
+            <div className="p-12 text-center text-gray-400 text-sm">
+              Chưa có yêu cầu báo hàng hư chiến dịch nào.
+            </div>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {campaignClaims.map((c) => (
+                <ClaimCard key={c.claimId} c={c} onNotice={setNotice} />
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        /* 3 Cột chính đồng bộ giao diện */
+        <div className="flex flex-col lg:flex-row gap-5 flex-1 min-h-0 overflow-hidden">
         {/* ===================== CỘT 1: DANH SÁCH KHIẾU NẠI ===================== */}
         <div className="w-full lg:w-[320px] xl:w-[340px] bg-white rounded-3xl border border-gray-100 p-5 shadow-sm flex flex-col h-full shrink-0 overflow-hidden">
           {/* Header & Số lượng */}
@@ -683,6 +792,7 @@ const Disputes: React.FC = () => {
           )}
         </div>
       </div>
+      )}
 
       {/* Modal phóng to ảnh */}
       {isZoomOpen && currentEvidenceUrl && (

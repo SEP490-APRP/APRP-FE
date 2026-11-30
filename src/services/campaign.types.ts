@@ -5,7 +5,7 @@ export type CampaignStatus = 'DRAFT' | 'ACTIVE' | 'THRESHOLD_MET' | 'FULFILLING'
 /** Giai đoạn hiển thị công khai (tham số ?phase= của GET /campaigns) */
 export type CampaignPhase = 'UPCOMING' | 'ONGOING' | 'DELIVERING' | 'DONE'
 
-/** Người mua chỉ đặt được KG_5 / KG_10 / KG_15; KG_3 / KG_20 / KG_50 còn ở đơn cũ */
+/** Người mua đặt được KG_5 / KG_10 / KG_15 / KG_20 (tối đa thùng 20 kg); KG_3 / KG_50 còn ở đơn cũ hoặc lô thô */
 export type CrateSize = 'KG_3' | 'KG_5' | 'KG_10' | 'KG_15' | 'KG_20' | 'KG_50'
 export type FulfillmentMethod = 'DELIVERY' | 'PICKUP'
 
@@ -325,6 +325,7 @@ export interface PreOrderResponse {
   qrCode?: string | null
   shipperId?: number | null
   shipperName?: string | null
+  shipperPhone?: string | null
   /** Xem hàng tại hub: xe tải chưa chở đơn tới nơi */
   onTheWay?: boolean | null
   /** Hub xác nhận đã nhận đơn (ai, lúc nào) hoặc báo thiếu / hư */

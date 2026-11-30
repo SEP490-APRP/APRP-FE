@@ -148,7 +148,7 @@ export default function CampaignDeliveryPlanner({
     () => new Map<number, number>(plan.hubLoads.flatMap((l) => l.orders.map((o) => [o.preOrderId, l.hub.hubId] as [number, number]))),
     [plan],
   )
-  const fore = cfg ? forecast(allOrders, plan, cfg) : null
+  const fore = cfg ? forecast(allOrders, plan, cfg, vehicleKg) : null
 
   // Hàng hụt sau khi cân: đơn nào bị bớt, xe nào phải cập nhật, hàng còn lại cần mấy xe
   const short = shortfallOrders(allOrders)
@@ -450,7 +450,7 @@ export default function CampaignDeliveryPlanner({
               Cước tới hub <b className="text-base tabular-nums text-[#326318]">{formatVnd(gross)}</b>
             </p>
             <p className="flex items-baseline justify-between gap-2 text-[11px] text-gray-500">
-              <span>{truckTier(cfg, v.totalKg).label}{v.routeKm != null ? ` · ~${v.routeKm} km` : ''}</span>
+              <span>{truckTier(cfg, v.totalKg, v.trip?.vehicleKg ?? v.vehicleKg ?? vehicleKg).label}{v.routeKm != null ? ` · ~${v.routeKm} km` : ''}</span>
               <span>Tài xế nhận {formatVnd(netOf(gross, cfg.hubServiceFeeRate))}</span>
             </p>
           </div>

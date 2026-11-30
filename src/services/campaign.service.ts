@@ -181,6 +181,9 @@ export const adminCampaignService = {
   async damageClaims(id: number): Promise<DamageClaim[]> {
     return normalizeDates(unwrap<DamageClaim[]>(await axiosInstance.get(`/admin/campaigns/${id}/damage-claims`)))
   },
+  async allDamageClaims(): Promise<DamageClaim[]> {
+    return normalizeDates(unwrap<DamageClaim[]>(await axiosInstance.get('/admin/campaigns/damage-claims')))
+  },
   async approveDamage(claimId: number, approvedKg?: number, note?: string): Promise<DamageClaim> {
     return normalizeDates(unwrap<DamageClaim>(await axiosInstance.post(`/admin/campaigns/damage-claims/${claimId}/approve`, { approvedKg, note })))
   },
@@ -324,6 +327,14 @@ export const adminHubService = {
   async reportIssue(hubId: number, preOrderId: number, body: { crates: number; note: string }): Promise<PreOrderResponse> {
     return unwrap(await axiosInstance.put(`/admin/hubs/${hubId}/orders/${preOrderId}/issue`, body))
   },
+  /** Chốt nhận đơn có trừ thùng hư/thiếu (hoàn tiền cọc thùng hư cho khách) */
+  async confirmIssue(hubId: number, preOrderId: number): Promise<PreOrderResponse> {
+    return unwrap(await axiosInstance.put(`/admin/hubs/${hubId}/orders/${preOrderId}/confirm-issue`))
+  },
+  /** Hủy báo thiếu/hư (đưa đơn về bình thường để kiểm tra hoặc nhận đủ) */
+  async clearIssue(hubId: number, preOrderId: number): Promise<PreOrderResponse> {
+    return unwrap(await axiosInstance.put(`/admin/hubs/${hubId}/orders/${preOrderId}/clear-issue`))
+  },
   /** Hàng chiến dịch ở một hub kèm mã QR thùng */
   async orders(hubId: number): Promise<PreOrderResponse[]> {
     return unwrap(await axiosInstance.get(`/admin/hubs/${hubId}/orders`))
@@ -371,6 +382,10 @@ export const shipperPreOrderService = {
   /** Bỏ nhận đơn chưa lấy khỏi hub */
   async release(id: number): Promise<PreOrderResponse> {
     return unwrap(await axiosInstance.put(`/shipper/pre-orders/${id}/release`))
+  },
+  /** Shipper báo hàng không hợp lệ tại hub (ảnh + lý do) và từ chối nhận */
+  async rejectAtHub(id: number, data: { photoUrl?: string; reason: string }): Promise<PreOrderResponse> {
+    return unwrap(await axiosInstance.put(`/shipper/pre-orders/${id}/reject-at-hub`, data))
   },
   async deliver(id: number, podImageUrl?: string): Promise<PreOrderResponse> {
     return unwrap(await axiosInstance.put(`/shipper/pre-orders/${id}/deliver`, { podImageUrl }))

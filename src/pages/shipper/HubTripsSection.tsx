@@ -166,7 +166,7 @@ export default function HubTripsSection({ onError }: { onError: (e: unknown) => 
                     </a>
                   )}
                   <span className="inline-flex w-fit items-center gap-1 rounded-lg bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800">
-                    <Check size={13} /> Đã giao lúc {new Date(s.arrivedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                    <Check size={13} /> Đã tới hub lúc {new Date(s.arrivedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} · Admin hub duyệt đủ hàng sẽ giải ngân cước ngay
                   </span>
                 </span>
               ) : t.status === 'IN_TRANSIT' && s.hubId != null ? (
@@ -247,7 +247,7 @@ export default function HubTripsSection({ onError }: { onError: (e: unknown) => 
                     ))}
                   {t.status === 'IN_TRANSIT' && (
                     <span className="flex flex-1 items-center justify-center rounded-2xl bg-blue-50 px-3 py-2.5 text-center text-xs font-bold text-blue-900">
-                      Đã giao {t.stops.filter((s) => s.arrivedAt).length}/{t.stops.length} hub. Tới hub nào bấm nút ở hub đó.
+                      Đã tới {t.stops.filter((s) => s.arrivedAt).length}/{t.stops.length} hub. Admin tại Hub duyệt nhận đủ hàng hệ thống sẽ tự động giải ngân cước vào ví của bạn.
                     </span>
                   )}
                 </>,

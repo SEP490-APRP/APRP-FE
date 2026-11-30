@@ -9,6 +9,7 @@ import HubRunPicker from './HubRunPicker'
 import HubPickupDialog from './HubPickupDialog'
 import { globalShowConfirm } from '@/components/common/Popup'
 import HubTripsSection from './HubTripsSection'
+import { GoogleMapTrackingModal } from '@/components/map/GoogleMapTrackingModal'
 
 const PRIORITY: Record<PriorityLevel, { label: string; cls: string }> = {
   URGENT: { label: 'Gấp', cls: 'bg-red-100 text-red-700' },
@@ -48,6 +49,8 @@ export default function ShipperCampaignOrders() {
   const [pickupHub, setPickupHub] = useState<number | null>(null)
   const pickupOrders = assignedWaiting.filter((o) => (o.hubId ?? 0) === pickupHub && (o.hubId == null || !!o.hubReceivedAt))
   const done = (mine.data ?? []).filter((o) => o.status === 'DELIVERED' || o.status === 'FAILED').slice(0, 10)
+  const [trackingModalOrder, setTrackingModalOrder] = useState<PreOrderResponse | null>(null)
+  const [rejectDialogOrder, setRejectDialogOrder] = useState<PreOrderResponse | null>(null)
 
   return (
     <div className="flex flex-col gap-8">
@@ -67,7 +70,14 @@ export default function ShipperCampaignOrders() {
         empty="Chưa có đơn chiến dịch nào đang giao."
         loading={mine.isPending}
         orders={delivering}
-        render={(o) => <DeliveringActions o={o} onDone={refresh} onError={onError} />}
+        render={(o) => (
+          <DeliveringActions
+            o={o}
+            onDone={refresh}
+            onError={onError}
+            onOpenMap={() => setTrackingModalOrder(o)}
+          />
+        )}
       />
 
       <Section
@@ -85,9 +95,16 @@ export default function ShipperCampaignOrders() {
               onClick={async () => {
                 if (await globalShowConfirm(`Bỏ nhận đơn ${o.code}?`, 'Đơn trở lại hub cho shipper khác và bạn được gỡ ký quỹ.', { confirmText: 'Bỏ nhận', danger: true })) release.mutate(o.preOrderId)
               }}
-              className="rounded-xl border border-gray-300 px-4 py-2 text-sm font-bold text-gray-700 disabled:opacity-50"
+              className="rounded-xl border border-gray-300 px-3 py-2 text-xs font-bold text-gray-700 disabled:opacity-50"
             >
               Bỏ nhận
+            </button>
+            <button
+              type="button"
+              onClick={() => setRejectDialogOrder(o)}
+              className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100"
+            >
+              ⚠ Báo hàng không hợp lệ
             </button>
             {o.hubId != null && !o.hubReceivedAt ? (
               <span className="inline-flex items-center rounded-xl bg-amber-50 px-4 py-2 text-xs font-bold text-amber-800">
@@ -130,6 +147,29 @@ export default function ShipperCampaignOrders() {
             ))}
           </ul>
         </div>
+      )}
+
+      {trackingModalOrder && (
+        <GoogleMapTrackingModal
+          orderId={trackingModalOrder.preOrderId}
+          orderCode={`#${trackingModalOrder.code}`}
+          role="SHIPPER"
+          initialShopLat={trackingModalOrder.hubLatitude ?? undefined}
+          initialShopLng={trackingModalOrder.hubLongitude ?? undefined}
+          initialDestLat={trackingModalOrder.shippingLatitude ?? undefined}
+          initialDestLng={trackingModalOrder.shippingLongitude ?? undefined}
+          onClose={() => setTrackingModalOrder(null)}
+          onOrderUpdated={refresh}
+        />
+      )}
+
+      {rejectDialogOrder && (
+        <ShipperHubRejectDialog
+          order={rejectDialogOrder}
+          onClose={() => setRejectDialogOrder(null)}
+          onSuccess={refresh}
+          onError={onError}
+        />
       )}
     </div>
   )
@@ -225,8 +265,16 @@ function OrderCard({ o, action }: { o: PreOrderResponse; action: React.ReactNode
       {o.codReservedAmount != null && Number(o.codReservedAmount) > 0 && (
         <p className="text-xs font-semibold text-sky-700">Đang ký quỹ {vnd(o.codReservedAmount)} trong ví cho đơn này</p>
       )}
+      {o.originalCrateQuantity != null && o.originalCrateQuantity > o.crateQuantity && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900">
+          ⚠ Đơn đã điều chỉnh từ <b>{o.originalCrateQuantity}</b> còn <b>{o.crateQuantity}</b> thùng do thiếu / hư tại hub
+          {o.hubIssueNote ? ` (${o.hubIssueNote})` : ''}. Tiền thu hộ COD đã tự động giảm xuống <b>{vnd(o.remainingAmount)}</b>.
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-gray-50 px-3 py-2 text-xs text-gray-600">
-        <span className="font-semibold">{o.crateQuantity} thùng × {o.crateKg} kg</span>
+        <span className="font-semibold">
+          {o.crateQuantity} thùng {o.originalCrateQuantity != null && o.originalCrateQuantity > o.crateQuantity ? `(gốc ${o.originalCrateQuantity})` : ''} × {o.crateKg} kg
+        </span>
         <span className="inline-flex items-center gap-1">
           <Clock size={12} /> Giao trước <b className={o.priorityLevel === 'URGENT' ? 'text-red-700' : 'text-gray-800'}>{fmtTime(o.deliverBy)}</b>
         </span>
@@ -257,7 +305,17 @@ function OrderCard({ o, action }: { o: PreOrderResponse; action: React.ReactNode
   )
 }
 
-function DeliveringActions({ o, onDone, onError }: { o: PreOrderResponse; onDone: () => void; onError: (e: unknown) => void }) {
+function DeliveringActions({
+  o,
+  onDone,
+  onError,
+  onOpenMap,
+}: {
+  o: PreOrderResponse
+  onDone: () => void
+  onError: (e: unknown) => void
+  onOpenMap?: () => void
+}) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [photo, setPhoto] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
@@ -294,6 +352,15 @@ function DeliveringActions({ o, onDone, onError }: { o: PreOrderResponse; onDone
   }
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {onOpenMap && (
+        <button
+          type="button"
+          onClick={onOpenMap}
+          className="inline-flex items-center gap-1 rounded-xl bg-blue-600 px-3 py-2 text-xs font-black text-white hover:bg-blue-700 shadow-sm"
+        >
+          <Navigation size={13} /> Lộ trình & GPS
+        </button>
+      )}
       <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
       <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1 rounded-xl border border-gray-200 px-3 py-2 text-xs font-bold text-gray-700">
         {uploading ? <Loader2 size={13} className="animate-spin" /> : <Camera size={13} />} {photo ? 'Đã chụp' : 'Ảnh giao hàng'}
@@ -302,9 +369,148 @@ function DeliveringActions({ o, onDone, onError }: { o: PreOrderResponse; onDone
         <XCircle size={13} /> Thất bại
       </button>
       {!photo && <span className="w-full text-[11px] font-semibold text-amber-700">Chụp ảnh giao hàng trước khi bấm Giao xong.</span>}
-      <button type="button" disabled={deliver.isPending || uploading || !photo} onClick={() => deliver.mutate()} className="inline-flex items-center gap-1 rounded-xl bg-primary px-4 py-2 text-xs font-black text-white disabled:opacity-50">
+      <button type="button" disabled={deliver.isPending || uploading || !photo} onClick={() => deliver.mutate()} className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-white disabled:opacity-50">
         <CheckCircle2 size={14} /> Giao xong · đã thu {vnd(o.remainingAmount)}
       </button>
+    </div>
+  )
+}
+
+const REJECT_REASONS = [
+  'Thùng bị móp méo / rách vỡ',
+  'Nông sản bị dập nát / hư hỏng / chảy nước',
+  'Thiếu số lượng thùng so với đơn',
+  'Hàng biến chất / có mùi bất thường',
+  'Khác',
+]
+
+function ShipperHubRejectDialog({
+  order,
+  onClose,
+  onSuccess,
+  onError,
+}: {
+  order: PreOrderResponse
+  onClose: () => void
+  onSuccess: () => void
+  onError: (e: unknown) => void
+}) {
+  const [reason, setReason] = useState(REJECT_REASONS[0])
+  const [customReason, setCustomReason] = useState('')
+  const [photo, setPhoto] = useState<string | null>(null)
+  const [uploading, setUploading] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  const rejectMutation = useMutation({
+    mutationFn: (data: { photoUrl?: string; reason: string }) =>
+      shipperPreOrderService.rejectAtHub(order.preOrderId, data),
+    onSuccess: () => {
+      onSuccess()
+      onClose()
+    },
+    onError: (e) => onError(e),
+  })
+
+  const upload = async (f?: File) => {
+    if (!f) return
+    setUploading(true)
+    try {
+      const res = await uploadService.uploadImage(f, 'hub-issues')
+      setPhoto(res.result?.url ?? null)
+    } catch (e) {
+      onError(e)
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  const finalReason = reason === 'Khác' ? customReason.trim() : reason
+
+  return (
+    <div className="fixed inset-0 z-[1050] flex items-center justify-center bg-black/60 p-4">
+      <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
+        <div className="flex items-center justify-between border-b pb-3">
+          <h3 className="text-base font-black text-gray-900">Báo hàng không hợp lệ tại Hub</h3>
+          <button type="button" onClick={onClose} className="text-gray-400 hover:text-gray-600">✕</button>
+        </div>
+        <p className="mt-2 text-xs text-gray-600">
+          Đơn <b>{order.code}</b> ({order.recipientName}). Nếu phát hiện thùng rách, dập nát hoặc thiếu hàng, hãy chụp ảnh xác minh và từ chối nhận để Hub xử lý và bạn được gỡ ký quỹ.
+        </p>
+
+        <div className="mt-4 flex flex-col gap-3">
+          <div>
+            <label className="block text-xs font-bold text-gray-700">Lý do từ chối nhận</label>
+            <select
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-gray-200 p-2.5 text-xs font-semibold"
+            >
+              {REJECT_REASONS.map((r) => (
+                <option key={r} value={r}>{r}</option>
+              ))}
+            </select>
+          </div>
+
+          {reason === 'Khác' && (
+            <div>
+              <label className="block text-xs font-bold text-gray-700">Chi tiết lý do</label>
+              <textarea
+                value={customReason}
+                onChange={(e) => setCustomReason(e.target.value)}
+                placeholder="Nhập cụ thể tình trạng hàng..."
+                rows={2}
+                className="mt-1 w-full rounded-xl border border-gray-200 p-2 text-xs"
+              />
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-bold text-gray-700">Ảnh chụp bằng chứng tại Hub (Bắt buộc)</label>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(e) => upload(e.target.files?.[0])}
+            />
+            <div className="mt-1.5 flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-gray-300 bg-gray-50 px-3.5 py-2 text-xs font-bold text-gray-700 hover:bg-gray-100"
+              >
+                {uploading ? <Loader2 size={14} className="animate-spin" /> : <Camera size={14} />}
+                {photo ? 'Đổi ảnh chụp' : 'Chụp ảnh xác minh'}
+              </button>
+              {photo && (
+                <a href={photo} target="_blank" rel="noreferrer" className="text-xs font-bold text-primary underline">
+                  Xem ảnh đã chụp
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-6 flex justify-end gap-2 border-t pt-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl border border-gray-200 px-4 py-2 text-xs font-bold text-gray-600"
+          >
+            Đóng
+          </button>
+          <button
+            type="button"
+            disabled={rejectMutation.isPending || uploading || !photo || !finalReason}
+            onClick={() => rejectMutation.mutate({ photoUrl: photo ?? undefined, reason: finalReason })}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-black text-white hover:bg-red-700 disabled:opacity-50"
+          >
+            {rejectMutation.isPending ? <Loader2 size={13} className="animate-spin" /> : null}
+            Xác nhận từ chối nhận hàng
+          </button>
+        </div>
+      </div>
     </div>
   )
 }

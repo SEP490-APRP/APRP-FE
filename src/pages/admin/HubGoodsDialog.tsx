@@ -5,7 +5,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { AlertTriangle, Check, CheckCheck, Download, ExternalLink, Loader2, Phone, ScanLine, Warehouse, X } from 'lucide-react'
 import { adminHubService, type DeliveryHub, type PreOrderResponse } from '@/services'
 import { downloadLabelsPdf, isPackageToken, savedWebUrl, toLabels, traceUrl } from '@/features/campaign/packageLabels'
-import { formatKg, readyLabel } from '@/features/campaign/utils'
+import { formatKg, formatVnd, readyLabel } from '@/features/campaign/utils'
 import { hubStateOf, matchesOrder, type HubState } from '@/features/campaign/hubGoods'
 import { globalShowConfirm } from '@/components/common/Popup'
 import { getErrorMessage } from '@/utils'
@@ -72,6 +72,28 @@ export default function HubGoodsDialog({ hub, onClose }: { hub: DeliveryHub; onC
       setMessage({ ok: true, text: `Đã báo thiếu / hư đơn ${o.code} cho tài xế.` })
     },
     onError: (e) => fail(e, 'Không gửi được báo thiếu / hư.'),
+  })
+  const confirmIssue = useMutation({
+    mutationFn: (o: PreOrderResponse) => adminHubService.confirmIssue(hub.hubId, o.preOrderId),
+    onSuccess: (_r, o) => {
+      refresh()
+      const intact = Math.max(0, o.crateQuantity - (o.hubIssueCrates ?? 0))
+      setMessage({
+        ok: true,
+        text: intact === 0
+          ? `Đã huỷ đơn ${o.code} do hư hỏng toàn bộ và hoàn 100% tiền cọc cho khách.`
+          : `Đã chốt nhận ${intact} thùng cho đơn ${o.code} (trừ ${o.hubIssueCrates} thùng hư/thiếu) và hoàn cọc dư cho khách.`,
+      })
+    },
+    onError: (e) => fail(e, 'Không chốt nhận được đơn có sự cố.'),
+  })
+  const clearIssue = useMutation({
+    mutationFn: (o: PreOrderResponse) => adminHubService.clearIssue(hub.hubId, o.preOrderId),
+    onSuccess: (_r, o) => {
+      refresh()
+      setMessage({ ok: true, text: `Đã huỷ báo thiếu / hư cho đơn ${o.code}.` })
+    },
+    onError: (e) => fail(e, 'Không huỷ được báo thiếu / hư.'),
   })
 
   const all = orders.data ?? []
@@ -187,7 +209,14 @@ export default function HubGoodsDialog({ hub, onClose }: { hub: DeliveryHub; onC
                           <b className="truncate text-sm text-gray-900">{o.recipientName}</b>
                           <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${s.chip}`}>{st === 'onTheWay' && o.status === 'READY' ? readyLabel(o.hubStage, s.label) : s.label}</span>
                         </div>
-                        <p className="font-bold text-gray-700">{o.crateQuantity} thùng × {o.crateKg} kg = {formatKg(o.totalKg)}</p>
+                        <p className="font-bold text-gray-700">
+                          {o.crateQuantity} thùng × {o.crateKg} kg = {formatKg(o.totalKg)}
+                          {o.originalCrateQuantity != null && o.originalCrateQuantity > o.crateQuantity && (
+                            <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                              gốc {o.originalCrateQuantity} thùng
+                            </span>
+                          )}
+                        </p>
                         <p className="truncate text-gray-500" title={o.campaignTitle}>{o.code} · {o.campaignTitle}</p>
                         <p className="truncate text-gray-500" title={o.shippingAddress ?? undefined}>{o.shippingAddress}</p>
                         {o.recipientPhone && <a href={`tel:${o.recipientPhone}`} className="inline-flex w-fit items-center gap-1 font-bold text-[#326318]"><Phone size={12} /> {o.recipientPhone}</a>}
@@ -195,17 +224,23 @@ export default function HubGoodsDialog({ hub, onClose }: { hub: DeliveryHub; onC
                     </div>
 
                     {st === 'atHub' && (
-                      <p className="rounded-lg bg-[#eef6e7] px-2.5 py-1.5 text-xs font-semibold text-[#254d12]">
-                        Hub nhận {fmtTime(o.hubReceivedAt)}{o.hubReceivedBy ? ` · ${o.hubReceivedBy}` : ''}
-                        {o.shipperName ? <b className="block text-blue-800">Shipper {o.shipperName} đã nhận đơn, chưa tới lấy</b> : <span className="block">Chưa có shipper nhận</span>}
-                      </p>
+                      <div className="flex flex-col gap-1 rounded-lg bg-[#eef6e7] px-2.5 py-1.5 text-xs font-semibold text-[#254d12]">
+                        <p>Hub nhận {fmtTime(o.hubReceivedAt)}{o.hubReceivedBy ? ` · ${o.hubReceivedBy}` : ''}</p>
+                        {o.originalCrateQuantity != null && o.originalCrateQuantity > o.crateQuantity && (
+                          <p className="rounded bg-amber-100/80 px-2 py-1 text-xs font-bold text-amber-900">
+                            ⚠ Đã trừ {o.originalCrateQuantity - o.crateQuantity} thùng thiếu/hư (gốc {o.originalCrateQuantity} thùng) · Hoàn cọc {formatVnd(o.shortfallRefundAmount)} vào ví khách
+                            {o.hubIssueNote && <span className="block font-normal text-amber-800">Lý do: {o.hubIssueNote}</span>}
+                          </p>
+                        )}
+                        {o.shipperName ? <b className="text-blue-800">Shipper {o.shipperName} đã nhận đơn, chưa tới lấy</b> : <span>Chưa có shipper nhận</span>}
+                      </div>
                     )}
                     {st !== 'atHub' && o.shipperName && (
                       <p className="rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-800">
                         Shipper {o.shipperName}{o.pickedUpAt ? ` lấy hàng lúc ${fmtTime(o.pickedUpAt)}` : ''}
                       </p>
                     )}
-                    {o.hubIssueNote && (
+                    {st === 'unconfirmed' && o.hubIssueNote && (
                       <p className="flex items-start gap-1.5 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs font-bold text-red-700">
                         <AlertTriangle size={14} className="mt-0.5 shrink-0" /> Thiếu / hư {o.hubIssueCrates} thùng: {o.hubIssueNote}
                       </p>
@@ -222,12 +257,106 @@ export default function HubGoodsDialog({ hub, onClose }: { hub: DeliveryHub; onC
                           <input value={issueNote} onChange={(e) => setIssueNote(e.target.value)} maxLength={500} aria-label="Ghi chú thiếu / hư" placeholder="Ghi rõ: thiếu thùng nào, hư ra sao" className="rounded-lg border border-gray-300 px-2 py-1.5" />
                           <div className="flex justify-end gap-2">
                             <button type="button" onClick={() => setReporting(null)} className="rounded-lg px-3 py-1.5 font-bold text-gray-600">Thôi</button>
-                            <button type="submit" disabled={!issueNote.trim() || report.isPending} className="rounded-lg bg-red-600 px-3 py-1.5 font-bold text-white disabled:opacity-40">Gửi báo</button>
+                            <button type="submit" disabled={!issueNote.trim() || report.isPending} className="rounded-lg bg-red-600 px-3 py-1.5 font-bold text-white disabled:opacity-40">
+                              {report.isPending ? <Loader2 size={13} className="animate-spin inline mr-1" /> : null} Lưu báo hư
+                            </button>
                           </div>
                         </form>
+                      ) : o.hubIssueNote ? (
+                        <div className="flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50/60 p-2.5">
+                          {(() => {
+                            const issue = o.hubIssueCrates ?? 0
+                            const intact = Math.max(0, o.crateQuantity - issue)
+                            return (
+                              <>
+                                {intact > 0 ? (
+                                  <button
+                                    type="button"
+                                    disabled={confirmIssue.isPending || receive.isPending}
+                                    onClick={async () => {
+                                      const agreed = await globalShowConfirm(
+                                        `Xác nhận nhận thực tế ${intact} thùng?`,
+                                        `Đơn ${o.code} (${o.recipientName}) bị thiếu/hư ${issue} thùng. Bạn chốt nhận ${intact} thùng nguyên vẹn để shipper đi giao. Tiền cọc tương ứng của ${issue} thùng sẽ được hoàn tự động vào ví của người mua.`,
+                                        {
+                                          confirmText: `Nhận ${intact} thùng (trừ ${issue} thùng)`,
+                                          warning: true,
+                                          details: [
+                                            `Thực nhận: ${intact} thùng (${intact * o.crateKg} kg)`,
+                                            `Thiếu / hư: ${issue} thùng`,
+                                            `Lý do: ${o.hubIssueNote}`,
+                                          ],
+                                        },
+                                      )
+                                      if (agreed) confirmIssue.mutate(o)
+                                    }}
+                                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-amber-700 py-2 text-xs font-black text-white hover:bg-amber-800 disabled:opacity-50"
+                                  >
+                                    {confirmIssue.isPending ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+                                    Xác nhận nhận thực tế {intact} thùng (trừ {issue} thùng)
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={confirmIssue.isPending || receive.isPending}
+                                    onClick={async () => {
+                                      const agreed = await globalShowConfirm(
+                                        `Huỷ đơn do hư hỏng toàn bộ?`,
+                                        `Đơn ${o.code} (${o.recipientName}) bị hư hỏng / thiếu toàn bộ ${o.crateQuantity} thùng. Đơn sẽ bị huỷ và hoàn trả 100% tiền cọc vào ví người mua.`,
+                                        {
+                                          confirmText: 'Huỷ đơn & hoàn cọc',
+                                          warning: true,
+                                        },
+                                      )
+                                      if (agreed) confirmIssue.mutate(o)
+                                    }}
+                                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-red-600 py-2 text-xs font-black text-white hover:bg-red-700 disabled:opacity-50"
+                                  >
+                                    {confirmIssue.isPending ? <Loader2 size={14} className="animate-spin" /> : <X size={14} />}
+                                    Huỷ đơn do hỏng toàn bộ {o.crateQuantity} thùng
+                                  </button>
+                                )}
+
+                                <div className="flex items-center justify-between gap-2 pt-1 border-t border-amber-200">
+                                  <button
+                                    type="button"
+                                    disabled={receive.isPending || confirmIssue.isPending}
+                                    onClick={async () => {
+                                      const agreed = await globalShowConfirm(
+                                        `Tài xế đã bù đủ ${o.crateQuantity} thùng?`,
+                                        `Xác nhận tài xế đã bổ sung đủ ${o.crateQuantity} thùng nguyên vẹn. Sự cố thiếu/hư sẽ được xóa và đơn được nhận đủ.`,
+                                        { confirmText: `Đã bù đủ ${o.crateQuantity} thùng` },
+                                      )
+                                      if (agreed) receive.mutate([o])
+                                    }}
+                                    className="text-[11px] font-bold text-[#326318] hover:underline disabled:opacity-50"
+                                  >
+                                    ✓ Đã bù đủ {o.crateQuantity} thùng
+                                  </button>
+                                  <div className="flex gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => { setReporting(o.preOrderId); setIssueCrates(o.hubIssueCrates ?? 1); setIssueNote(o.hubIssueNote ?? '') }}
+                                      className="text-[11px] font-semibold text-gray-600 hover:text-gray-900"
+                                    >
+                                      Sửa
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={clearIssue.isPending}
+                                      onClick={() => clearIssue.mutate(o)}
+                                      className="text-[11px] font-semibold text-red-600 hover:underline disabled:opacity-50"
+                                    >
+                                      Hủy báo
+                                    </button>
+                                  </div>
+                                </div>
+                              </>
+                            )
+                          })()}
+                        </div>
                       ) : (
                         <div className="flex gap-2">
-                          <button type="button" onClick={() => { setReporting(o.preOrderId); setIssueCrates(o.hubIssueCrates ?? 1); setIssueNote(o.hubIssueNote ?? '') }}
+                          <button type="button" onClick={() => { setReporting(o.preOrderId); setIssueCrates(1); setIssueNote('') }}
                             className="flex-1 rounded-xl border border-red-200 py-2 text-xs font-bold text-red-700 hover:bg-red-50">Báo thiếu / hư</button>
                           <button type="button" disabled={receive.isPending} onClick={() => receive.mutate([o])}
                             className="inline-flex flex-[2] items-center justify-center gap-1.5 rounded-xl bg-[#326318] py-2 text-xs font-black text-white disabled:opacity-50">

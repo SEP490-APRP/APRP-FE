@@ -276,18 +276,11 @@ export function AddSupplyDialog({ c, regs, onClose, onDone }: {
 }) {
   const need = Number(c.topUpRemainingKg ?? c.shortfallVolumeKg ?? 0)
   const [query, setQuery] = useState('')
-  const debounced = useDebounced(query.trim(), 400)
-  const [picked, setPicked] = useState<SupplyShop | 'new' | null>(null)
+  const [picked, setPicked] = useState<SupplyShop | null>(null)
   const [weight, setWeight] = useState('')
-  const [info, setInfo] = useState(EMPTY_SHOP)
   const [error, setError] = useState<string | null>(null)
-  const search = useQuery({
-    queryKey: ['admin-campaign-shop-pick', c.campaignId, debounced],
-    queryFn: () => adminCampaignService.searchShops(c.campaignId, debounced),
-    enabled: debounced.length >= 2,
-  })
 
-  // Shop đang có lô đã duyệt trong chiến dịch (gộp các lô của cùng shop)
+  // Chỉ lấy những shop đã tham gia chiến dịch (đã mang hàng đến / có đơn đăng ký đã duyệt)
   const members = new Map<number, SupplyShop>()
   for (const r of regs) {
     if (r.status !== 'APPROVED' || r.paidOutAt) continue
@@ -306,43 +299,25 @@ export function AddSupplyDialog({ c, regs, onClose, onDone }: {
   const mine = [...members.values()]
     .filter((s) => !q || s.shopName.toLowerCase().includes(q) || s.sub.includes(q))
     .sort((a, b) => (b.inCampaign?.short ?? 0) - (a.inCampaign?.short ?? 0))
-  const others: SupplyShop[] = debounced.length >= 2
-    ? (search.data ?? [])
-      .filter((s) => !members.has(s.shopId))
-      .map((s) => ({ shopId: s.shopId, shopName: s.shopName, sub: s.categories.join(', ') }))
-    : []
 
-  const isNew = picked === 'new'
-  const shop = picked && picked !== 'new' ? picked : null
-  const setField = (k: keyof typeof EMPTY_SHOP) => (v: string) => setInfo((s) => ({ ...s, [k]: v }))
+  const shop = picked
 
   const save = useMutation({
     mutationFn: () => adminCampaignService.supplement(c.campaignId, {
       shopId: shop?.shopId,
-      newShop: isNew
-        ? (Object.fromEntries(Object.entries(info).map(([k, v]) => [k, v.trim()])) as typeof EMPTY_SHOP)
-        : undefined,
       weightKg: Number(weight),
     }),
-    onSuccess: (r) => onDone(`Đã nhận thêm ${formatKg(Number(weight))} từ ${r.shopName}.${isNew ? ' Đã tạo tài khoản shop, shop đặt mật khẩu qua "Quên mật khẩu".' : ''}`),
+    onSuccess: (r) => onDone(`Đã nhận thêm ${formatKg(Number(weight))} từ ${r.shopName}.`),
   })
 
-  const pick = (s: SupplyShop | 'new') => {
+  const pick = (s: SupplyShop) => {
     setPicked(s)
     setError(null)
     save.reset()
-    if (s === 'new' && !info.shopName) setField('shopName')(query.trim())
   }
 
   const submit = () => {
     if (!picked) return setError('Chọn shop trước.')
-    if (isNew) {
-      if (![info.shopName, info.ownerName, info.phoneNumber, info.email, info.address].every((v) => v.trim())) {
-        return setError('Nhập đủ các ô có dấu *.')
-      }
-      if (!/^(0|\+84)[35789]\d{8}$/.test(info.phoneNumber.trim())) return setError('Số điện thoại chưa đúng.')
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(info.email.trim())) return setError('Email chưa đúng.')
-    }
     if (!(Number(weight) > 0)) return setError('Nhập số kg lớn hơn 0.')
     if (Number(weight) > need) return setError(`Chỉ còn thiếu ${formatKg(need)}.`)
     setError(null)
@@ -377,24 +352,14 @@ export function AddSupplyDialog({ c, regs, onClose, onDone }: {
             <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tên shop hoặc số điện thoại" aria-label="Tìm shop" className={`${inputCls} pl-9`} />
           </div>
           <div className="min-h-[200px] flex-1 space-y-3 overflow-y-auto px-5 pb-3 md:max-h-[56vh]">
-            {mine.length > 0 && (
+            {mine.length > 0 ? (
               <div>
-                <p className="mb-1.5 text-[11px] font-bold text-gray-500">Trong chiến dịch</p>
+                <p className="mb-1.5 text-[11px] font-bold text-gray-500">Shop trong chiến dịch</p>
                 <ul className="flex flex-col gap-1.5">{mine.map(row)}</ul>
               </div>
+            ) : (
+              <p className="py-8 text-center text-sm text-gray-400">Không tìm thấy shop trong chiến dịch.</p>
             )}
-            {others.length > 0 && (
-              <div>
-                <p className="mb-1.5 text-[11px] font-bold text-gray-500">Shop khác trên CapNong</p>
-                <ul className="flex flex-col gap-1.5">{others.map(row)}</ul>
-              </div>
-            )}
-            {search.isFetching && <div className="h-12 animate-pulse rounded-xl bg-gray-100" />}
-            {search.isError && <p className="text-sm font-semibold text-red-600">{getErrorMessage(search.error, 'Chưa tìm được shop.')}</p>}
-            <button type="button" onClick={() => pick('new')}
-              className={`flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed px-3 py-2.5 text-sm font-bold text-[#326318] ${isNew ? 'border-[#326318] bg-[#f4f7f1]' : 'border-[#9ed67d]'}`}>
-              <Plus size={16} /> Shop mới{query.trim() ? `: ${query.trim()}` : ''}
-            </button>
           </div>
         </section>
 
@@ -403,25 +368,12 @@ export function AddSupplyDialog({ c, regs, onClose, onDone }: {
             <p className="flex flex-1 items-center justify-center p-8 text-center text-sm text-gray-400">Chọn shop giao thêm hàng</p>
           ) : (
             <div className="grid gap-3 p-5 sm:grid-cols-2">
-              {isNew ? (
-                <>
-                  <Field label="Tên gian hàng" required><input value={info.shopName} onChange={(e) => setField('shopName')(e.target.value)} className={inputCls} /></Field>
-                  <Field label="Chủ shop" required><input value={info.ownerName} onChange={(e) => setField('ownerName')(e.target.value)} className={inputCls} /></Field>
-                  <Field label="Số điện thoại" required><input type="tel" value={info.phoneNumber} onChange={(e) => setField('phoneNumber')(e.target.value)} className={inputCls} /></Field>
-                  <Field label="Email" required><input type="email" value={info.email} onChange={(e) => setField('email')(e.target.value)} className={inputCls} /></Field>
-                  <Field label="Địa chỉ" required wide><input value={info.address} onChange={(e) => setField('address')(e.target.value)} className={inputCls} /></Field>
-                  <Field label="Ngân hàng"><input value={info.bankName} onChange={(e) => setField('bankName')(e.target.value)} className={inputCls} /></Field>
-                  <Field label="Số tài khoản"><input inputMode="numeric" value={info.bankAccount} onChange={(e) => setField('bankAccount')(e.target.value)} className={inputCls} /></Field>
-                  <Field label="Tên chủ tài khoản" wide><input value={info.bankAccountHolder} onChange={(e) => setField('bankAccountHolder')(e.target.value)} className={inputCls} /></Field>
-                </>
-              ) : shop && (
-                <div className="flex items-center gap-2 rounded-xl bg-gray-50 px-3 py-2 text-sm sm:col-span-2">
-                  <Store size={15} className="shrink-0 text-[#326318]" />
-                  <b className="min-w-0 flex-1 truncate">{shop.shopName}</b>
-                  {!!shop.inCampaign?.short && <span className="shrink-0 text-xs font-bold text-red-700">thiếu {formatKg(shop.inCampaign.short)}</span>}
-                  <span className="shrink-0 text-xs text-gray-500">{formatVnd(shop.inCampaign?.price ?? c.rescuePricePerKg)}/kg</span>
-                </div>
-              )}
+              <div className="flex items-center gap-2 rounded-xl bg-gray-50 px-3 py-2 text-sm sm:col-span-2">
+                <Store size={15} className="shrink-0 text-[#326318]" />
+                <b className="min-w-0 flex-1 truncate">{shop?.shopName}</b>
+                {!!shop?.inCampaign?.short && <span className="shrink-0 text-xs font-bold text-red-700">thiếu {formatKg(shop.inCampaign.short)}</span>}
+                <span className="shrink-0 text-xs text-gray-500">{formatVnd(shop?.inCampaign?.price ?? c.rescuePricePerKg)}/kg</span>
+              </div>
               <Field label="Số kg nhận thêm" hint={`Giá thu mua cố định ${formatVnd(c.rescuePricePerKg)}/kg`} required wide>
                 <div className="flex gap-2">
                   <input type="number" step="any" min={0} max={need} value={weight} onChange={(e) => setWeight(e.target.value)} className={inputCls} />

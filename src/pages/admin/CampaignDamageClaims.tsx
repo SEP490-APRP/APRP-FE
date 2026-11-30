@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Loader2, Scale, Wallet, XCircle } from 'lucide-react'
 import { adminCampaignService, type DamageClaim } from '@/services'
 import { formatVnd } from '@/features/campaign/utils'
 import { getErrorMessage } from '@/utils'
+import { markDamageClaimsSeen } from '@/features/campaign/hooks/useDisputeBadge'
 
 const STATUS: Record<DamageClaim['status'], { label: string; cls: string }> = {
   PENDING: { label: 'Chờ duyệt', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
@@ -20,6 +21,11 @@ export const damageClaimsKey = (id: number) => ['admin-campaign', id, 'damage-cl
 export default function CampaignDamageClaims({ campaignId, onNotice }: { campaignId: number; onNotice: (n: { ok: boolean; text: string }) => void }) {
   const claims = useQuery({ queryKey: damageClaimsKey(campaignId), queryFn: () => adminCampaignService.damageClaims(campaignId) })
   const rows = claims.data ?? []
+  useEffect(() => {
+    if (rows.length > 0) {
+      markDamageClaimsSeen(rows.map((c) => c.claimId))
+    }
+  }, [rows])
   const pending = rows.filter((c) => c.status === 'PENDING').length
   const paid = rows.filter((c) => c.status === 'APPROVED').reduce((s, c) => s + Number(c.refundAmount ?? 0), 0)
 
@@ -47,8 +53,9 @@ export default function CampaignDamageClaims({ campaignId, onNotice }: { campaig
   )
 }
 
-function ClaimCard({ c, campaignId, onNotice }: { c: DamageClaim; campaignId: number; onNotice: (n: { ok: boolean; text: string }) => void }) {
+export function ClaimCard({ c, campaignId, onNotice }: { c: DamageClaim; campaignId?: number; onNotice: (n: { ok: boolean; text: string }) => void }) {
   const qc = useQueryClient()
+  const cid = campaignId ?? c.campaignId
   const [kg, setKg] = useState(String(c.claimedKg))
   const [note, setNote] = useState('')
   const [zoom, setZoom] = useState<string | null>(null)
@@ -57,7 +64,8 @@ function ClaimCard({ c, campaignId, onNotice }: { c: DamageClaim; campaignId: nu
   const kgInvalid = !(kgNum > 0) || kgNum > Number(c.claimedKg)
   const done = (text: string) => {
     onNotice({ ok: true, text })
-    qc.invalidateQueries({ queryKey: damageClaimsKey(campaignId) })
+    if (cid) qc.invalidateQueries({ queryKey: damageClaimsKey(cid) })
+    qc.invalidateQueries({ queryKey: ['admin-damage-claims'] })
     qc.invalidateQueries({ queryKey: ['admin-campaign'] })
   }
   const approve = useMutation({

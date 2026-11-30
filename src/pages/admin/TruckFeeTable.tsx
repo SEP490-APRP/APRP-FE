@@ -9,7 +9,7 @@ const num = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 1 
 
 /** Bảng cước xe tải trả tài xế (chiều đi), kèm cách tính cước của từng xe trong kế hoạch */
 export default function TruckFeeTable({ cfg, vehicles }: { cfg: HubFeeConfig; vehicles: FleetVehicle[] }) {
-  const usedBy = (label: string) => vehicles.filter((v) => truckTier(cfg, v.totalKg).label === label).map((v) => v.tripNo)
+  const usedBy = (label: string) => vehicles.filter((v) => truckTier(cfg, v.totalKg, v.trip?.vehicleKg ?? v.vehicleKg).label === label).map((v) => v.tripNo)
   return (
     <section aria-label="Bảng cước xe tải" className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4">
       <div>
@@ -51,11 +51,12 @@ export default function TruckFeeTable({ cfg, vehicles }: { cfg: HubFeeConfig; ve
       {vehicles.length > 0 && (
         <ul aria-label="Cách tính cước từng xe" className="flex flex-col gap-1.5">
           {vehicles.map((v) => {
-            const t = truckTier(cfg, v.totalKg)
+            const vehKg = v.trip?.vehicleKg ?? v.vehicleKg
+            const t = truckTier(cfg, v.totalKg, vehKg)
             const km = v.routeKm ?? 0
             const mid = Math.max(0, Math.min(km, FAR_KM) - cfg.openKm)
             const far = Math.max(0, km - FAR_KM)
-            const gross = tripFee(cfg, v.routeKm, v.totalKg)
+            const gross = tripFee(cfg, v.routeKm, v.totalKg, vehKg)
             const parts = [
               formatVnd(t.openFee),
               mid > 0 && `${num(mid)} km × ${formatVnd(t.perKm)}`,
