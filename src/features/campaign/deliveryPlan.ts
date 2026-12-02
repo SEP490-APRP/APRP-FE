@@ -206,8 +206,9 @@ export function planUnits(loads: HubLoad[], site: LatLng | null, groups: number[
   }
   for (const l of loads) if (!used.has(l.hub.hubId)) members.push([l])
   const first = (xs: HubLoad[]) => Math.min(...xs.map((l) => l.hub.hubId))
+  const minUrgency = (xs: HubLoad[]) => Math.min(...xs.map((l) => loadUrgency(l)))
   return members
-    .sort((a, b) => first(a) - first(b))
+    .sort((a, b) => minUrgency(a) - minUrgency(b) || first(a) - first(b))
     .map((xs) => ({
       key: xs.map((l) => l.hub.hubId).sort((a, b) => a - b).join('-'),
       loads: bestRoute(xs, site),
@@ -276,11 +277,15 @@ export function packVehicles(
   splitUrgentWave = true,
   groupFn?: (subset: HubLoad[]) => number[][],
 ): PlanVehicle[] {
-  if (!splitUrgentWave) return packBucket(loads, site, capacityKg, groups, 0)
+  if (!splitUrgentWave) {
+    const effectiveGroups = groups.length ? groups : groupFn ? groupFn(loads) : []
+    return packBucket(loads, site, capacityKg, effectiveGroups, 0)
+  }
   const urgentLoads = filterLoadsByUrgency(loads, true)
   const standardLoads = filterLoadsByUrgency(loads, false)
   if (!urgentLoads.length || !standardLoads.length) {
-    return packBucket(loads, site, capacityKg, groups, 0)
+    const effectiveGroups = groups.length ? groups : groupFn ? groupFn(loads) : []
+    return packBucket(loads, site, capacityKg, effectiveGroups, 0)
   }
   const urgentGroups = groupFn ? groupFn(urgentLoads) : groups
   const standardGroups = groupFn ? groupFn(standardLoads) : groups

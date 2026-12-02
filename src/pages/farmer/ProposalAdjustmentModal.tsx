@@ -118,7 +118,7 @@ export function ProposalAdjustmentModal({
                 {p.productName}
               </h4>
               <p className="text-xs text-[#6b7465] mt-0.5 flex items-center gap-2">
-                <span>Số lượng đề xuất: <b>{formatKg(p.totalEstimatedKg)} kg</b></span>
+                <span>Số lượng {p.myInvite ? 'bạn cam kết' : 'đề xuất'}: <b>{formatKg(p.myInvite?.estimatedKg ?? p.totalEstimatedKg)}</b></span>
               </p>
             </div>
           </div>
@@ -160,7 +160,7 @@ export function ProposalAdjustmentModal({
             <p className="font-bold text-[#1c2216]">Lựa chọn của bạn:</p>
             <ul className="list-disc pl-4 space-y-1">
               <li>
-                <b className="text-emerald-800">Chấp thuận tham gia:</b> Hệ thống sẽ <b>tự động ghi nhận đăng ký</b> của vườn vào chiến dịch với số kg cam kết ({formatKg(p.totalEstimatedKg)} kg) theo thông số đã điều chỉnh.
+                <b className="text-emerald-800">Chấp thuận tham gia:</b> Hệ thống sẽ <b>tự động ghi nhận đăng ký</b> của vườn vào chiến dịch với số kg cam kết ({formatKg(p.myInvite?.estimatedKg ?? p.totalEstimatedKg)}) theo thông số đã điều chỉnh.
               </li>
               <li>
                 <b className="text-rose-800">Từ chối:</b> Vườn bạn sẽ không tham gia vào đợt giải cứu này.

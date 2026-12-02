@@ -289,8 +289,8 @@ function DetailDialog({ p, onClose, onApprove }: { p: CampaignProposal; onClose:
             </InfoGroup>
             <InfoGroup title="Thời gian" icon={CalendarDays} tone="blue">
               <InfoRow label="Thu hoạch">Từ {fmtDate(p.harvestFrom)} đến {fmtDate(p.harvestTo)}</InfoRow>
-              <InfoRow label="Đề xuất mở chiến dịch">{fmtDate(p.proposedOpenDate)}</InfoRow>
-              <InfoRow label="Đề xuất kết thúc">{fmtDate(p.proposedCloseDate)}</InfoRow>
+              <InfoRow label="Đề xuất mở điểm tập kết">{fmtDate(p.proposedOpenDate)}</InfoRow>
+              <InfoRow label="Kết thúc điểm tập kết">{fmtDate(p.proposedCloseDate)}</InfoRow>
             </InfoGroup>
             <InfoGroup title="Giá" icon={BadgeDollarSign} tone="amber">
               <InfoRow label="Giá mong muốn">{p.desiredPricePerKg ? `${formatVnd(p.desiredPricePerKg)}/kg` : '—'}</InfoRow>
@@ -415,8 +415,8 @@ export function ProposalSourcePanel({ proposals }: { proposals: CampaignProposal
             </InfoGroup>
             <InfoGroup title="Thời gian" icon={CalendarDays} tone="blue">
               <InfoRow label="Thu hoạch">Từ {fmtDate(p.harvestFrom)} đến {fmtDate(p.harvestTo)}</InfoRow>
-              <InfoRow label="Đề xuất mở chiến dịch">{fmtDate(p.proposedOpenDate)}</InfoRow>
-              <InfoRow label="Đề xuất kết thúc">{fmtDate(p.proposedCloseDate)}</InfoRow>
+              <InfoRow label="Đề xuất mở điểm tập kết">{fmtDate(p.proposedOpenDate)}</InfoRow>
+              <InfoRow label="Kết thúc điểm tập kết">{fmtDate(p.proposedCloseDate)}</InfoRow>
             </InfoGroup>
             <InfoGroup title="Giá" icon={BadgeDollarSign} tone="amber">
               <InfoRow label="Giá mong muốn">{p.desiredPricePerKg ? `${formatVnd(p.desiredPricePerKg)}/kg` : '—'}</InfoRow>
