@@ -606,7 +606,7 @@ export default function VoucherManagement() {
             const discountLabel = isPercent
               ? `Giảm ${vc.discountValue}%`
               : vc.voucherType === 'FREE_SHIPPING'
-                ? 'Miễn phí vận chuyển'
+                ? `Giảm phí ship ${Number(vc.discountValue).toLocaleString('vi-VN')}đ`
                 : `Giảm ${Number(vc.discountValue).toLocaleString('vi-VN')}đ`
 
             const isExpired = vc.expiryDate && new Date(vc.expiryDate) < new Date()
@@ -641,7 +641,7 @@ export default function VoucherManagement() {
                           : 'bg-purple-50 text-purple-800'
                           }`}
                       >
-                        {isFreeship ? 'Miễn phí vận chuyển' : 'Toàn sàn'}
+                        {isFreeship ? 'Giảm phí ship' : 'Toàn sàn'}
                       </span>
                       {isFreeship && vc.voucherScope === 'PLATFORM' && (
                         <span className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-teal-50 text-teal-800">
@@ -1096,17 +1096,12 @@ export default function VoucherManagement() {
                   <select
                     value={voucherType}
                     onChange={(e) => {
-                      const nextType = e.target.value as VoucherType
-                      setVoucherType(nextType)
-                      if (nextType === 'FREE_SHIPPING') {
-                        setVoucherTarget('SHIPPING')
-                      }
+                      setVoucherType(e.target.value as VoucherType)
                     }}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#15803d]"
                   >
                     <option value="FIXED_AMOUNT">Số tiền cố định (VNĐ)</option>
                     <option value="PERCENTAGE">Phần trăm (%)</option>
-                    <option value="FREE_SHIPPING">Miễn phí vận chuyển (Freeship)</option>
                   </select>
                 </div>
                 <div>
@@ -1114,10 +1109,9 @@ export default function VoucherManagement() {
                     Mục tiêu áp dụng
                   </label>
                   <select
-                    value={voucherType === 'FREE_SHIPPING' ? 'SHIPPING' : voucherTarget}
-                    disabled={voucherType === 'FREE_SHIPPING'}
+                    value={voucherTarget}
                     onChange={(e) => setVoucherTarget(e.target.value as VoucherTarget)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#15803d] disabled:bg-gray-100 disabled:text-gray-500"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#15803d]"
                   >
                     <option value="ORDER">Toàn bộ đơn hàng (ORDER)</option>
                     <option value="SHIPPING">Phí vận chuyển (SHIPPING)</option>
