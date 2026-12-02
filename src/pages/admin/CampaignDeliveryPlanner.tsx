@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, BellRing, CheckCircle2, Loader2, Lock, Map as MapIcon, PackageCheck, Phone, RotateCcw, Truck, UserCheck, Warehouse } from 'lucide-react'
+import { AlertTriangle, BellRing, CheckCircle2, ChevronDown, Loader2, Lock, Map as MapIcon, PackageCheck, Phone, RotateCcw, Truck, UserCheck, Warehouse } from 'lucide-react'
 import {
   adminCampaignService,
   adminHubService,
@@ -21,6 +21,7 @@ import {
   plannable,
   shortfallOrders,
   farOrderOptions,
+  orderUrgencyRank,
   suggestGroups,
   type HubLoad,
   tripChanges,
@@ -38,6 +39,11 @@ import { globalShowConfirm } from '@/components/common/Popup'
 
 const isoDay = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
 const shortDay = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })
+const addIsoDays = (iso: string, days: number) => {
+  const d = new Date(`${iso}T00:00:00`)
+  d.setDate(d.getDate() + days)
+  return isoDay(d)
+}
 // Theo 3 hạng trong bảng giá xe tải
 const VEHICLE_PRESETS = [
   { kg: 1000, label: '1 tấn' },
@@ -106,11 +112,26 @@ export default function CampaignDeliveryPlanner({
   const [overrides, setOverrides] = useState<Record<number, number>>({})
   /** Xe đang mở danh sách tài xế để gọi điện / gắn tay */
   const [contactOf, setContactOf] = useState<number | null>(null)
+  const [openStopKey, setOpenStopKey] = useState<string | null>(null)
   const [radius, setRadius] = useState<number | null>(DEFAULT_RADIUS)
   // Ngày cần xe = ngày kết thúc mở điểm tập kết (cố định). Chiến dịch cũ chưa có ngày này thì cho chọn tay.
   const fixedCallDate = c.endDate ? c.endDate.slice(0, 10) : null
   const [pickedDate, setCallDate] = useState(() => (c.startDate ? c.startDate.slice(0, 10) : isoDay(new Date(Date.now() + 86400e3))))
   const callDate = fixedCallDate ?? pickedDate
+  const defaultUrgentDate = useMemo(() => {
+    const s = c.startDate?.slice(0, 10)
+    const e = c.endDate?.slice(0, 10)
+    if (s && e) return s < e ? s : addIsoDays(e, -1)
+    if (e) return addIsoDays(e, -1)
+    if (s) return s
+    return callDate
+  }, [c.startDate, c.endDate, callDate])
+  const [pickedUrgentDate, setUrgentDate] = useState<string | null>(null)
+  const urgentDate = pickedUrgentDate ?? defaultUrgentDate
+  const [splitUrgentWave, setSplitUrgentWave] = useState(true)
+  const hasUrgentOrders = useMemo(() => allOrders.some((o) => plannable(o) && orderUrgencyRank(o) === 1), [allOrders])
+  const hasStandardOrders = useMemo(() => allOrders.some((o) => plannable(o) && orderUrgencyRank(o) !== 1), [allOrders])
+  const hasBothWaves = hasUrgentOrders && hasStandardOrders
   const [progress, setProgress] = useState<string | null>(null)
   // Chưa chọn thì tự mở bản đồ khi chưa có hub (để đặt hub ngay), có hub rồi thì mở kế hoạch xe
   const [pickedView, setPickedView] = useState<'map' | 'plan' | null>(null)
@@ -124,10 +145,11 @@ export default function CampaignDeliveryPlanner({
         vehicleKg,
         replan: resizing,
         overrides,
+        splitUrgentWave,
         // Hệ thống tự ghép hub ít hàng vào chung xe cho rẻ
         group: (loads) => (cfg ? suggestGroups(loads, site, cfg, vehicleKg) : []),
       }),
-    [allOrders, hubs, site, trips, vehicleKg, resizing, overrides, cfg],
+    [allOrders, hubs, site, trips, vehicleKg, resizing, overrides, splitUrgentWave, cfg],
   )
   const view = pickedView ?? (hubs.length === 0 ? 'map' : 'plan')
   // So các cách gắn đơn xa chỉ khi đang xem bản đồ (phải xếp xe thử cho từng cách)
@@ -177,10 +199,12 @@ export default function CampaignDeliveryPlanner({
     : null
   const done = allConfirmed && !unassignedReason
   const showFeePanel = !done && (feeChanges.length > 0 || lostFees.length > 0 || (needed > 0 && needed < vehicles.length && missing.length > 0))
-  // Đóng gói hết rồi mới chốt xe ra hub (đóng gói ở tab Đơn đặt trước)
+  // Đóng gói hết đơn trên xe rồi mới chốt xe ra hub (cho phép chốt trước các xe đã đóng gói đủ, vd đợt hàng gấp đi trước)
   const unpacked = planOrders.filter((o) => o.status === 'DEPOSIT_PAID')
-  const needPack = c.status === 'FULFILLING' && !confirmBlockedReason && unpacked.length > 0
-  const canConfirm = c.status === 'FULFILLING' && !confirmBlockedReason && !unassignedReason && unpacked.length === 0 && planOrders.length > 0
+  const readyVehicles = vehicles.filter((v) => v.stops.every((s) => s.orders.every((o) => o.status !== 'DEPOSIT_PAID')))
+  const unconfirmedReady = readyVehicles.filter((v) => !v.trip?.confirmed || v.stops.some((s) => s.orders.some((o) => !inHub(o))))
+  const needPack = c.status === 'FULFILLING' && !confirmBlockedReason && unpacked.length > 0 && unconfirmedReady.length === 0
+  const canConfirm = c.status === 'FULFILLING' && !confirmBlockedReason && !unassignedReason && readyVehicles.length > 0 && planOrders.length > 0
   // Chưa gom hàng: nút chính là "Gom hàng", mở khi đã gửi thông báo gọi mọi xe và tới ngày bắt đầu chiến dịch
   const beforeGathering = c.status === 'THRESHOLD_MET'
   const startsOn = c.startDate?.slice(0, 10)
@@ -208,14 +232,18 @@ export default function CampaignDeliveryPlanner({
     setOverrides((o) => ({ ...o, [orderId]: hubId }))
   }
 
-  /** Kế hoạch xe hiện tại dạng chuyến để lưu; assign = tài xế admin gắn tay cho một xe */
-  const syncBody = (confirmed: boolean, assign?: { tripNo: number; driverId: number }): HubTripSyncRequest => ({
+  const tripDateOf = (v: FleetVehicle) => v.trip?.pickupDate ?? (v.wave === 'URGENT' ? urgentDate || callDate : callDate)
+
+  /** Kế hoạch xe hiện tại dạng chuyến để lưu; assign = tài xế admin gắn tay cho một xe; confirmNos = chốt riêng các xe đã đóng gói đủ */
+  const syncBody = (confirmed: boolean, assign?: { tripNo: number; driverId: number }, confirmNos?: Set<number>): HubTripSyncRequest => ({
     pickupDate: callDate,
     confirmed,
     trips: vehicles.map((v) => ({
       tripNo: v.tripNo,
       totalKg: v.totalKg,
       vehicleKg: v.trip?.vehicleKg ?? vehicleKg,
+      pickupDate: v.wave === 'URGENT' ? urgentDate || callDate : callDate,
+      confirmed: confirmNos ? confirmNos.has(v.tripNo) : confirmed,
       driverId: assign?.tripNo === v.tripNo ? assign.driverId : undefined,
       stops: v.stops.map((st) => ({
         hubId: st.hub.hubId,
@@ -282,9 +310,16 @@ export default function CampaignDeliveryPlanner({
     mutationFn: async ({ targets, ids }: { targets: FleetVehicle[]; ids: number[] }) => {
       await adminHubTripService.sync(c.campaignId, syncBody(false))
       if (ids.length === 0) return 0
-      const list = targets.map((v) => `Xe ${v.tripNo} chở ${formatKg(v.totalKg)} tới ${v.stops.map((s) => s.hub.name).join(', ')}`).join('; ')
+      const list = targets
+        .map((v) => {
+          const d = tripDateOf(v)
+          const waveTxt = v.wave === 'URGENT' ? ' (Hàng gấp 2–3 ngày)' : v.wave === 'MIXED' ? ' (Có hàng gấp)' : ''
+          return `Xe ${v.tripNo}${waveTxt}${d ? ` ngày ${shortDay(d)}` : ''} chở ${formatKg(v.totalKg)} tới ${v.stops.map((s) => s.hub.name).join(', ')}`
+        })
+        .join('; ')
+      const firstDate = targets.map(tripDateOf).filter(Boolean).sort()[0] ?? callDate
       const r = await adminCampaignService.callShippers(c.campaignId, {
-        pickupDate: callDate,
+        pickupDate: firstDate,
         shipperIds: ids,
         hubName: hubNames(targets),
         totalVehicles: vehicles.length,
@@ -349,18 +384,39 @@ export default function CampaignDeliveryPlanner({
     },
   })
 
-  // Chốt: đóng gói và đưa đơn chưa ở hub ra đúng hub, rồi chốt các chuyến xe (tài xế được báo tới lấy hàng)
+  const resolveRestocked = useMutation({
+    mutationFn: (tripId: number) => adminHubTripService.resolveShortageRestocked(tripId),
+    onSuccess: (t) => {
+      refreshAll()
+      onNotice({ ok: true, text: `Đã báo điểm tập kết bù đủ hàng cho Xe ${t.tripNo}.` })
+    },
+    onError: (e) => onNotice({ ok: false, text: getErrorMessage(e, 'Không xác nhận bù hàng được.') }),
+  })
+
+  const resolveDepartPartial = useMutation({
+    mutationFn: (tripId: number) => adminHubTripService.resolveShortageDepartPartial(tripId),
+    onSuccess: (t) => {
+      refreshAll()
+      for (const key of ['admin-campaign', 'admin-campaign-orders']) qc.invalidateQueries({ queryKey: [key] })
+      onNotice({ ok: true, text: `Đã chốt Xe ${t.tripNo} chạy với số thùng thực nhận và hoàn tiền phần thiếu cho người mua.` })
+    },
+    onError: (e) => onNotice({ ok: false, text: getErrorMessage(e, 'Không chốt chạy sớm được.') }),
+  })
+
+  // Chốt: đưa các đơn đã đóng gói trên những xe sẵn sàng ra đúng hub, rồi chốt các chuyến xe đó (cho phép chốt trước đợt hàng gấp)
   const confirm = useMutation({
     mutationFn: async () => {
+      const readyIds = new Set(readyVehicles.flatMap((v) => v.stops.flatMap((s) => s.orders.map((o) => o.preOrderId))))
       for (let i = 0; i < plan.hubLoads.length; i++) {
         const l = plan.hubLoads[i]
-        const ids = l.orders.filter((o) => !inHub(o)).map((o) => o.preOrderId)
+        const ids = l.orders.filter((o) => readyIds.has(o.preOrderId) && !inHub(o)).map((o) => o.preOrderId)
         if (ids.length === 0) continue
         setProgress(`Chia hàng ra hub ${i + 1}/${plan.hubLoads.length}…`)
         await adminCampaignService.dispatch(c.campaignId, ids, undefined, l.hub.hubId)
       }
       setProgress('Chốt xe…')
-      await adminHubTripService.sync(c.campaignId, syncBody(true))
+      const confirmNos = new Set(readyVehicles.map((v) => v.tripNo))
+      await adminHubTripService.sync(c.campaignId, syncBody(unpacked.length === 0, undefined, confirmNos))
     },
     onSuccess: () => {
       setReplanKg(null)
@@ -368,7 +424,8 @@ export default function CampaignDeliveryPlanner({
       refreshAll()
       // Đưa admin lên đầu để thấy khung "Đã chốt" và việc tiếp theo
       rootRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
-      onNotice({ ok: true, text: `Đã chốt: ${planOrders.length} đơn ra ${plan.hubLoads.length} hub, ${plan.vehicles.length} xe.` })
+      const readyCount = readyVehicles.reduce((s, v) => s + v.stops.reduce((n, st) => n + st.orders.length, 0), 0)
+      onNotice({ ok: true, text: `Đã chốt: ${readyCount} đơn ra hub, ${readyVehicles.length}/${vehicles.length} xe.` })
     },
     onError: (e) => {
       setProgress(null)
@@ -405,6 +462,20 @@ export default function CampaignDeliveryPlanner({
             <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-bold text-gray-600">Chưa gọi</span>
           )}
         </div>
+        {(hasUrgentOrders || trip?.pickupDate) && (
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+            {v.wave === 'URGENT' ? (
+              <span className="rounded-full bg-rose-100 px-2 py-0.5 font-black text-rose-700">Đợt 1 · Hàng gấp 2–3 ngày</span>
+            ) : v.wave === 'MIXED' ? (
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 font-bold text-amber-800" title="Xếp hàng gấp gần cửa xe để hạ ở trạm đầu">
+                Gộp gấp + thường · Xếp hàng gấp ngoài cửa xe
+              </span>
+            ) : (
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-bold text-emerald-800">Đợt thường · 3–6 ngày</span>
+            )}
+            <span className="font-bold text-gray-600">Lấy hàng: {shortDay(tripDateOf(v))}</span>
+          </div>
+        )}
         {trip?.loadPhotoUrl && (
           <div className="flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2">
             <a href={trip.loadPhotoUrl} target="_blank" rel="noreferrer" title="Bấm để xem ảnh lớn">
@@ -420,13 +491,36 @@ export default function CampaignDeliveryPlanner({
           {v.stops.map((s, n) => {
             // Tài xế đã giao tới hub này: giờ giao và ảnh minh chứng
             const sent = trip?.stops.find((x) => x.hubId === s.hub.hubId)
+            const stopKey = `${v.tripNo}-${s.hub.hubId}`
+            const stopOpen = openStopKey === stopKey
+            const hasIssue = s.orders.some(
+              (o) =>
+                (o.hubIssueCrates ?? 0) > 0 ||
+                !!o.hubIssueNote ||
+                (o.originalCrateQuantity != null && o.originalCrateQuantity > o.crateQuantity) ||
+                o.status === 'FAILED' ||
+                o.status === 'CANCELLED',
+            )
             return (
               <li key={s.hub.hubId} className="flex flex-col gap-1 text-sm">
-                <span className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-expanded={stopOpen}
+                  onClick={() => setOpenStopKey(stopOpen ? null : stopKey)}
+                  className="flex w-full items-center gap-2 rounded-lg py-0.5 text-left hover:bg-gray-50"
+                >
                   <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-black ${sent?.arrivedAt ? 'bg-[#326318] text-white' : 'bg-[#eef6e7] text-[#326318]'}`}>{n + 1}</span>
-                  <span className="min-w-0 flex-1 truncate font-bold text-gray-900" title={s.hub.address}>{s.hub.name}</span>
+                  <span className="min-w-0 flex-1 truncate font-bold text-gray-900 underline decoration-dotted decoration-gray-300 underline-offset-2" title={`${s.hub.address} (Bấm để xem ${s.orders.length} đơn)`}>
+                    {s.hub.name}
+                  </span>
+                  {hasIssue && (
+                    <span className="shrink-0 rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-black text-rose-700">
+                      Có thiếu/lỗi
+                    </span>
+                  )}
                   <span className="shrink-0 text-xs text-gray-500">{formatKg(s.kg)} · {s.orders.length} đơn</span>
-                </span>
+                  <ChevronDown size={14} className={`shrink-0 text-gray-400 transition-transform ${stopOpen ? 'rotate-180' : ''}`} />
+                </button>
                 {sent?.arrivedAt && (
                   <span className="flex items-center gap-2 pl-7">
                     {sent.photoUrl && (
@@ -436,9 +530,59 @@ export default function CampaignDeliveryPlanner({
                     )}
                     <span className="text-xs font-bold text-[#326318]">
                       Đã giao {new Date(sent.arrivedAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}
+                      {sent.depositReleasedAt && sent.depositShare != null && (
+                        <span className="ml-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-800">
+                          Đã hoàn cọc {formatVnd(Math.max(0, sent.depositShare - (sent.penaltyDeducted ?? 0)))}
+                        </span>
+                      )}
                       {sent.photoUrl && <span className="block font-semibold text-gray-500">Ảnh minh chứng</span>}
                     </span>
                   </span>
+                )}
+                {stopOpen && (
+                  <ul className="ml-7 mt-1 flex flex-col gap-1.5 rounded-xl border border-gray-200 bg-gray-50 p-2.5 text-xs">
+                    {s.orders.map((o) => {
+                      const reduced = o.originalCrateQuantity != null && o.originalCrateQuantity > o.crateQuantity ? o.originalCrateQuantity - o.crateQuantity : 0
+                      const issueCrates = reduced > 0 ? reduced : (o.hubIssueCrates ?? 0)
+                      const stLabel =
+                        o.status === 'DELIVERED'
+                          ? { text: 'Đã giao', cls: 'bg-emerald-100 text-emerald-800' }
+                          : o.status === 'SHIPPING'
+                            ? { text: 'Đang giao', cls: 'bg-blue-100 text-blue-800' }
+                            : o.status === 'FAILED'
+                              ? { text: 'Giao thất bại', cls: 'bg-red-100 text-red-700' }
+                              : o.status === 'CANCELLED'
+                                ? { text: 'Đã huỷ', cls: 'bg-gray-200 text-gray-700' }
+                                : o.hubReceivedAt
+                                  ? { text: 'Hub đã nhận', cls: 'bg-emerald-50 text-emerald-700' }
+                                  : { text: 'Chờ hub xác nhận', cls: 'bg-amber-100 text-amber-800' }
+                      return (
+                        <li key={o.preOrderId} className="flex flex-col gap-0.5 rounded-lg bg-white px-2.5 py-2 border border-gray-100">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-black text-gray-900">{o.code} · {o.recipientName}</span>
+                            <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${stLabel.cls}`}>{stLabel.text}</span>
+                          </div>
+                          <span className="text-[11px] text-gray-600">
+                            {o.crateQuantity} thùng × {o.crateKg} kg = {formatKg(o.totalKg)}
+                            {o.shipperName ? ` · Shipper: ${o.shipperName}` : ''}
+                          </span>
+                          {(issueCrates > 0 || o.hubIssueNote) && (
+                            <span className="text-[11px] font-bold text-rose-700">
+                              ⚠ {issueCrates > 0 ? `Thiếu/hư ${issueCrates} thùng` : 'Sự cố tại hub'}
+                              {o.hubIssueNote ? `: ${o.hubIssueNote}` : ''}
+                              {reduced > 0 && o.shortfallRefundAmount ? ` (đã chốt & hoàn ${formatVnd(o.shortfallRefundAmount)})` : ''}
+                            </span>
+                          )}
+                          {o.status === 'FAILED' && o.failReason && (
+                            <span className="text-[11px] font-bold text-red-600">Lý do thất bại: {o.failReason}</span>
+                          )}
+                          {o.status === 'CANCELLED' && o.cancelReason && (
+                            <span className="text-[11px] text-gray-500">Lý do huỷ: {o.cancelReason}</span>
+                          )}
+                        </li>
+                      )
+                    })}
+                  </ul>
                 )}
               </li>
             )
@@ -455,10 +599,68 @@ export default function CampaignDeliveryPlanner({
             </p>
           </div>
         )}
+        {trip && ((trip.depositAmount ?? 0) > 0 || (trip.penaltyAmount ?? 0) > 0) && (
+          <div className={`rounded-xl px-3 py-2 ${trip.depositReleasedAt ? 'bg-emerald-50' : (trip.depositAmount ?? 0) > 0 ? 'bg-amber-50' : 'bg-rose-50'}`}>
+            {(trip.depositAmount ?? 0) > 0 && (
+              <p className="flex items-baseline justify-between gap-2 text-xs text-gray-700">
+                <span>
+                  {trip.depositReleasedAt
+                    ? 'Đã hoàn cọc hàng'
+                    : (trip.depositReleasedAmount ?? 0) > 0
+                      ? `Đã hoàn ${formatVnd(trip.depositReleasedAmount ?? 0)} / ${formatVnd(trip.depositAmount ?? 0)}`
+                      : 'Tài xế đang cọc'}
+                </span>
+                <b className={`text-sm tabular-nums ${trip.depositReleasedAt ? 'text-emerald-700' : 'text-amber-800'}`}>
+                  {formatVnd(
+                    trip.depositReleasedAt
+                      ? (trip.depositAmount ?? 0) - (trip.penaltyAmount ?? 0)
+                      : Math.max(0, (trip.depositAmount ?? 0) - (trip.penaltyAmount ?? 0) - (trip.depositReleasedAmount ?? 0)),
+                  )}
+                </b>
+              </p>
+            )}
+            {(trip.penaltyAmount ?? 0) > 0 && (
+              <p className="text-[11px] font-bold text-red-600">Đã trừ thiếu/hư từ ví tài xế: {formatVnd(trip.penaltyAmount ?? 0)}</p>
+            )}
+          </div>
+        )}
         {has && trip!.status === 'ACCEPTED' && trip!.confirmed && (trip!.boxTotal ?? 0) > 0 && (
           <p className={`rounded-xl px-3 py-2 text-xs font-bold ${trip!.boxLoaded === trip!.boxTotal ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>
             Đã nhận {trip!.boxLoaded ?? 0}/{trip!.boxTotal} thùng lên xe
           </p>
+        )}
+        {has && trip!.status === 'ACCEPTED' && trip!.shortageReportedAt && (
+          <div className="flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+            <div className="flex items-start gap-2">
+              {trip!.shortagePhotoUrl && (
+                <a href={trip!.shortagePhotoUrl} target="_blank" rel="noreferrer" className="shrink-0">
+                  <img src={trip!.shortagePhotoUrl} alt="Ảnh thiếu hàng" className="h-12 w-12 rounded-lg border border-amber-300 object-cover" />
+                </a>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="font-black text-amber-900">Tài xế báo thiếu hàng tại điểm tập kết ({trip!.boxLoaded ?? 0}/{trip!.boxTotal ?? 0} thùng)</p>
+                {trip!.shortageNote && <p className="mt-0.5 text-[11px] text-amber-800">{trip!.shortageNote}</p>}
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={resolveRestocked.isPending || resolveDepartPartial.isPending}
+                onClick={() => resolveRestocked.mutate(trip!.tripId)}
+                className="flex-1 rounded-lg border border-[#326318] bg-white px-2.5 py-1.5 font-bold text-[#326318] hover:bg-[#f3f8ee] disabled:opacity-50"
+              >
+                Đã bù đủ hàng
+              </button>
+              <button
+                type="button"
+                disabled={resolveRestocked.isPending || resolveDepartPartial.isPending || (trip!.boxLoaded ?? 0) === 0}
+                onClick={() => resolveDepartPartial.mutate(trip!.tripId)}
+                className="flex-1 rounded-lg bg-amber-600 px-2.5 py-1.5 font-black text-white hover:bg-amber-700 disabled:opacity-50"
+              >
+                Chốt chạy sớm & hoàn tiền thiếu
+              </button>
+            </div>
+          </div>
         )}
         {has ? (
           <div className="mt-auto flex items-center justify-between gap-2 rounded-xl bg-gray-50 px-3 py-2 text-sm">
@@ -694,6 +896,47 @@ export default function CampaignDeliveryPlanner({
         </div>
       </div>
 
+      {/* Điều phối đợt hàng gấp (2–3 ngày) nếu chiến dịch có hàng dễ hư */}
+      {hasUrgentOrders && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50/70 px-4 py-2.5 text-xs">
+          <div className="min-w-0 flex-1 text-rose-950">
+            <p className="font-black">Có đơn giữ tươi 2–3 ngày (Gấp)</p>
+            <p className="text-[11px] text-rose-800">
+              {splitUrgentWave
+                ? 'Đang tách thành Đợt 1 đi sớm hơn ngày kết thúc tập kết để không bị hư hàng.'
+                : 'Đang gộp chung 1 đợt: hệ thống tự xếp Hub có hàng gấp lên đầu lộ trình để hạ trước.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {splitUrgentWave && (
+              <label className="flex items-center gap-1.5 font-bold text-rose-900">
+                Ngày xe Đợt 1
+                {called ? (
+                  <span className="rounded-lg bg-white px-2 py-1 text-xs font-black text-rose-900 border border-rose-200">{shortDay(urgentDate)}</span>
+                ) : (
+                  <input
+                    type="date"
+                    value={urgentDate}
+                    max={callDate || undefined}
+                    onChange={(e) => setUrgentDate(e.target.value)}
+                    className="rounded-lg border border-rose-300 bg-white px-2 py-1 text-xs font-bold text-rose-950"
+                  />
+                )}
+              </label>
+            )}
+            {!called && hasBothWaves && (
+              <button
+                type="button"
+                onClick={() => setSplitUrgentWave((x) => !x)}
+                className="rounded-xl border border-rose-300 bg-white px-3 py-1.5 font-bold text-rose-800 hover:bg-rose-100"
+              >
+                {splitUrgentWave ? 'Gộp chung 1 đợt (1 xe)' : 'Tách Đợt 1 đi sớm'}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Các xe và hub từng xe chở tới */}
       <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">{vehicles.map(vehicleCard)}</div>
       {cfg && <TruckFeeTable cfg={cfg} vehicles={vehicles} />}
@@ -761,11 +1004,13 @@ export default function CampaignDeliveryPlanner({
           type="button"
           disabled={!canConfirm || confirm.isPending}
           onClick={async () => {
-            const agreed = await globalShowConfirm('Chốt xe ra hub?', 'Các đơn được chia về hub và tài xế được báo tới lấy hàng.', {
-              confirmText: allConfirmed ? 'Chốt lại' : 'Chốt ra hub',
+            const readyCount = readyVehicles.reduce((s, v) => s + v.stops.reduce((n, st) => n + st.orders.length, 0), 0)
+            const agreed = await globalShowConfirm('Chốt xe ra hub?', 'Các đơn đã đóng gói trên xe sẵn sàng sẽ được chia về hub và tài xế được báo tới lấy hàng.', {
+              confirmText: allConfirmed ? 'Chốt lại' : unpacked.length > 0 ? `Chốt ${readyVehicles.length} xe sẵn sàng` : 'Chốt ra hub',
               warning: missing.length > 0,
               details: [
-                `${vehicles.length} xe chở ${planOrders.length} đơn tới ${plan.hubLoads.length} hub`,
+                `${readyVehicles.length}/${vehicles.length} xe (${readyCount} đơn đã đóng gói)`,
+                ...(unpacked.length ? [`Còn ${unpacked.length} đơn ở đợt sau chưa đóng gói (chốt sau)`] : []),
                 ...(missing.length ? [`Còn ${missing.length} xe chưa có tài xế`] : []),
               ],
             })
@@ -773,7 +1018,8 @@ export default function CampaignDeliveryPlanner({
           }}
           className="inline-flex items-center gap-2 rounded-xl bg-[#326318] px-5 py-2 text-sm font-black text-white disabled:opacity-40"
         >
-          {confirm.isPending ? <Loader2 size={16} className="animate-spin" /> : <PackageCheck size={16} />} {allConfirmed ? 'Chốt lại' : 'Chốt ra hub'}
+          {confirm.isPending ? <Loader2 size={16} className="animate-spin" /> : <PackageCheck size={16} />}{' '}
+          {allConfirmed ? 'Chốt lại' : unpacked.length > 0 ? `Chốt ${readyVehicles.length} xe đã đóng gói` : 'Chốt ra hub'}
         </button>
         )}
         </>

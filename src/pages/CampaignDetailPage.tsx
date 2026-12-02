@@ -894,7 +894,9 @@ function PreOrderBox({ c }: { c: CampaignResponse }) {
               ))}
             </div>
             {split ? (
-              <p className="mt-2 text-sm text-[#42493c]">Hệ thống chia thành <b>{qty} thùng × {crate} kg</b></p>
+              <p className="mt-2 text-sm text-[#42493c]">
+                Hệ thống chia thành <b>{split.summary}</b> ({split.quantity} thùng)
+              </p>
             ) : (
               <p role="alert" className="mt-2 text-sm font-semibold text-[#b3261e]">Nhập số kg là bội số của 5 (5, 10, 15…).</p>
             )}

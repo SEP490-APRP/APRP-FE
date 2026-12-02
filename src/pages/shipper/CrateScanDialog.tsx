@@ -4,6 +4,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { Check, Loader2, PackageCheck, ScanLine, X } from 'lucide-react'
 import type { HubTripBox } from '@/services'
 import { isPackageToken, savedWebUrl, traceUrl } from '@/features/campaign/packageLabels'
+import { crateKgAt, formatCrateBreakdown } from '@/features/campaign/crates'
 import { scanBox } from '@/features/campaign/crateScan'
 
 const allCrates = (b: HubTripBox) => Array.from({ length: b.crates }, (_, i) => i + 1)
@@ -130,7 +131,7 @@ export default function CrateScanDialog({
                           <b className="truncate text-sm text-gray-900">{b.recipientName}</b>
                           <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${full ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{b.loaded.length}/{b.crates} thùng</span>
                         </div>
-                        <p className="font-bold text-gray-700">{b.crates} thùng × {b.crateKg} kg = {b.crates * b.crateKg} kg</p>
+                        <p className="font-bold text-gray-700">{formatCrateBreakdown(b)}</p>
                         <p className="truncate text-gray-500">{b.code}</p>
                         <p className="truncate font-semibold text-[#326318]">{line(b)}</p>
                         <button type="button" onClick={() => onSet(b, full ? [] : allCrates(b))}
@@ -144,8 +145,8 @@ export default function CrateScanDialog({
                         const on = b.loaded.includes(n)
                         return (
                           <button key={n} type="button" aria-pressed={on} aria-label={`Thùng ${n} đơn ${b.code}`} onClick={() => toggle(b, n)}
-                            className={`flex h-9 min-w-9 items-center justify-center gap-0.5 rounded-lg border px-1.5 text-xs font-black ${on ? 'border-[#326318] bg-[#326318] text-white' : 'border-gray-300 bg-white text-gray-600'}`}>
-                            {on && <Check size={12} />}{n}
+                            className={`flex h-9 min-w-9 items-center justify-center gap-0.5 rounded-lg border px-2 text-xs font-black ${on ? 'border-[#326318] bg-[#326318] text-white' : 'border-gray-300 bg-white text-gray-600'}`}>
+                            {on && <Check size={12} />}{n} · {crateKgAt(b, n)}kg
                           </button>
                         )
                       })}
@@ -176,7 +177,7 @@ export default function CrateScanDialog({
         <div className="fixed inset-0 z-[1001] flex items-center justify-center bg-black/60 p-4" onClick={(e) => { e.stopPropagation(); setZoom(null) }}>
           <div role="dialog" aria-modal="true" aria-label={`Mã QR đơn ${zoom.code}`} onClick={(e) => e.stopPropagation()} className="flex w-full max-w-sm flex-col items-center gap-3 rounded-3xl bg-white p-6 text-center">
             <QRCodeSVG value={traceUrl(webUrl, zoom.qrCode)} size={260} level="M" />
-            <p className="text-base font-black text-gray-900">{zoom.recipientName} · {zoom.crates} thùng × {zoom.crateKg} kg</p>
+            <p className="text-base font-black text-gray-900">{zoom.recipientName} · {formatCrateBreakdown(zoom)}</p>
             <p className="text-xs text-gray-500">{zoom.code} · {zoom.hubName}</p>
             <a href={traceUrl(webUrl, zoom.qrCode)} target="_blank" rel="noreferrer" className="w-full rounded-xl border border-gray-300 py-2.5 text-sm font-bold text-gray-700">Xem thông tin thùng</a>
             <button type="button" onClick={() => setZoom(null)} className="text-xs font-bold text-gray-500 underline">Đóng</button>

@@ -1,5 +1,5 @@
 import { Fragment, useMemo, type ReactNode } from 'react'
-import { BadgeCheck, CheckCircle2, ChevronRight, ClipboardList, HandCoins, Package, ShoppingBag, Sprout, Truck, Undo2, Warehouse } from 'lucide-react'
+import { AlertTriangle, BadgeCheck, CheckCircle2, ChevronRight, ClipboardList, Package, ShoppingBag, Sprout, Truck, Undo2, Wallet, Warehouse } from 'lucide-react'
 import type { CampaignResponse, FarmRegistrationResponse, PreOrderResponse } from '@/services'
 import { formatKg, formatVnd } from '@/features/campaign/utils'
 import CampaignSection, { ProgressBar } from './CampaignSection'
@@ -32,6 +32,84 @@ export default function CampaignResultPanel({ c, orders, regs }: { c: CampaignRe
     const sum = (xs: PreOrderResponse[], f: (o: PreOrderResponse) => number) => xs.reduce((n, o) => n + f(o), 0)
     const delivered = of('DELIVERED')
     const cancelled = of('CANCELLED').length
+
+    // Tổng hợp các đơn có sự cố: thiếu/hư tại hub, giảm thùng, giao thất bại, huỷ đơn, khách báo hư
+    type IssueLog = {
+      id: number
+      code: string
+      hubName: string
+      recipient: string
+      tag: string
+      tagCls: string
+      detail: string
+      refund: number
+      lostKg: number
+    }
+    const issueLogs: IssueLog[] = []
+    for (const o of orders) {
+      const hub = o.hubName || 'Điểm tập kết'
+      const recipient = o.recipientName || o.buyerName || 'Khách hàng'
+      const orig = o.originalCrateQuantity
+      const reducedCrates = orig != null && orig > o.crateQuantity ? orig - o.crateQuantity : 0
+      const activeIssue = o.hubIssueCrates ?? 0
+
+      if (o.status === 'FAILED') {
+        issueLogs.push({
+          id: o.preOrderId,
+          code: o.code,
+          hubName: hub,
+          recipient,
+          tag: 'Giao thất bại',
+          tagCls: 'bg-red-100 text-red-700',
+          detail: `${o.crateQuantity} thùng (${formatKg(o.totalKg)})${o.failReason ? ` · Lý do: ${o.failReason}` : ''}${o.shipperName ? ` · Shipper: ${o.shipperName}` : ''}`,
+          refund: Number(o.shortfallRefundAmount ?? 0),
+          lostKg: Number(o.totalKg ?? 0),
+        })
+      } else if (o.status === 'CANCELLED') {
+        const lostKg = orig != null ? orig * o.crateKg : Number(o.totalKg ?? 0)
+        issueLogs.push({
+          id: o.preOrderId,
+          code: o.code,
+          hubName: hub,
+          recipient,
+          tag: 'Đã huỷ / Hoàn cọc',
+          tagCls: 'bg-gray-100 text-gray-700',
+          detail: `${orig ?? o.crateQuantity} thùng (${formatKg(lostKg)})${o.cancelReason ? ` · ${o.cancelReason}` : ''}`,
+          refund: Number(o.shortfallRefundAmount ?? 0),
+          lostKg,
+        })
+      } else if (activeIssue > 0 || o.hubIssueNote || reducedCrates > 0) {
+        const crates = reducedCrates > 0 ? reducedCrates : activeIssue
+        const lostKg = crates * o.crateKg
+        const settled = reducedCrates > 0 || !!o.hubReceivedAt
+        issueLogs.push({
+          id: o.preOrderId,
+          code: o.code,
+          hubName: hub,
+          recipient,
+          tag: settled ? 'Giao thiếu / đã chốt' : 'Báo thiếu / hư tại hub',
+          tagCls: settled ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-700',
+          detail: `${crates > 0 ? `Thiếu/hư ${crates} thùng (${formatKg(lostKg)})` : 'Có ghi chú sự cố'}${o.hubIssueNote ? ` · Lý do: ${o.hubIssueNote}` : ''}`,
+          refund: Number(o.shortfallRefundAmount ?? 0),
+          lostKg,
+        })
+      } else if (Number(o.damageRefundTotal ?? 0) > 0 || Number(o.damageClaimKg ?? 0) > 0) {
+        const lostKg = Number(o.damageClaimKg ?? 0)
+        issueLogs.push({
+          id: o.preOrderId,
+          code: o.code,
+          hubName: hub,
+          recipient,
+          tag: 'Khách báo hư',
+          tagCls: 'bg-amber-100 text-amber-800',
+          detail: `Hư ${formatKg(lostKg)}`,
+          refund: Number(o.damageRefundTotal ?? 0),
+          lostKg,
+        })
+      }
+    }
+    const returnedKg = issueLogs.reduce((n, l) => n + l.lostKg, 0)
+
     return {
       stages: STAGES.map((st) => {
         const list = of(st.status)
@@ -39,12 +117,15 @@ export default function CampaignResultPanel({ c, orders, regs }: { c: CampaignRe
       }),
       rescuedKg: sum(delivered, (o) => Number(o.totalKg ?? 0)),
       rescuedValue: sum(delivered, (o) => Number(o.totalAmount ?? 0)),
+      depositCollected: sum(orders.filter((o) => o.status !== 'PENDING' && o.status !== 'CANCELLED'), (o) => Number(o.depositAmount ?? 0)),
       delivered: delivered.length,
       failed: of('FAILED').length,
       cancelled,
       total: orders.length - cancelled,
       refunded: sum(orders, (o) => Number(o.shortfallRefundAmount ?? 0) + Number(o.damageRefundTotal ?? 0)),
       payout: approved.reduce((n, r) => n + Number(r.payoutAmount ?? 0), 0),
+      issueLogs,
+      returnedKg,
       lastDelivered: delivered.map((o) => ymd(o.deliveredAt)).filter((d): d is string => !!d).sort().pop() ?? null,
     }
   }, [orders, regs])
@@ -105,8 +186,8 @@ export default function CampaignResultPanel({ c, orders, regs }: { c: CampaignRe
         {/* Tiền */}
         <div className="grid gap-3 sm:grid-cols-3">
           <Money icon={<ShoppingBag size={18} />} label="Hàng đã giao" value={formatVnd(s.rescuedValue)} tone="bg-[#eef6e7] text-[#326318]" />
-          <Money icon={<HandCoins size={18} />} label="Trả nhà vườn" value={done ? formatVnd(s.payout) : 'Chờ hoàn tất'} tone="bg-amber-50 text-amber-700" />
-          <Money icon={<Undo2 size={18} />} label="Hoàn người mua" value={formatVnd(s.refunded)} tone="bg-sky-50 text-sky-700" />
+          <Money icon={<Wallet size={18} />} label="Tiền cọc đã thu" value={formatVnd(s.depositCollected)} tone="bg-amber-50 text-amber-700" />
+          <Money icon={<Undo2 size={18} />} label="Hoàn tiền người mua" value={formatVnd(s.refunded)} tone="bg-sky-50 text-sky-700" />
         </div>
 
         {/* Mốc ngày */}
@@ -120,6 +201,41 @@ export default function CampaignResultPanel({ c, orders, regs }: { c: CampaignRe
             late={(lateDays ?? 0) > 0}
           />
         </ol>
+
+        {/* Nhật ký sự cố / giao thiếu tại Hub */}
+        <div className="rounded-2xl border border-gray-100 bg-gray-50/70 p-4">
+          <div className="mb-2.5 flex items-center justify-between gap-2">
+            <h4 className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-gray-600">
+              <AlertTriangle size={14} className="text-amber-600" />
+              Nhật ký giao thiếu / hư / hoàn hàng ({s.issueLogs.length})
+            </h4>
+          </div>
+          {s.issueLogs.length === 0 ? (
+            <p className="text-xs text-gray-500">Chưa có đơn nào bị thiếu, hư hỏng hoặc giao thất bại.</p>
+          ) : (
+            <ul className="divide-y divide-gray-200/70">
+              {s.issueLogs.map((l) => (
+                <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs first:pt-0 last:pb-0">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-black text-gray-900">{l.code}</span>
+                      <span className="rounded-md bg-white px-2 py-0.5 text-[11px] font-bold text-[#326318] border border-gray-200">{l.hubName}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${l.tagCls}`}>{l.tag}</span>
+                    </div>
+                    <p className="mt-1 text-gray-600">
+                      <b>{l.recipient}</b> · {l.detail}
+                    </p>
+                  </div>
+                  {l.refund > 0 && (
+                    <span className="shrink-0 rounded-lg bg-sky-50 px-2.5 py-1 font-bold text-sky-800">
+                      Hoàn {formatVnd(l.refund)}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
     </CampaignSection>
   )

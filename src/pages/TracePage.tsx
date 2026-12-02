@@ -1,8 +1,9 @@
 import { useEffect, type ReactNode } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { BadgeCheck, CalendarClock, Package, PackageX, Snowflake, Sprout, UserRound } from 'lucide-react'
 import logoIcon from '@/assets/logo-icon.png'
+import { crateKgAt, formatCrateBreakdown } from '@/features/campaign/crates'
 import { fmtLabelDay, SHELF_TEXT } from '@/features/campaign/packageLabels'
 import { formatKg, readyLabel } from '@/features/campaign/utils'
 import { campaignService, type PackageTrace } from '@/services'
@@ -46,6 +47,10 @@ export default function TracePage() {
 }
 
 function PackageInfo({ p }: { p: PackageTrace }) {
+  const [searchParams] = useSearchParams()
+  const crateParam = Number(searchParams.get('thung'))
+  const hasCrate = Number.isInteger(crateParam) && crateParam >= 1 && crateParam <= p.crateQuantity
+  const scannedKg = hasCrate ? crateKgAt(p, crateParam) : null
   const shelf = p.shelfLifeTier ? SHELF_TEXT[p.shelfLifeTier] : undefined
   const expired = !!p.bestBefore && new Date(p.bestBefore).getTime() < Date.now()
   return (
@@ -56,7 +61,12 @@ function PackageInfo({ p }: { p: PackageTrace }) {
           <span className="shrink-0 rounded-full bg-white/20 px-3 py-0.5 text-xs font-bold">{p.status === 'READY' ? readyLabel(p.hubStage, 'Đang ở hub') : STATUS[p.status] ?? p.status}</span>
         </div>
         <p className="mt-3 text-4xl font-black tabular-nums">{formatKg(p.totalKg)}</p>
-        <p className="text-sm font-bold text-white/85">{p.crateQuantity} thùng × {formatKg(p.crateKg)}</p>
+        <p className="text-sm font-bold text-white/85">{formatCrateBreakdown(p)} ({p.crateQuantity} thùng)</p>
+        {hasCrate && scannedKg != null && (
+          <p className="mt-2 inline-block rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-[#ffea79]">
+            Đang xem: Thùng {crateParam}/{p.crateQuantity} · {formatKg(scannedKg)}
+          </p>
+        )}
         <p className="mt-4 flex items-center gap-2 text-lg font-black"><UserRound size={18} className="text-[#ffea79]" /> {p.recipientName}</p>
         <p className="text-xs text-white/70">Người nhận</p>
       </section>

@@ -103,7 +103,7 @@ export default function CampaignBannerEditor({
               Hiện thành popup khi khách mở trang chủ, đóng lại thì thu về góc phải. Chỉ hiện khi chiến dịch đang nhận đặt trước.
             </p>
           </div>
-          <label id="banner-show-on-home" className="inline-flex cursor-pointer items-center gap-2 text-sm font-bold text-gray-800">
+          <label id="banner-show-on-home" className="relative inline-flex cursor-pointer items-center gap-2 text-sm font-bold text-gray-800">
             <input type="checkbox" className="peer sr-only" checked={b.showOnHome} onChange={(e) => set('showOnHome', e.target.checked)} disabled={locked} />
             <span className="relative h-6 w-11 rounded-full bg-gray-300 transition peer-checked:bg-[#326318] peer-focus-visible:ring-2 peer-focus-visible:ring-amber-400 after:absolute after:left-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" />
             Hiện ở trang chủ

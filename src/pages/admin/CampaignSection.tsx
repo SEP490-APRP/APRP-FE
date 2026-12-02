@@ -14,19 +14,33 @@ export default function CampaignSection({
   title,
   badge,
   badgeTone = 'gray',
+  alertCount = 0,
+  onOpen,
   children,
 }: {
   icon: ReactNode
   title: string
   badge: string
   badgeTone?: keyof typeof BADGE
+  alertCount?: number
+  onOpen?: () => void
   children: ReactNode
 }) {
   return (
-    <details className="group overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm open:border-[#b9dba8]">
+    <details
+      onToggle={(e) => {
+        if ((e.currentTarget as HTMLDetailsElement).open) onOpen?.()
+      }}
+      className="group overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm open:border-[#b9dba8]"
+    >
       <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 hover:bg-gray-50 [&::-webkit-details-marker]:hidden">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#eef6e7] text-[#326318]">{icon}</span>
         <h3 className="min-w-0 flex-1 text-sm font-black text-gray-900">{title}</h3>
+        {alertCount > 0 && (
+          <span className="shrink-0 rounded-full bg-rose-500 px-2.5 py-0.5 text-xs font-black text-white shadow-xs animate-pulse">
+            {alertCount} mới
+          </span>
+        )}
         <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold tabular-nums ${BADGE[badgeTone]}`}>{badge}</span>
         <ChevronDown size={18} className="shrink-0 text-gray-400 transition-transform group-open:rotate-180" />
       </summary>

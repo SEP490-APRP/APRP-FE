@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarClock, Check, CheckCircle2, Loader2, Navigation, PackageCheck, Truck, Undo2 } from 'lucide-react'
+import { Ban, CalendarClock, Check, CheckCircle2, Clock, Loader2, Navigation, PackageCheck, Truck, Undo2 } from 'lucide-react'
 import { shipperHubTripService, type HubTrip } from '@/services'
 import HubTripBoxesDialog, { boxesLeft } from './HubTripBoxes'
 import PhotoConfirm from './PhotoConfirm'
@@ -132,6 +132,21 @@ export default function HubTripsSection({ onError }: { onError: (e: unknown) => 
           </div>
         </dl>
 
+        {(t.depositAmount ?? 0) > 0 && (
+          <div className={`flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-5 py-2 text-xs font-semibold ${
+            t.depositReleasedAt ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'
+          }`}>
+            <span>
+              {t.depositReleasedAt
+                ? `Đã hoàn ký quỹ ${formatVnd((t.depositAmount ?? 0) - (t.penaltyAmount ?? 0))}`
+                : `Đang ký quỹ: ${formatVnd(t.depositAmount ?? 0)}`}
+            </span>
+            {(t.penaltyAmount ?? 0) > 0 && (
+              <span className="font-bold text-red-700">Đã trừ thiếu/hư: {formatVnd(t.penaltyAmount ?? 0)}</span>
+            )}
+          </div>
+        )}
+
         {/* Lộ trình: lấy hàng rồi lần lượt từng hub */}
         <ol aria-label="Lộ trình" className="flex-1 px-5 py-4">
           <Stop
@@ -158,27 +173,49 @@ export default function HubTripsSection({ onError }: { onError: (e: unknown) => 
               address={s.hubAddress}
               href={mapsTo(s.hubLatitude, s.hubLongitude)}
               last={i === t.stops.length - 1}
-              footer={s.arrivedAt ? (
-                <span className="flex items-center gap-2">
-                  {s.photoUrl && (
-                    <a href={s.photoUrl} target="_blank" rel="noreferrer" aria-label={`Xem ảnh giao tại ${s.hubName}`}>
-                      <img src={s.photoUrl} alt={`Ảnh giao tại ${s.hubName}`} className="h-14 w-14 rounded-xl border border-gray-200 object-cover" />
-                    </a>
-                  )}
-                  <span className="inline-flex w-fit items-center gap-1 rounded-lg bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800">
-                    <Check size={13} /> Đã tới hub lúc {new Date(s.arrivedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} · Admin hub duyệt đủ hàng sẽ giải ngân cước ngay
-                  </span>
-                </span>
-              ) : t.status === 'IN_TRANSIT' && s.hubId != null ? (
-                <PhotoConfirm
-                  alt={`Ảnh giao hàng tại ${s.hubName}`}
-                  captureLabel="Chụp ảnh hàng tại hub"
-                  confirmLabel={`Đã giao tới ${s.hubName}`}
-                  busy={arrive.isPending && arrive.variables?.hubId === s.hubId}
-                  onConfirm={(photo) => arrive.mutate({ id: t.tripId, hubId: s.hubId as number, photo })}
-                  onError={onError}
-                />
-              ) : null}
+              footer={(() => {
+                const prevPending = t.stops.slice(0, i).find((prev) => !prev.arrivedAt || !prev.confirmed)
+                if (s.arrivedAt) {
+                  return (
+                    <span className="flex flex-wrap items-center gap-2">
+                      {s.photoUrl && (
+                        <a href={s.photoUrl} target="_blank" rel="noreferrer" aria-label={`Xem ảnh giao tại ${s.hubName}`}>
+                          <img src={s.photoUrl} alt={`Ảnh giao tại ${s.hubName}`} className="h-14 w-14 rounded-xl border border-gray-200 object-cover" />
+                        </a>
+                      )}
+                      {s.confirmed ? (
+                        <span className="inline-flex w-fit items-center gap-1 rounded-lg bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800">
+                          <Check size={13} /> Đã tới hub lúc {new Date(s.arrivedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} · Admin hub đã xác nhận xong
+                        </span>
+                      ) : (
+                        <span className="inline-flex w-fit items-center gap-1 rounded-lg bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">
+                          <Clock size={13} /> Đã tới hub lúc {new Date(s.arrivedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} · Chờ admin hub xác nhận hàng xong mới được giao tiếp
+                        </span>
+                      )}
+                    </span>
+                  )
+                }
+                if (t.status === 'IN_TRANSIT' && s.hubId != null) {
+                  if (prevPending) {
+                    return (
+                      <p className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800">
+                        Chờ admin xác nhận hàng xong tại {prevPending.hubName || 'hub trước'} mới được giao tới hub này.
+                      </p>
+                    )
+                  }
+                  return (
+                    <PhotoConfirm
+                      alt={`Ảnh giao hàng tại ${s.hubName}`}
+                      captureLabel="Chụp ảnh hàng tại hub"
+                      confirmLabel={`Đã giao tới ${s.hubName}`}
+                      busy={arrive.isPending && arrive.variables?.hubId === s.hubId}
+                      onConfirm={(photo) => arrive.mutate({ id: t.tripId, hubId: s.hubId as number, photo })}
+                      onError={onError}
+                    />
+                  )
+                }
+                return null
+              })()}
             />
           ))}
         </ol>
@@ -195,6 +232,29 @@ export default function HubTripsSection({ onError }: { onError: (e: unknown) => 
           )}
           {!t.confirmed && t.status !== 'DELIVERED' && (
             <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">Kế hoạch dự kiến, CapNong xác nhận sau khi cân hàng tại điểm tập kết.</p>
+          )}
+          {t.status === 'ACCEPTED' && t.shortageReportedAt && (
+            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              {t.shortagePhotoUrl && (
+                <a href={t.shortagePhotoUrl} target="_blank" rel="noreferrer" className="shrink-0">
+                  <img src={t.shortagePhotoUrl} alt="Ảnh báo thiếu hàng" className="h-10 w-10 rounded-lg border border-amber-300 object-cover" />
+                </a>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="font-black">Đã báo thiếu hàng tại điểm tập kết · Đang chờ Admin xử lý</p>
+                {t.shortageNote && <p className="mt-0.5 text-[11px] text-amber-800">Ghi chú: {t.shortageNote}</p>}
+              </div>
+            </div>
+          )}
+          {t.status === 'ACCEPTED' && !t.shortageReportedAt && t.shortageResolution === 'PARTIAL_DEPARTED' && (
+            <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800">
+              Admin đã chốt chạy theo số thùng thực nhận. Bạn hãy chụp ảnh và bấm Chạy ra hub.
+            </p>
+          )}
+          {t.status === 'ACCEPTED' && !t.shortageReportedAt && t.shortageResolution === 'RESTOCKED' && (
+            <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800">
+              Điểm tập kết đã bù đủ hàng. Bạn hãy kiểm tra, chọn đủ thùng rồi bấm Chạy ra hub.
+            </p>
           )}
           {t.status === 'ACCEPTED' && t.confirmed && !tooEarly(t) && (t.boxTotal ?? 0) > 0 && boxesLeft(t) === 0 && (
             <button type="button" onClick={() => setLoadingId(t.tripId)} className="text-left text-xs font-bold text-[#326318] underline">

@@ -40,7 +40,7 @@ export default function SpotlightTip({
   useEffect(() => {
     const el = document.getElementById(targetId)
     if (!el) return
-    el.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+    el.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
     const measure = () => setRect(el.getBoundingClientRect())
     measure()
     // Trang cuộn mượt hoặc vừa tải lại số liệu: đo lại cho viền bám theo nút
