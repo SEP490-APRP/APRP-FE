@@ -39,6 +39,7 @@ import {
   type FarmRegistrationResponse,
   type PreOrderResponse,
 } from '@/services'
+import { crateKgAt, formatCrateBreakdown } from '@/features/campaign/crates'
 import { adminReadyLabel, formatKg, formatVnd } from '@/features/campaign/utils'
 import HubDeliverySection from './HubDeliverySection'
 import ShipperCallDialog from './ShipperCallDialog'
@@ -60,6 +61,7 @@ import { AddShopKgDialog, AddSupplyDialog, InviteShopsDialog } from './CampaignS
 import AdminCampaignProposals, { ProposalSourcePanel, type ApprovePrefill } from './AdminCampaignProposals'
 import { useNewProposalBadge } from '@/features/campaign/hooks/useNewProposalBadge'
 import { useDisputeBadge } from '@/features/campaign/hooks/useDisputeBadge'
+import { useCampaignAlertBadges } from '@/features/campaign/hooks/useCampaignAlertBadges'
 import { composeAddress, EMPTY_ADDRESS, PlaceSearch, type PlaceValue } from '@/components/common/AddressPicker'
 import { htmlToPlainText } from '@/components/common/RichTextEditor/RichTextContent'
 
@@ -175,7 +177,8 @@ function CampaignList({ at, onAt, onOpen, onCreate }: {
   onCreate: () => void
 }) {
   const { filter, page } = at
-  const { unseenClaimsByCampaign, markCampaignClaimsSeen } = useDisputeBadge()
+  const { unseenClaimsByCampaign } = useDisputeBadge()
+  const { byCampaign } = useCampaignAlertBadges()
   const [bannerOpen, setBannerOpen] = useState(false)
   const [bannerNote, setBannerNote] = useState('')
   // Giữ trang đang xem trong lúc tải trang kế để bảng không nháy
@@ -258,25 +261,32 @@ function CampaignList({ at, onAt, onOpen, onCreate }: {
             <tbody className="divide-y divide-gray-100">
               {rows.map((c) => {
                 const claimAlertCount = unseenClaimsByCampaign[c.campaignId] ?? 0
+                const notiAlert = byCampaign[c.campaignId]
+                const totalAlertCount = claimAlertCount + (notiAlert?.total ?? 0)
                 return (
                 <tr key={c.campaignId} className="hover:bg-[#f7faf4]">
                   <td className="max-w-[380px] px-4 py-3">
                     <div className="flex items-center gap-3">
                       <CoverThumb url={c.coverImageUrl || c.bannerImageUrl} />
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <p className="truncate font-bold text-gray-900">{c.title}</p>
                           {claimAlertCount > 0 && (
                             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-black text-white shadow-xs animate-pulse">
                               {claimAlertCount} báo hư mới
                             </span>
                           )}
+                          {notiAlert?.tags.map((tag) => (
+                            <span key={tag} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-black text-white shadow-xs animate-pulse">
+                              {tag}
+                            </span>
+                          ))}
                         </div>
                         <p className="truncate text-xs text-gray-500">{c.code} · {c.collectionSiteName || 'Chưa có điểm tập kết'}</p>
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-3"><StatusChip s={c.status} called={!!c.callPostedAt} /></td>
+                  <td className="px-4 py-3"><StatusChip s={c.status} called={!!c.callPostedAt} c={c} /></td>
                   <td className="px-4 py-3 text-right tabular-nums">{kg(c.bookedVolumeKg)} / {kg(c.targetVolumeKg)}</td>
                   <td className="px-4 py-3 text-right tabular-nums">
                     {c.approvedFarmCount}
@@ -286,20 +296,17 @@ function CampaignList({ at, onAt, onOpen, onCreate }: {
                   <td className="px-4 py-3 text-right">
                     <button
                       type="button"
-                      onClick={() => {
-                        markCampaignClaimsSeen(c.campaignId)
-                        onOpen(c.campaignId)
-                      }}
+                      onClick={() => onOpen(c.campaignId)}
                       className={
-                        claimAlertCount > 0
+                        totalAlertCount > 0
                           ? 'inline-flex items-center gap-1.5 rounded-lg border border-rose-500 bg-rose-500 px-3 py-1.5 text-xs font-black text-white shadow-sm hover:bg-rose-600 transition-all'
                           : 'rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-bold text-[#326318] hover:border-[#326318]'
                       }
                     >
                       Quản lý
-                      {claimAlertCount > 0 && (
+                      {totalAlertCount > 0 && (
                         <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-white px-1 text-[10px] font-black text-rose-600">
-                          {claimAlertCount}
+                          {totalAlertCount}
                         </span>
                       )}
                     </button>
@@ -319,10 +326,8 @@ function CampaignList({ at, onAt, onOpen, onCreate }: {
 
 function CampaignDetail({ id, onBack, justCreated = false }: { id: number; onBack: () => void; justCreated?: boolean }) {
   const qc = useQueryClient()
-  const { markCampaignClaimsSeen } = useDisputeBadge()
-  useEffect(() => {
-    markCampaignClaimsSeen(id)
-  }, [id, markCampaignClaimsSeen])
+  const { unseenClaimsByCampaign, markCampaignClaimsSeen } = useDisputeBadge()
+  const { byCampaign, markSectionRead } = useCampaignAlertBadges()
   const campaign = useQuery({ queryKey: keys.one(id), queryFn: () => adminCampaignService.get(id) })
   const regs = useQuery({ queryKey: keys.regs(id), queryFn: () => adminCampaignService.registrations(id) })
   const orders = useQuery({ queryKey: keys.orders(id), queryFn: () => adminCampaignService.preOrders(id) })
@@ -347,7 +352,7 @@ function CampaignDetail({ id, onBack, justCreated = false }: { id: number; onBac
   const [bannerTip, setBannerTip] = useState<'button' | 'toggle' | null>(null)
   const openPlan = () => setPlanOpen(true)
   const tabsRef = useRef<HTMLDivElement>(null)
-  const scrollToTabs = () => window.setTimeout(() => tabsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 0)
+  const scrollToTabs = () => window.setTimeout(() => tabsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' }), 0)
   /** Mở tab Đơn đặt trước để đóng gói */
   const goPack = () => {
     setPlanOpen(false)
@@ -615,7 +620,7 @@ function CampaignDetail({ id, onBack, justCreated = false }: { id: number; onBac
 
           <div className="flex min-w-0 flex-col gap-4 p-6 sm:p-8">
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <StatusChip s={c.status} called={!!c.callPostedAt} />
+              <StatusChip s={c.status} called={!!c.callPostedAt} c={c} />
               <span className="font-bold text-[#e8590c]">Chiến dịch giải cứu</span>
               <span className="text-gray-300">/</span>
               <span className="font-semibold text-gray-400">{c.code}</span>
@@ -859,12 +864,31 @@ function CampaignDetail({ id, onBack, justCreated = false }: { id: number; onBac
       )}
 
       <div ref={tabsRef} className="flex scroll-mt-4 gap-1 overflow-x-auto border-b border-gray-200" role="tablist">
-        {([['farms', `Nhà vườn & nhận hàng (${regs.data?.length ?? 0})`], ['orders', `Đơn đặt trước (${orders.data?.length ?? 0})`], ['claims', `Báo hư${claims.data?.some((x) => x.status === 'PENDING') ? ` (${claims.data.filter((x) => x.status === 'PENDING').length} chờ)` : ''}`], ['banner', `Banner trang chủ${c.bannerOnHome === false ? ' (tắt)' : ''}`]] as const).map(([k, label]) => (
-          <button key={k} type="button" role="tab" aria-selected={activeTab === k} onClick={() => setTab(k)}
+        {([
+          ['farms', `Nhà vườn & nhận hàng (${regs.data?.length ?? 0})`, byCampaign[id]?.farms ?? 0],
+          ['orders', `Đơn đặt trước (${orders.data?.length ?? 0})`, byCampaign[id]?.orders ?? 0],
+          ['claims', `Báo hư${claims.data?.some((x) => x.status === 'PENDING') ? ` (${claims.data.filter((x) => x.status === 'PENDING').length} chờ)` : ''}`, (unseenClaimsByCampaign[id] ?? 0) + (byCampaign[id]?.claims ?? 0)],
+          ['banner', `Banner trang chủ${c.bannerOnHome === false ? ' (tắt)' : ''}`, 0],
+        ] as const).map(([k, label, unreadCount]) => (
+          <button key={k} type="button" role="tab" aria-selected={activeTab === k}
+            onClick={() => {
+              setTab(k)
+              if (k === 'claims') {
+                markCampaignClaimsSeen(id)
+                markSectionRead(id, 'claims')
+              } else if (k === 'farms' || k === 'orders') {
+                markSectionRead(id, k)
+              }
+            }}
             disabled={k === 'orders' && !!ordersLocked} title={k === 'orders' ? ordersLocked ?? undefined : undefined}
             className={`-mb-px inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50 ${activeTab === k ? 'border-[#326318] text-[#326318]' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>
             {k === 'orders' && ordersLocked && <Lock size={13} />}
             {label}
+            {unreadCount > 0 && (
+              <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-white">
+                {unreadCount}
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -876,7 +900,7 @@ function CampaignDetail({ id, onBack, justCreated = false }: { id: number; onBac
       )}
 
       {activeTab === 'banner' ? (
-        <CampaignBannerEditor key={c.bannerUpdatedAt ?? 'new'} c={c} onNotice={(n) => { setNotice(n); refresh() }}
+        <CampaignBannerEditor key={c.campaignId} c={c} onNotice={(n) => { setNotice(n); refresh() }}
           guide={bannerTip === 'toggle'} onGuideDone={() => setBannerTip(null)} />
       ) : activeTab === 'claims' ? (
         <CampaignDamageClaims campaignId={id} onNotice={(n) => { setNotice(n); refresh() }} />
@@ -1157,68 +1181,84 @@ function OrderTable({
         </div>
       )}
       <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-sm">
-        <table className="w-full min-w-[900px] text-left text-sm">
+        <table className="w-full min-w-[960px] text-left text-sm">
           <thead className="bg-gray-50 text-[11px] font-bold uppercase tracking-wide text-gray-500">
             <tr>
-              <th className="px-4 py-3">Đơn</th>
-              <th className="px-4 py-3">Người nhận</th>
-              <th className="px-4 py-3">Thùng</th>
-              <th className="px-4 py-3">Mã QR</th>
-              <th className="px-4 py-3 text-right">Cọc</th>
-              <th className="px-4 py-3 text-right">Phí giao</th>
-              <th className="px-4 py-3">Trạng thái</th>
+              <th className="whitespace-nowrap px-4 py-3">Đơn</th>
+              <th className="whitespace-nowrap px-4 py-3">Người nhận</th>
+              <th className="whitespace-nowrap px-4 py-3">Quy cách đóng thùng</th>
+              <th className="whitespace-nowrap px-4 py-3 text-center">Mã QR</th>
+              <th className="whitespace-nowrap px-4 py-3 text-right">Cọc</th>
+              <th className="whitespace-nowrap px-4 py-3 text-right">Phí giao</th>
+              <th className="whitespace-nowrap px-4 py-3">Trạng thái</th>
               <th className="px-4 py-3" />
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100">
+          <tbody className="divide-y divide-gray-100 align-top">
             {rows.map((p) => (
-              <tr key={p.preOrderId}>
-                <td className="px-4 py-3 font-bold text-gray-900">{p.code}</td>
-                <td className="px-4 py-3">
+              <tr key={p.preOrderId} className="hover:bg-gray-50/50">
+                <td className="whitespace-nowrap px-4 py-3.5">
+                  <p className="font-bold text-gray-900">{p.code}</p>
+                  {p.sourceProductName && (
+                    <p className="mt-0.5 max-w-[160px] truncate text-[11px] text-gray-500" title={`${p.sourceProductName}${p.sourceShopName ? ` (${p.sourceShopName})` : ''}`}>
+                      {p.sourceShopName || p.sourceProductName}
+                    </p>
+                  )}
+                </td>
+                <td className="px-4 py-3.5">
                   <p className="font-semibold text-gray-800">{p.recipientName || p.buyerName}</p>
                   {p.fulfillmentMethod === 'PICKUP' ? (
                     <span className="mt-0.5 inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">Tự đến lấy</span>
                   ) : (
-                    <p className="max-w-[220px] truncate text-xs text-gray-500">{p.shippingAddress}</p>
+                    <p className="mt-0.5 max-w-[200px] truncate text-xs text-gray-500" title={p.shippingAddress ?? undefined}>{p.shippingAddress}</p>
                   )}
                 </td>
-                <td className="px-4 py-3 tabular-nums">
-                  {p.crateQuantity} × {p.crateKg} kg
-                  {p.priorityLevel && (
-                    <div className="mt-1 flex flex-col items-start gap-0.5">
-                      <PriorityChip level={p.priorityLevel} />
-                      <span className="text-[11px] font-normal text-gray-500">
-                        Giữ tươi {tierLabel(p.shelfLifeTier)}{p.deliverBy ? ` · giao trước ${fmtDeadline(p.deliverBy)}` : ''}
+                <td className="px-4 py-3.5 tabular-nums">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-md bg-[#eef6e7] px-2 py-0.5 text-xs font-black text-[#254d12]">
+                      {formatKg(p.totalKg)}
+                    </span>
+                    <span className="text-xs font-bold text-gray-800">
+                      {formatCrateBreakdown(p)}
+                    </span>
+                    {p.originalCrateQuantity != null && (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                        giảm từ {p.originalCrateQuantity} thùng
                       </span>
-                      {p.sourceProductName && <span className="text-[11px] font-normal text-gray-500">Lô: {p.sourceProductName}{p.sourceShopName ? ` (${p.sourceShopName})` : ''}</span>}
+                    )}
+                  </div>
+                  {p.priorityLevel && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-gray-500">
+                      <PriorityChip level={p.priorityLevel} />
+                      <span>Giữ tươi {tierLabel(p.shelfLifeTier)}</span>
+                      {p.deliverBy && <span>· giao trước {fmtDeadline(p.deliverBy)}</span>}
                     </div>
-                  )}
-                  {p.originalCrateQuantity != null && (
-                    <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-800">giảm từ {p.originalCrateQuantity} thùng</span>
                   )}
                   {packing && p.status === 'DEPOSIT_PAID' && (
                     <CrateTicks p={p} disabled={packAll.isPending} onPacked={onChanged} onError={onError} />
                   )}
                 </td>
-                <td className="px-4 py-3">
+                <td className="px-4 py-3.5 text-center">
                   <OrderQr p={p} onOpen={() => setLabelsFor(p.preOrderId)} />
                 </td>
-                <td className="px-4 py-3 text-right tabular-nums">
-                  {formatVnd(p.depositAmount)}
+                <td className="whitespace-nowrap px-4 py-3.5 text-right tabular-nums">
+                  <span className="font-semibold text-gray-900">{formatVnd(p.depositAmount)}</span>
                   {Number(p.shortfallRefundAmount ?? 0) > 0 && <p className="text-[11px] font-bold text-red-600">đã hoàn {formatVnd(p.shortfallRefundAmount)}</p>}
                 </td>
-                <td className="px-4 py-3 text-right tabular-nums">
-                  {p.fulfillmentMethod === 'PICKUP' ? '0đ' : formatVnd(p.shippingFee ?? 0)}
+                <td className="whitespace-nowrap px-4 py-3.5 text-right tabular-nums">
+                  <span className="font-medium text-gray-800">{p.fulfillmentMethod === 'PICKUP' ? '0đ' : formatVnd(p.shippingFee ?? 0)}</span>
                   {p.shippingDistanceKm != null && <p className="text-[11px] text-gray-500">{p.shippingDistanceKm} km</p>}
                   {Number(p.shippingDiscountAmount ?? 0) > 0 && <p className="text-[11px] font-bold text-emerald-700">gom đơn -{formatVnd(p.shippingDiscountAmount)}</p>}
                 </td>
-                <td className="px-4 py-3">
-                  <span className="text-xs font-bold text-gray-700">{p.status === 'READY' ? adminReadyLabel(p) : PRE_ORDER_STATUS[p.status]}</span>
-                  {p.cancelReason && <p className="max-w-[220px] text-[11px] text-gray-500">{p.cancelReason}</p>}
+                <td className="px-4 py-3.5">
+                  <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold ${p.status === 'PROCESSING' || p.status === 'DELIVERED' ? 'bg-emerald-50 text-emerald-800' : p.status === 'CANCELLED' || p.status === 'FAILED' ? 'bg-red-50 text-red-700' : 'bg-gray-100 text-gray-700'}`}>
+                    {p.status === 'READY' ? adminReadyLabel(p) : PRE_ORDER_STATUS[p.status]}
+                  </span>
+                  {p.cancelReason && <p className="mt-1 max-w-[200px] text-[11px] text-gray-500">{p.cancelReason}</p>}
                 </td>
-                <td className="px-4 py-3 text-right">
+                <td className="whitespace-nowrap px-4 py-3.5 text-right">
                   {p.status === 'DEPOSIT_PAID' && c.status === 'FULFILLING' && (
-                    <button type="button" disabled={pack.isPending} onClick={() => pack.mutate(p)} className="inline-flex items-center gap-1 rounded-lg bg-[#326318] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50">
+                    <button type="button" disabled={pack.isPending} onClick={() => pack.mutate(p)} className="inline-flex whitespace-nowrap items-center gap-1.5 rounded-lg bg-[#326318] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#254d12] disabled:opacity-50">
                       <PackageCheck size={14} /> Đóng cả đơn
                     </button>
                   )}
@@ -1272,18 +1312,20 @@ function CrateTicks({ p, disabled, onPacked, onError }: { p: PreOrderResponse; d
   })
   const done = p.packedCrates ?? []
   return (
-    <div className="mt-2 flex max-w-[260px] flex-wrap items-center gap-1">
+    <div className="mt-2 flex flex-wrap items-center gap-1.5">
       {Array.from({ length: p.crateQuantity }, (_, i) => i + 1).map((n) => {
         const on = done.includes(n)
         return (
           <button key={n} type="button" aria-pressed={on} aria-label={`Đóng thùng ${n} đơn ${p.code}`} disabled={disabled}
             onClick={() => save.mutate(on ? done.filter((x) => x !== n) : [...done, n])}
-            className={`flex h-7 min-w-7 items-center justify-center gap-0.5 rounded-lg border px-1 text-[11px] font-black disabled:opacity-50 ${on ? 'border-[#326318] bg-[#326318] text-white' : 'border-gray-300 bg-white text-gray-600 hover:border-[#326318]'}`}>
-            {on && <Check size={11} />}{n}
+            className={`inline-flex h-7 items-center justify-center gap-1 rounded-lg border px-2 text-[11px] font-bold transition disabled:opacity-50 ${on ? 'border-[#326318] bg-[#326318] text-white' : 'border-gray-300 bg-white text-gray-700 hover:border-[#326318]'}`}>
+            {on && <Check size={11} />}#{n} · {crateKgAt(p, n)}kg
           </button>
         )
       })}
-      <span className="ml-1 text-[11px] font-bold tabular-nums text-gray-500">{done.length}/{p.crateQuantity}</span>
+      <span className="rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-gray-600">
+        {done.length}/{p.crateQuantity}
+      </span>
     </div>
   )
 }
@@ -1802,9 +1844,19 @@ function useEscape(onClose: () => void) {
 }
 
 /** DRAFT đã đăng lời kêu gọi = bài đã công khai, đang gom hàng từ nhà vườn (chưa mở bán) */
-function StatusChip({ s, called }: { s: CampaignStatus; called?: boolean }) {
+function StatusChip({ s, called, c }: { s: CampaignStatus; called?: boolean; c?: CampaignResponse }) {
+  const packedAll =
+    s === 'FULFILLING' &&
+    c != null &&
+    (c.intakePendingCount ?? 0) === 0 &&
+    Number(c.packedVolumeKg ?? 0) > 0 &&
+    Number(c.packedVolumeKg ?? 0) >= Number(c.soldVolumeKg ?? 0)
   const { label, tone } =
-    s === 'DRAFT' && called ? { label: 'Đang kêu gọi nhà vườn', tone: 'bg-lime-100 text-lime-800' } : STATUS[s]
+    s === 'DRAFT' && called
+      ? { label: 'Đang kêu gọi nhà vườn', tone: 'bg-lime-100 text-lime-800' }
+      : packedAll
+        ? { label: 'Đang chở ra hub & giao', tone: 'bg-blue-100 text-blue-800' }
+        : STATUS[s]
   return <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold ${tone}`}>{label}</span>
 }
 

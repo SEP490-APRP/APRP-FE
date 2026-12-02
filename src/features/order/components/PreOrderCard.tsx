@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import Modal from '@/components/ui/Modal'
 import logoIcon from '@/assets/logo-icon.png'
 import type { PreOrderResponse } from '@/services'
+import { formatCrateBreakdown } from '@/features/campaign/crates'
 import { readyLabel } from '@/features/campaign/utils'
 
 type PreStatus = PreOrderResponse['status']
@@ -112,7 +113,7 @@ export const PreOrderCard: React.FC<{
         </div>
         <div className="flex-1 min-w-0">
           <h4 className="font-semibold text-sm text-ink">
-            {p.crateQuantity} thùng × {p.crateKg} kg
+            {formatCrateBreakdown(p)}
             <span className="text-ink-muted font-normal"> · tổng {p.totalKg} kg</span>
           </h4>
           <p className="text-xs text-ink-muted mt-0.5">

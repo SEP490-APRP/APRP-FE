@@ -81,37 +81,37 @@ export default function TodayRescue({ onAdd, cart }: { onAdd: (id: string) => vo
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Banner: bo góc rounded-2xl khớp đồng đều với từng thẻ sản phẩm bên phải */}
-          <aside className="relative flex flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-b from-leaf-700 via-leaf-800 to-leaf-900 p-6 sm:p-7 text-white shadow-card sm:flex-row lg:col-span-4 lg:flex-col xl:col-span-3">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
+          {/* Banner: bo góc rounded-2xl, dàn đều nội dung và ảnh để lấp đầy chiều cao bằng 2 hàng sản phẩm */}
+          <aside className="relative flex flex-col justify-between gap-4 overflow-hidden rounded-2xl bg-gradient-to-b from-leaf-700 via-leaf-800 to-leaf-900 p-6 text-white shadow-card sm:flex-row lg:col-span-4 lg:flex-col xl:col-span-3">
             {/* Ambient subtle glow background */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -bottom-10 -right-10 h-64 w-64 rounded-full bg-sun-300/10 blur-3xl"
+              className="pointer-events-none absolute -bottom-10 -right-10 h-56 w-56 rounded-full bg-sun-300/10 blur-3xl"
             />
 
-            <div className="relative z-10 flex flex-col gap-4 sm:gap-4.5">
-              <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-3.5 py-1 text-caption font-bold uppercase tracking-wider backdrop-blur-xs">
+            <div className="relative z-10 flex flex-col gap-3.5">
+              <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-3 py-1 text-caption font-bold uppercase tracking-wider backdrop-blur-xs">
                 <Sparkles size={13} className="text-sun-300" aria-hidden /> Tiết kiệm đến 50%
               </span>
 
-              <h3 className="text-2xl sm:text-3xl font-extrabold leading-tight tracking-tight">
+              <h3 className="text-2xl font-extrabold leading-snug tracking-tight">
                 Rau củ tươi sạch cho gian bếp gia đình
               </h3>
 
               <p className="text-xs sm:text-sm leading-relaxed text-white/85">
-                Nông sản thu hoạch sớm mỗi sáng từ nhà vườn liên kết, giữ trọn độ tươi ngon và dưỡng chất tự nhiên với mức giá trợ giá giải cứu tốt nhất.
+                Nông sản thu hoạch sáng sớm từ nhà vườn liên kết, tươi ngon mỗi ngày với giá giải cứu tốt nhất.
               </p>
 
-              <div className="rounded-xl border border-white/20 bg-black/20 p-4 backdrop-blur-xs flex flex-col gap-1.5 shadow-inner">
-                <div className="flex items-center justify-between text-caption uppercase tracking-wider text-white/80 font-semibold">
-                  <span>Ưu đãi hôm nay</span>
-                  <span className="text-sun-300 text-[11px] font-bold px-2 py-0.5 rounded-full bg-sun-300/20 border border-sun-300/30">
+              <div className="rounded-xl border border-white/20 bg-black/20 p-3.5 backdrop-blur-xs flex flex-col gap-1.5 shadow-inner">
+                <div className="flex items-center justify-between gap-2 text-[11px] uppercase tracking-wider text-white/80 font-semibold">
+                  <span className="whitespace-nowrap">Ưu đãi hôm nay</span>
+                  <span className="whitespace-nowrap text-sun-300 text-[10px] font-bold px-2 py-0.5 rounded-full bg-sun-300/20 border border-sun-300/30">
                     Tươi chuẩn 100%
                   </span>
                 </div>
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-2xl sm:text-3xl font-black text-sun-300 tracking-tight">
+                  <span className="text-2xl font-black text-sun-300 tracking-tight">
                     Chỉ từ {formatCurrency(lowestPrice)}
                   </span>
                   <span className="text-caption text-white/80">/kg</span>
@@ -131,21 +131,21 @@ export default function TodayRescue({ onAdd, cart }: { onAdd: (id: string) => vo
                 to="/nong-san-tuoi"
                 className={buttonClasses({
                   variant: 'secondary',
-                  size: 'lg',
-                  className: 'w-full border-0 sm:w-fit font-bold shadow-md hover:shadow-lg transition-transform hover:-translate-y-0.5 mt-1 text-center',
+                  size: 'md',
+                  className: 'w-full justify-center border-0 font-bold shadow-md hover:shadow-lg transition-transform hover:-translate-y-0.5 mt-1 text-center',
                 })}
               >
-                Khám phá ngay <ArrowRight size={16} aria-hidden />
+                Khám phá ngay <ArrowRight size={15} aria-hidden />
               </Link>
             </div>
 
-            <div className="relative z-10 pt-4 mt-auto flex items-center justify-center">
+            <div className="relative z-10 flex flex-1 items-center justify-center pt-2">
               <img
                 src={promoImg}
                 alt="Nông sản tươi ngon giải cứu"
                 loading="lazy"
                 decoding="async"
-                className="mx-auto hidden max-h-64 sm:max-h-72 lg:max-h-80 w-auto object-contain drop-shadow-2xl transition-transform duration-500 hover:scale-105 sm:block sm:max-w-[45%] lg:max-w-full"
+                className="mx-auto hidden max-h-56 sm:max-h-60 lg:max-h-64 w-full object-contain drop-shadow-2xl transition-transform duration-500 hover:scale-105 sm:block sm:max-w-[45%] lg:max-w-full"
               />
             </div>
           </aside>

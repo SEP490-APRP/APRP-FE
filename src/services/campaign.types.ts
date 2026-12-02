@@ -20,7 +20,7 @@ export interface CampaignResponse {
   coverImageUrl?: string | null
   /** Banner trang chủ do Admin tuỳ chỉnh; bannerMode null = AUTO (dựng từ thông tin chiến dịch) */
   bannerMode?: 'AUTO' | 'IMAGE' | null
-  bannerTheme?: 'ORANGE' | 'GREEN' | 'RED' | null
+  bannerTheme?: 'ORANGE' | 'GREEN' | 'RED' | 'CLEAN' | 'RIBBON' | null
   bannerHeadline?: string | null
   bannerSubline?: string | null
   bannerBadge?: string | null
@@ -112,7 +112,7 @@ export interface HomeBannerConfig {
 
 export interface CampaignBannerRequest {
   mode: 'AUTO' | 'IMAGE'
-  theme: 'ORANGE' | 'GREEN' | 'RED'
+  theme: 'ORANGE' | 'GREEN' | 'RED' | 'CLEAN' | 'RIBBON'
   headline?: string
   subline?: string
   badge?: string
@@ -243,6 +243,7 @@ export interface PackageTrace {
   totalKg: number
   crateKg: number
   crateQuantity: number
+  crateWeights?: number[] | null
   productName?: string | null
   farmName?: string | null
   harvestDate?: string | null
@@ -265,6 +266,7 @@ export interface PreOrderResponse {
   crateSize: CrateSize
   crateKg: number
   crateQuantity: number
+  crateWeights?: number[] | null
   totalKg: number
   unitPrice: number
   totalAmount: number
@@ -429,6 +431,10 @@ export interface HubTripStop {
   arrivedAt?: string | null
   /** Ảnh tài xế chụp hàng giao tại hub này */
   photoUrl?: string | null
+  confirmed?: boolean | null
+  depositShare?: number | null
+  penaltyDeducted?: number | null
+  depositReleasedAt?: string | null
 }
 
 /** Xem trước khi chốt phần thiếu: đơn nào bị bớt thùng hoặc huỷ (newCrates = 0) */
@@ -475,6 +481,7 @@ export interface HubTripBox {
   hubName?: string | null
   crateKg: number
   crates: number
+  crateWeights?: number[] | null
   loaded: number[]
   /** Mã tem QR của đơn (chỉ có khi chuyến đã có tài xế) */
   qrCode?: string | null
@@ -509,7 +516,16 @@ export interface HubTrip {
   feeAmount: number
   netAmount: number
   serviceFeeRate: number
+  requiredDeposit?: number
+  depositAmount?: number
+  penaltyAmount?: number
+  depositReleasedAmount?: number
+  depositReleasedAt?: string | null
   paidAt?: string | null
+  shortageNote?: string | null
+  shortagePhotoUrl?: string | null
+  shortageReportedAt?: string | null
+  shortageResolution?: string | null
   driverId?: number | null
   driverName?: string | null
   driverPhone?: string | null
@@ -528,7 +544,17 @@ export interface HubTripSyncRequest {
   pickupDate?: string
   /** true = chốt kế hoạch sau khi cân hàng */
   confirmed?: boolean
-  trips: { tripNo: number; totalKg: number; stops: HubTripStop[]; driverId?: number; vehicleKg?: number }[]
+  trips: {
+    tripNo: number
+    totalKg: number
+    stops: HubTripStop[]
+    driverId?: number
+    vehicleKg?: number
+    /** Ngày cần xe riêng cho chuyến này (yyyy-MM-dd) */
+    pickupDate?: string
+    /** true = chốt riêng chuyến này */
+    confirmed?: boolean
+  }[]
 }
 
 /* ─────────────── Nhà vườn (shop) đăng ký lô hàng vào chiến dịch ─────────────── */

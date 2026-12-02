@@ -1,4 +1,5 @@
 import type { PreOrderResponse } from '@/services'
+import { crateKgAt } from './crates'
 import { formatKg } from './utils'
 
 /** Tem QR dán trên thùng hàng chiến dịch: nội dung tem và file PDF để in (mỗi thùng một tem, 8 tem / trang A4) */
@@ -59,7 +60,7 @@ function labelCell({ order: o, crate, crates }: PackageLabel, webUrl: string): N
         stack: [
           { text: 'CAPNONG', bold: true, color: '#326318', fontSize: 10 },
           line(o.recipientName || o.buyerName || '—', { fontSize: 13, bold: true }),
-          line(`Thùng ${crate}/${crates} · ${formatKg(o.crateKg)}`, { fontSize: 11, bold: true }),
+          line(`Thùng ${crate}/${crates} · ${formatKg(crateKgAt(o, crate))}`, { fontSize: 11, bold: true }),
           line([o.sourceProductName, o.sourceShopName].filter(Boolean).join(' · ') || o.campaignTitle),
           line(`Thu hoạch: ${fmtLabelDay(o.sourceHarvestDate)}`),
           line(shelf?.label ?? 'Bảo quản nơi thoáng mát', { bold: true }),

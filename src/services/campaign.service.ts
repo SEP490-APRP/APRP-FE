@@ -282,6 +282,14 @@ export const adminHubTripService = {
   async sync(campaignId: number, body: HubTripSyncRequest): Promise<HubTrip[]> {
     return unwrap(await axiosInstance.put(`/admin/campaigns/${campaignId}/hub-trips`, body))
   },
+  /** Admin xác nhận điểm tập kết đã bù đủ hàng cho chuyến bị báo thiếu */
+  async resolveShortageRestocked(tripId: number): Promise<HubTrip> {
+    return unwrap(await axiosInstance.post(`/admin/campaigns/hub-trips/${tripId}/shortage/restocked`))
+  },
+  /** Admin chốt cho xe chạy sớm theo số thùng thực nhận và hoàn tiền phần thiếu cho người mua */
+  async resolveShortageDepartPartial(tripId: number): Promise<HubTrip> {
+    return unwrap(await axiosInstance.post(`/admin/campaigns/hub-trips/${tripId}/shortage/depart-partial`))
+  },
 }
 
 /** Tài xế nhận chuyến chở hàng ra hub: /shipper/hub-trips/* */
@@ -307,6 +315,10 @@ export const shipperHubTripService = {
   /** Đánh dấu các thùng của một đơn đã nhận lên xe */
   async loadBoxes(id: number, orderId: number, loaded: number[]): Promise<HubTrip> {
     return unwrap(await axiosInstance.put(`/shipper/hub-trips/${id}/boxes`, { orderId, loaded }))
+  },
+  /** Báo thiếu hàng tại điểm tập kết (chụp ảnh + ghi chú) để Admin xử lý */
+  async reportShortage(id: number, note: string, photoUrl: string): Promise<HubTrip> {
+    return unwrap(await axiosInstance.put(`/shipper/hub-trips/${id}/report-shortage`, { note, photoUrl }))
   },
   /** Đã lấy hàng tại điểm tập kết, bắt đầu chở ra hub */
   async start(id: number, photoUrl: string): Promise<HubTrip> {

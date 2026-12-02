@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Camera, CheckCircle2, Clock, Loader2, MapPin, Navigation, Package, Phone, Truck, XCircle } from 'lucide-react'
 import { shipperPreOrderService, uploadService, type PreOrderResponse, type PriorityLevel } from '@/services'
 import { getErrorMessage } from '@/utils'
+import { formatCrateBreakdown } from '@/features/campaign/crates'
 import { hubConfirmText } from '@/features/campaign/utils'
 import { routeOrder, type Point } from '@/features/campaign/hubRun'
 import HubRunPicker from './HubRunPicker'
@@ -273,7 +274,7 @@ function OrderCard({ o, action }: { o: PreOrderResponse; action: React.ReactNode
       )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-gray-50 px-3 py-2 text-xs text-gray-600">
         <span className="font-semibold">
-          {o.crateQuantity} thùng {o.originalCrateQuantity != null && o.originalCrateQuantity > o.crateQuantity ? `(gốc ${o.originalCrateQuantity})` : ''} × {o.crateKg} kg
+          {formatCrateBreakdown(o)} ({o.totalKg} kg){o.originalCrateQuantity != null && o.originalCrateQuantity > o.crateQuantity ? ` · gốc ${o.originalCrateQuantity} thùng` : ''}
         </span>
         <span className="inline-flex items-center gap-1">
           <Clock size={12} /> Giao trước <b className={o.priorityLevel === 'URGENT' ? 'text-red-700' : 'text-gray-800'}>{fmtTime(o.deliverBy)}</b>

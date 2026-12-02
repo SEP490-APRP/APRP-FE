@@ -654,11 +654,13 @@ function AdminInvitePopup({ invites, onClose, onRegister, onDeclined }: {
 
 export function RegisterDialog({ c, onClose, onDone }: { c: CampaignResponse; onClose: () => void; onDone: () => void }) {
   const qc = useQueryClient()
+  const topUp = !!c.topUpOpen
+  const today = localIsoDate(new Date())
   const [kg, setKg] = useState('')
-  const [harvestDate, setHarvestDate] = useState('')
+  const [harvestDate, setHarvestDate] = useState(() => (topUp ? today : ''))
   const [images, setImages] = useState<string[]>([])
   const [uploading, setUploading] = useState(false)
-  const [shelf, setShelf] = useState<ShelfLifeTier | null>(null)
+  const [shelf, setShelf] = useState<ShelfLifeTier | null>(() => (topUp ? 'DAYS_3_4' : null))
   const [committed, setCommitted] = useState(false)
   const [note, setNote] = useState('')
   const [touched, setTouched] = useState(false)
@@ -668,9 +670,7 @@ export function RegisterDialog({ c, onClose, onDone }: { c: CampaignResponse; on
   // Giá thu mua cố định theo bài chiến dịch của CapNong
   const price = Number(c.rescuePricePerKg ?? 0)
   const estimate = kgNum > 0 ? kgNum * price * FARMER_KEEP_RATE : 0
-  const today = localIsoDate(new Date())
   // Kêu gọi bổ sung: giới hạn số kg còn thiếu; ngày giao dự kiến đã qua thì tính từ ngày mai
-  const topUp = !!c.topUpOpen
   const topUpMax = Number(c.topUpRemainingKg ?? 0)
   const tomorrow = localIsoDate(new Date(Date.now() + 86400e3))
   const baseDelivery = c.deliveryDate ? c.deliveryDate.slice(0, 10) : null
@@ -687,16 +687,17 @@ export function RegisterDialog({ c, onClose, onDone }: { c: CampaignResponse; on
   const freshUntil = (t: ShelfLifeTier) => addDays(anchor, SHELF_MAX_DAYS[t])
   const errors = {
     kg: !(kgNum > 0) ? 'Nhập số kg lớn hơn 0' : topUp && kgNum > topUpMax ? `Chiến dịch chỉ còn cần bổ sung ${formatKg(topUpMax)}` : null,
-    harvest: !harvestDate
-      ? 'Chọn ngày thu hoạch'
-      : harvestDate > harvestMax
-        ? topUp ? `Lô bổ sung thu hoạch chậm nhất ${fmtDate(harvestMax)}`
-          : startDate ? `Ngày thu hoạch phải trước ngày bắt đầu mở điểm tập kết ${fmtDate(startDate)}` : `Ngày thu hoạch không được sau ngày chốt ${fmtDate(harvestMax)}`
-        : null,
+    harvest: topUp
+      ? null
+      : !harvestDate
+        ? 'Chọn ngày thu hoạch'
+        : harvestDate > harvestMax
+          ? startDate ? `Ngày thu hoạch phải trước ngày bắt đầu mở điểm tập kết ${fmtDate(startDate)}` : `Ngày thu hoạch không được sau ngày chốt ${fmtDate(harvestMax)}`
+          : null,
     images: images.length === 0 ? 'Thêm ít nhất 1 ảnh lô hàng' : null,
     shelf: !shelf
       ? 'Chọn thời gian bảo quản'
-      : deliveryDate && deliveryDate > freshUntil(shelf)
+      : !topUp && deliveryDate && deliveryDate > freshUntil(shelf)
         ? `${shelfLabel(shelf)} chỉ giữ tươi tới ${fmtDate(freshUntil(shelf))}, nhưng ngày giao là ${fmtDate(deliveryDate)}. Chọn độ bền dài hơn.`
         : null,
     commit: !committed ? 'Bạn cần tick cam kết' : null,
@@ -707,9 +708,9 @@ export function RegisterDialog({ c, onClose, onDone }: { c: CampaignResponse; on
     mutationFn: () =>
       campaignService.registerFarm(c.campaignId, {
         surplusVolumeKg: kgNum,
-        harvestDate,
+        harvestDate: topUp ? today : harvestDate,
         productImageUrls: images,
-        shelfLifeTier: shelf as ShelfLifeTier,
+        shelfLifeTier: (shelf ?? 'DAYS_3_4') as ShelfLifeTier,
         priceCommitted: committed,
         note: note.trim() || undefined,
       }),
@@ -755,7 +756,13 @@ export function RegisterDialog({ c, onClose, onDone }: { c: CampaignResponse; on
       <div className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
         <header className="flex items-start justify-between gap-4 border-b border-[#eef2ea] px-6 py-4">
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#4a7c2f]">Đăng ký góp hàng</p>
+            {topUp ? (
+              <p className="inline-flex items-center gap-1.5 rounded-full bg-[#fdecea] px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-[#b3261e]">
+                <Clock size={12} /> Bổ sung hàng gấp trong ngày · Thiếu {formatKg(topUpMax)}
+              </p>
+            ) : (
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#4a7c2f]">Đăng ký góp hàng</p>
+            )}
             <h4 id="dk-title" className="mt-1 text-lg font-black leading-snug text-[#1c2216] sm:text-xl">{c.title}</h4>
             <SiteLocation c={c} />
           </div>
@@ -773,8 +780,61 @@ export function RegisterDialog({ c, onClose, onDone }: { c: CampaignResponse; on
           }}
         >
           <div className="min-h-0 flex-1 space-y-7 overflow-y-auto px-6 py-5">
+          {topUp && (
+            <div className="rounded-2xl border border-[#f6d9d5] bg-[#fff7f5] px-4 py-3 text-sm text-[#7a1d16]">
+              <p className="font-bold">Chiến dịch đang thiếu {formatKg(topUpMax)} tại điểm tập kết hôm nay ({fmtDate(today)}).</p>
+              <p className="mt-1 text-xs leading-relaxed">
+                Bạn không cần chọn ngày thu hoạch — chỉ cần nhập số kg có thể gom giao gấp trong ngày và gửi ảnh lô hàng. Admin sẽ duyệt ngay để bạn chở ra điểm tập kết.
+              </p>
+            </div>
+          )}
+
           {/* 1. Số lượng */}
-          <Step n={1} title="Số lượng & ngày thu hoạch" icon={CalendarClock}>
+          <Step n={1} title={topUp ? 'Bạn có thể gom bao nhiêu kg hôm nay?' : 'Số lượng & ngày thu hoạch'} icon={CalendarClock}>
+            {topUp ? (
+              <div className="space-y-3">
+                <label className="block text-xs font-bold text-[#1c2216]">
+                  Số kg có thể gom giao trong ngày (tối đa {formatKg(topUpMax)})
+                  <div className="relative mt-1.5">
+                    <input
+                      type="number"
+                      min={1}
+                      max={topUpMax > 0 ? topUpMax : undefined}
+                      step="any"
+                      inputMode="decimal"
+                      value={kg}
+                      onChange={(e) => setKg(e.target.value)}
+                      placeholder={`Ví dụ: ${Math.min(100, topUpMax)}`}
+                      className="w-full rounded-xl border border-[#dfe6d8] bg-[#fbfcf9] px-3 py-2.5 pr-10 text-sm font-bold"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#7e8779]">kg</span>
+                  </div>
+                  {err('kg')}
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {[50, 100, 200].filter((x) => x > 0 && x < topUpMax).map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setKg(String(preset))}
+                      className={`rounded-full border px-3 py-1 text-xs font-bold transition ${Number(kg) === preset ? 'border-[#326318] bg-[#eef6e7] text-[#326318]' : 'border-[#dfe6d8] bg-white text-[#5d6657] hover:border-[#326318]'}`}
+                    >
+                      {preset} kg
+                    </button>
+                  ))}
+                  {topUpMax > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setKg(String(topUpMax))}
+                      className={`rounded-full border px-3 py-1 text-xs font-bold transition ${Number(kg) === topUpMax ? 'border-[#b3261e] bg-[#fdecea] text-[#b3261e]' : 'border-[#f2c6c2] bg-[#fff7f5] text-[#b3261e] hover:border-[#b3261e]'}`}
+                    >
+                      Gom đủ phần thiếu ({formatKg(topUpMax)})
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : (
+            <>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-xs font-bold text-[#1c2216]">
                 Số kg dư có thể góp
@@ -790,7 +850,6 @@ export function RegisterDialog({ c, onClose, onDone }: { c: CampaignResponse; on
                   />
                   <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#7e8779]">kg</span>
                 </div>
-                {topUp && <span className="mt-1 block font-medium text-[#b3261e]">Bổ sung tối đa {formatKg(topUpMax)}</span>}
                 {err('kg')}
               </label>
               <label className="text-xs font-bold text-[#1c2216]">
@@ -803,7 +862,7 @@ export function RegisterDialog({ c, onClose, onDone }: { c: CampaignResponse; on
                   className="mt-1.5 w-full rounded-xl border border-[#dfe6d8] bg-[#fbfcf9] px-3 py-2.5 text-sm font-medium"
                 />
                 <span className="mt-1 block text-[11px] font-medium text-[#7e8779]">
-                  Chậm nhất {fmtDate(harvestMax)}{topUp ? '' : startDate ? ` (trước ngày bắt đầu mở điểm tập kết ${fmtDate(startDate)})` : ' (ngày chốt)'}
+                  Chậm nhất {fmtDate(harvestMax)}{startDate ? ` (trước ngày bắt đầu mở điểm tập kết ${fmtDate(startDate)})` : ' (ngày chốt)'}
                 </span>
                 {err('harvest')}
               </label>
@@ -850,6 +909,8 @@ export function RegisterDialog({ c, onClose, onDone }: { c: CampaignResponse; on
               {startDate ? `Ngày thu hoạch phải trước ngày bắt đầu mở điểm tập kết ${fmtDate(startDate)}` : `Ngày thu hoạch không được sau ngày chốt ${fmtDate(cutoffDate)}`}. Độ bền ở bước 3 tính từ ngày kết thúc mở điểm tập kết{endDate ? ` ${fmtDate(endDate)}` : ''}, và hàng phải còn tươi
               tới ngày giao{deliveryDate ? ` ${fmtDate(deliveryDate)}` : ''}.
             </p>
+            </>
+            )}
           </Step>
 
           {/* 2. Ảnh */}
@@ -885,7 +946,12 @@ export function RegisterDialog({ c, onClose, onDone }: { c: CampaignResponse; on
           </Step>
 
           {/* 3. Bảo quản */}
-          <Step n={3} title="Độ bền sau ngày kết thúc mở điểm tập kết" icon={Clock} hint={`Kết thúc mở điểm tập kết ${fmtDate(baseAnchor)}: tính từ ngày đó, hàng của bạn còn tươi thêm bao nhiêu ngày?`}>
+          <Step
+            n={3}
+            title={topUp ? 'Độ tươi của hàng bổ sung' : 'Độ bền sau ngày kết thúc mở điểm tập kết'}
+            icon={Clock}
+            hint={topUp ? 'Mặc định giữ tươi 3–4 ngày; chọn lại nếu hàng của bạn giữ tươi ngắn hoặc dài hơn.' : `Kết thúc mở điểm tập kết ${fmtDate(baseAnchor)}: tính từ ngày đó, hàng của bạn còn tươi thêm bao nhiêu ngày?`}
+          >
             <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Thời gian bảo quản">
               {SHELF_LIFE.map((s) => (
                 <button
@@ -897,16 +963,25 @@ export function RegisterDialog({ c, onClose, onDone }: { c: CampaignResponse; on
                   className={`rounded-2xl border p-3.5 text-left transition ${shelf === s.id ? 'border-[#326318] bg-[#f4f7f1] ring-2 ring-[#326318]/25' : 'border-[#dfe6d8] hover:border-[#9ed67d]'}`}
                 >
                   <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-extrabold ${s.tone}`}>{s.label}</span>
-                  <span className="mt-2 block text-sm font-bold text-[#1c2216]">
-                    Tươi tới {fmtDay(addDays(anchor, s.min))} – {fmtDate(addDays(anchor, s.max))}
-                  </span>
-                  {deliveryDate && deliveryDate > addDays(anchor, s.max) && (
+                  {!topUp && (
+                    <span className="mt-2 block text-sm font-bold text-[#1c2216]">
+                      Tươi tới {fmtDay(addDays(anchor, s.min))} – {fmtDate(addDays(anchor, s.max))}
+                    </span>
+                  )}
+                  {!topUp && deliveryDate && deliveryDate > addDays(anchor, s.max) && (
                     <span className="mt-1 block text-[11px] font-bold text-[#b3261e]">Không kịp ngày giao {fmtDate(deliveryDate)}</span>
                   )}
                   <span className="mt-1 block text-xs leading-snug text-[#5d6657]">{s.hint}</span>
                 </button>
               ))}
             </div>
+            {!topUp && shelf === 'DAYS_2_3' && (startDate || endDate) && (
+              <p className="mt-3 rounded-xl border border-[#f5c6c3] bg-[#fdecea] px-3.5 py-2.5 text-xs leading-relaxed text-[#8a1c16]">
+                <b>Lưu ý mang hàng sớm cho nhóm 2–3 ngày (Gấp):</b> Sau khi được duyệt, bạn cần mang hàng tới điểm tập kết vào{' '}
+                <b>ngày {fmtDate(startDate && endDate && startDate < endDate ? startDate : endDate ? addDays(endDate, -1) : startDate)}</b>
+                {endDate ? ` (sớm hơn ngày kết thúc tập kết ${fmtDate(endDate)})` : ''} để xe đợt 1 chạy giao ngay, tránh hư hỏng.
+              </p>
+            )}
             {err('shelf')}
           </Step>
 
@@ -935,12 +1010,12 @@ export function RegisterDialog({ c, onClose, onDone }: { c: CampaignResponse; on
             {err('commit')}
 
             <label className="mt-4 block text-xs font-bold text-[#1c2216]">
-              Ghi chú cho CapNong (tuỳ chọn)
+              {topUp ? 'Thời gian dự kiến mang tới điểm tập kết (tuỳ chọn)' : 'Ghi chú cho CapNong (tuỳ chọn)'}
               <textarea
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 rows={2}
-                placeholder="Vd: có thể tự chở hàng tới điểm gom, liên hệ sau 17h"
+                placeholder={topUp ? 'Vd: Chiều nay khoảng 14h mình chở ra điểm tập kết' : 'Vd: có thể tự chở hàng tới điểm gom, liên hệ sau 17h'}
                 className="mt-1.5 w-full rounded-xl border border-[#dfe6d8] bg-[#fbfcf9] px-3 py-2.5 text-sm font-medium"
               />
             </label>
@@ -956,18 +1031,29 @@ export function RegisterDialog({ c, onClose, onDone }: { c: CampaignResponse; on
 
           <footer className="flex flex-col gap-3 border-t border-[#eef2ea] bg-white px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0 space-y-0.5 text-xs leading-relaxed text-[#5d6657]">
-              <p className="flex items-center gap-1.5 font-bold text-[#1c2216]">
-                <CalendarClock size={14} className="shrink-0 text-[#4a7c2f]" /> Hạn góp hàng: {fmtDate(c.farmCutoffAt ?? c.cutoffAt)}
-              </p>
-              <p>CapNong sẽ duyệt lô hàng trước {fmtDate(c.cutoffAt)}.</p>
+              {topUp ? (
+                <>
+                  <p className="flex items-center gap-1.5 font-bold text-[#b3261e]">
+                    <Clock size={14} className="shrink-0" /> Giao gấp trong hôm nay ({fmtDate(today)})
+                  </p>
+                  <p>Admin sẽ duyệt ngay khi nhận được đăng ký bổ sung.</p>
+                </>
+              ) : (
+                <>
+                  <p className="flex items-center gap-1.5 font-bold text-[#1c2216]">
+                    <CalendarClock size={14} className="shrink-0 text-[#4a7c2f]" /> Hạn góp hàng: {fmtDate(c.farmCutoffAt ?? c.cutoffAt)}
+                  </p>
+                  <p>CapNong sẽ duyệt lô hàng trước {fmtDate(c.cutoffAt)}.</p>
+                </>
+              )}
             </div>
             <button
               type="submit"
               disabled={submit.isPending || uploading}
-              className="inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#326318] px-6 py-3 text-sm font-extrabold text-white shadow-md transition hover:bg-[#244a10] disabled:opacity-60"
+              className={`inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 py-3 text-sm font-extrabold text-white shadow-md transition disabled:opacity-60 ${topUp ? 'bg-[#b3261e] hover:bg-[#8c1d18]' : 'bg-[#326318] hover:bg-[#244a10]'}`}
             >
               {submit.isPending ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
-              Gửi đăng ký
+              {topUp ? 'Gửi đăng ký bổ sung gấp' : 'Gửi đăng ký'}
             </button>
           </footer>
         </form>
@@ -1071,6 +1157,11 @@ function RegistrationRow({ r }: { r: FarmRegistrationResponse }) {
           {r.payoutAmount != null && <Mini label="Đã nhận" value={formatVnd(r.payoutAmount)} />}
           <Mini label="Điểm gom" value={r.collectionSiteName || '—'} />
         </dl>
+        {r.shelfLifeTier === 'DAYS_2_3' && r.status !== 'REJECTED' && r.status !== 'CANCELLED' && r.intakeAt == null && (
+          <p className="mt-3 rounded-xl border border-[#f5c6c3] bg-[#fdecea] px-3 py-2 text-xs font-semibold text-[#8a1c16]">
+            Hàng giữ tươi 2–3 ngày (Gấp): mang tới điểm tập kết vào ngày đầu mở điểm gom để xe đợt 1 giao sớm.
+          </p>
+        )}
         {r.reviewNote && <p className="mt-3 rounded-xl bg-[#f4f7f1] px-3 py-2 text-xs text-[#5d6657]">CapNong: {r.reviewNote}</p>}
         {r.status !== 'REJECTED' && r.status !== 'CANCELLED' && (
           <ol className="mt-4 flex items-center gap-2 text-[11px] font-bold">

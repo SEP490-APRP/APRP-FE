@@ -11,7 +11,7 @@ import type { CampaignResponse } from '@/services'
  */
 
 export type BannerMode = 'AUTO' | 'IMAGE'
-export type BannerTheme = 'ORANGE' | 'GREEN' | 'RED'
+export type BannerTheme = 'ORANGE' | 'GREEN' | 'RED' | 'CLEAN' | 'RIBBON'
 
 export interface BannerConfig {
   mode: BannerMode
@@ -77,6 +77,32 @@ export const BANNER_THEMES: Record<BannerTheme, {
     soft: '#fde3df',
     border: '#f5c2bb',
   },
+  CLEAN: {
+    name: 'Trắng xanh hiện đại',
+    bg: 'linear-gradient(180deg, #ffffff 0%, #f3faee 58%, #2e6b1d 58%, #1e4d12 100%)',
+    rays: 'rgba(50,99,24,.06)',
+    shadow: '#1e4d12',
+    tile: '#255517',
+    tileMid: '#183b0e',
+    burst: '#326318',
+    head: 'linear-gradient(90deg, #2b5619, #4a7c2f)',
+    accent: '#2b5619',
+    soft: '#eef6e7',
+    border: '#cfe6c4',
+  },
+  RIBBON: {
+    name: 'Ruy-băng năng động',
+    bg: 'linear-gradient(155deg, #fffdf9 0%, #f6faf2 62%, #ffe8d6 100%)',
+    rays: 'rgba(242,106,27,.08)',
+    shadow: '#c84a0c',
+    tile: '#2b5619',
+    tileMid: '#1d3c10',
+    burst: '#f26a1b',
+    head: 'linear-gradient(90deg, #f26a1b, #ff9f43)',
+    accent: '#c84a0c',
+    soft: '#fff3e8',
+    border: '#f6d2b5',
+  },
 }
 
 /** % đã đặt so với ngưỡng (đủ ngưỡng thì nhà vườn thu hoạch) */
@@ -109,7 +135,7 @@ export function bannerOf(c: CampaignResponse): BannerConfig {
   const d = defaultBanner(c)
   return {
     mode: c.bannerMode === 'IMAGE' && c.bannerImageUrl ? 'IMAGE' : 'AUTO',
-    theme: (['ORANGE', 'GREEN', 'RED'] as const).includes(c.bannerTheme as BannerTheme) ? (c.bannerTheme as BannerTheme) : d.theme,
+    theme: (['ORANGE', 'GREEN', 'RED', 'CLEAN', 'RIBBON'] as const).includes(c.bannerTheme as BannerTheme) ? (c.bannerTheme as BannerTheme) : d.theme,
     headline: c.bannerHeadline || d.headline,
     subline: c.bannerSubline || d.subline,
     badge: c.bannerBadge || d.badge,
@@ -196,80 +222,278 @@ export function BannerPopupCard({
   const badgeBig = words.slice(cut).join(' ')
   const badgeSmall = words.slice(0, cut).join(' ')
 
+  // Mẫu 1 (CLEAN): Nền trắng xanh thanh lịch, hoa văn lá & chấm bi + sóng hữu cơ + thẻ giấy nghiêng + ảnh rổ rau góc
+  if (b.theme === 'CLEAN') {
+    return (
+      <div
+        className="relative overflow-hidden rounded-[22px] border border-[#dcecd2] shadow-[0_24px_60px_rgba(0,0,0,.28)]"
+        style={{ background: 'linear-gradient(180deg, #ffffff 0%, #f3faee 58%, #e4f3da 100%)' }}
+      >
+        {/* Hoa văn chấm bi & lá cây tinh tế ở nền sáng */}
+        <svg aria-hidden className="pointer-events-none absolute right-0 top-0 h-44 w-44 text-[#4a7c2f]/10" viewBox="0 0 180 180" fill="none">
+          <circle cx="140" cy="36" r="64" fill="currentColor" />
+          <path d="M126 12C154 22 170 50 162 82C132 76 116 46 126 12Z" fill="#326318" fillOpacity=".14" />
+          <path d="M96 34C116 32 134 48 134 70C112 72 96 56 96 34Z" fill="#8bc56b" fillOpacity=".22" />
+        </svg>
+        <svg aria-hidden className="pointer-events-none absolute left-3 top-14 h-20 w-20 text-[#4a7c2f]/15" viewBox="0 0 80 80" fill="currentColor">
+          {[0, 1, 2, 3].flatMap((r) => [0, 1, 2, 3].map((col) => (
+            <circle key={`${r}-${col}`} cx={10 + col * 18} cy={10 + r * 18} r="2.2" />
+          )))}
+        </svg>
+        {closeBtn}
+
+        <div className="relative px-5 pb-3 pt-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#cfe5c0] bg-white/90 px-3 py-1 text-[11px] font-extrabold text-[#2b5619] shadow-2xs">
+              <Leaf size={12} /> Còn {countdown}
+            </span>
+            <div className="flex items-center gap-1.5">
+              {b.badge.trim() && (
+                <span className="rounded-full bg-[#326318] px-2.5 py-1 text-[10.5px] font-black text-[#ffea79] shadow-xs">
+                  {b.badge}
+                </span>
+              )}
+              {many && (
+                <span className="rounded-full bg-[#1c2216]/80 px-2 py-1 text-[10.5px] font-bold text-white">
+                  {nav!.index + 1}/{nav!.total}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="relative mt-3 flex items-center justify-center">
+            {hero ? (
+              <img
+                src={hero}
+                alt=""
+                className="h-[138px] w-full rounded-2xl border-2 border-white object-cover shadow-[0_10px_24px_rgba(30,77,18,.15)]"
+              />
+            ) : (
+              <img src={vegImg} alt="" className="h-[136px] object-contain drop-shadow-[0_10px_14px_rgba(30,77,18,.18)]" />
+            )}
+            {hero && (
+              <img
+                src={vegImg}
+                alt=""
+                aria-hidden
+                className="pointer-events-none absolute -bottom-2 -right-1 h-16 w-16 rounded-full border-2 border-white bg-[#eef6e7] object-contain p-1 shadow-md"
+              />
+            )}
+          </div>
+
+          {/* Thẻ giấy trắng nghiêng nhẹ chứa tiêu đề & giá */}
+          <div className="relative -mt-3 mx-0.5 -rotate-1 rounded-2xl border border-[#d6e9c9] bg-white px-4 py-3 text-center shadow-[0_10px_28px_rgba(30,77,18,.12)]">
+            <h2 className="text-balance text-[18px] font-extrabold leading-snug text-[#1c2216]">
+              {b.headline}
+            </h2>
+            {b.subline && <p className="mt-1 text-[12px] font-medium text-[#5d6657]">{b.subline}</p>}
+            <div className="mt-2 inline-flex items-baseline gap-1.5 rounded-full bg-[#eef6e7] px-3.5 py-1 text-[#2b5619]">
+              <span className="text-[11px] font-bold text-[#4a7c2f]">Giá giải cứu</span>
+              <span className="text-[20px] font-black leading-none">{formatVnd(c.rescuePricePerKg)}</span>
+              <span className="text-[11px] font-bold">/kg</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Sóng hữu cơ chuyển sang nền xanh nhà vườn */}
+        <svg aria-hidden viewBox="0 0 400 22" preserveAspectRatio="none" className="-mb-px block h-5 w-full text-[#2f6017]">
+          <path d="M0,14 C100,26 260,0 400,12 L400,22 L0,22 Z" fill="currentColor" />
+        </svg>
+
+        <div className="bg-gradient-to-b from-[#2f6017] to-[#1b3d0c] px-5 pb-4 pt-2 text-white">
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-center backdrop-blur-xs">
+              <p className="text-[10.5px] font-medium text-white/75">Đã đặt trước</p>
+              <p className="text-[15px] font-black text-[#ffea79] tabular-nums">{pct}% · {formatKg(c.minThresholdKg)}</p>
+            </div>
+            <div className="rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-center backdrop-blur-xs">
+              <p className="text-[10.5px] font-medium text-white/75">Đóng thùng chuẩn</p>
+              <p className="text-[15px] font-black tabular-nums">5 – 50 kg</p>
+            </div>
+          </div>
+
+          <div className="mt-3 flex items-center gap-2">
+            {many && <NavBtn dir="prev" onClick={nav!.onPrev} light />}
+            {cta(
+              'flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-[14px] font-extrabold text-[#2b5619] shadow-md transition hover:bg-[#f4f9ef]',
+              <>{b.ctaText} <ChevronRight size={17} strokeWidth={2.5} /></>,
+            )}
+            {many && <NavBtn dir="next" onClick={nav!.onNext} light />}
+          </div>
+          <p className="mt-2 text-center text-[10.5px] text-white/80">
+            Hoàn 100% tiền cọc về ví nếu chưa đủ ngưỡng khi chốt
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  // Mẫu 2 (RIBBON): Nền sáng lưới + hoạ tiết chéo + dải ruy-băng 3D có đuôi gấp + ảnh nghiêng kèm sticker
+  if (b.theme === 'RIBBON') {
+    return (
+      <div
+        className="relative overflow-hidden rounded-[22px] border border-[#f2d6be] bg-[#fffdf9] p-5 text-[#1c2216] shadow-[0_24px_60px_rgba(0,0,0,.28)]"
+        style={{
+          backgroundImage: 'linear-gradient(to right, rgba(50,99,24,.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(50,99,24,.045) 1px, transparent 1px)',
+          backgroundSize: '18px 18px',
+        }}
+      >
+        {/* Hoạ tiết góc chéo & chấm tròn trang trí */}
+        <svg aria-hidden className="pointer-events-none absolute -right-4 -top-4 h-36 w-36 text-[#f26a1b]/15" viewBox="0 0 140 140" fill="none">
+          <path d="M30 0L140 0L140 110Z" fill="currentColor" />
+          <path d="M64 0L140 0L140 76Z" fill="#ff9f43" fillOpacity=".35" />
+        </svg>
+        <svg aria-hidden className="pointer-events-none absolute -bottom-6 -left-6 h-32 w-32 text-[#4a7c2f]/10" viewBox="0 0 120 120" fill="currentColor">
+          <circle cx="52" cy="70" r="46" />
+        </svg>
+        {closeBtn}
+
+        <div className="relative flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1 rounded-full border border-[#f5c9a6] bg-[#fff4ea] px-3 py-1 text-[11px] font-extrabold text-[#c84a0c]">
+            <Clock3 size={12} /> Chốt sau {countdown}
+          </span>
+          <div className="flex items-center gap-1.5">
+            {b.badge.trim() && (
+              <span className="rounded-lg bg-[#d32f2f] px-2.5 py-1 text-[11px] font-black text-[#ffea79] shadow-xs">
+                {b.badge}
+              </span>
+            )}
+            {many && (
+              <span className="rounded-full bg-[#1c2216]/80 px-2 py-1 text-[10.5px] font-bold text-white">
+                {nav!.index + 1}/{nav!.total}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Khung ảnh nghiêng nhẹ kèm sticker rổ rau */}
+        <div className="relative mt-3.5 rounded-2xl border-2 border-white bg-[#eef6e7] p-1 shadow-md">
+          <div className="overflow-hidden rounded-xl">
+            {hero ? (
+              <img src={hero} alt="" className="h-[140px] w-full object-cover" />
+            ) : (
+              <div className="grid h-[140px] place-items-center">
+                <img src={vegImg} alt="" className="h-[126px] object-contain drop-shadow-md" />
+              </div>
+            )}
+          </div>
+          {hero && (
+            <img
+              src={vegImg}
+              alt=""
+              aria-hidden
+              className="pointer-events-none absolute -bottom-2 -right-2 h-14 w-14 rotate-6 rounded-2xl border-2 border-white bg-[#fff8ee] object-contain p-1 shadow-md"
+            />
+          )}
+        </div>
+
+        {/* Dải ruy-băng chéo có đuôi gấp 2 bên */}
+        <div className="relative -mt-2.5 mx-1">
+          <span aria-hidden className="absolute -bottom-1.5 left-1.5 h-3 w-3 rotate-45 bg-[#943104]" />
+          <span aria-hidden className="absolute -bottom-1.5 right-1.5 h-3 w-3 rotate-45 bg-[#943104]" />
+          <div className="relative -skew-x-3 rounded-xl bg-gradient-to-r from-[#e8590c] via-[#f26a1b] to-[#f7832a] px-4 py-2.5 text-center text-white shadow-[0_5px_0_#b23c06]">
+            <h2 className="skew-x-3 text-balance text-[17px] font-black leading-snug tracking-tight">
+              {b.headline}
+            </h2>
+          </div>
+        </div>
+        {b.subline && <p className="relative mt-3 text-center text-[12px] font-semibold text-[#5d6657]">{b.subline}</p>}
+
+        <div className="relative mt-3 grid grid-cols-2 gap-2">
+          <div className="rounded-xl border border-[#e3ecd9] bg-white px-3 py-2 text-center shadow-2xs">
+            <p className="text-[10.5px] font-semibold text-[#5d6657]">Giá giải cứu</p>
+            <p className="text-[16px] font-black text-[#c84a0c] tabular-nums">{formatVnd(c.rescuePricePerKg)}/kg</p>
+          </div>
+          <div className="rounded-xl border border-[#e3ecd9] bg-white px-3 py-2 text-center shadow-2xs">
+            <p className="text-[10.5px] font-semibold text-[#5d6657]">Đã đặt · Thùng</p>
+            <p className="text-[16px] font-black text-[#326318] tabular-nums">{pct}% · 5–50kg</p>
+          </div>
+        </div>
+
+        <div className="relative mt-3 flex items-center gap-2">
+          {many && <NavBtn dir="prev" onClick={nav!.onPrev} />}
+          {cta(
+            'flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#326318] px-4 py-2.5 text-[14px] font-extrabold text-white shadow-[0_4px_0_#1e420e] transition hover:bg-[#254d12]',
+            <>{b.ctaText} <ChevronRight size={17} strokeWidth={2.5} /></>,
+          )}
+          {many && <NavBtn dir="next" onClick={nav!.onNext} />}
+        </div>
+        <p className="relative mt-2 text-center text-[10.5px] text-[#5d6657]">
+          Hoàn 100% cọc nếu chưa đủ {formatKg(c.minThresholdKg)} khi chốt
+        </p>
+      </div>
+    )
+  }
+
+  // 3 mẫu truyền thống (ORANGE, GREEN, RED): Bố cục thoáng, chữ tự nhiên dễ đọc, bỏ tia nắng & tem răng cưa rối mắt
   return (
     <div
-      className="relative rounded-[22px] px-4 pb-4 pt-4 text-white shadow-[0_24px_60px_rgba(0,0,0,.35)]"
+      className="relative overflow-hidden rounded-[22px] p-5 text-white shadow-[0_24px_60px_rgba(0,0,0,.32)]"
       style={{ background: t.bg }}
     >
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 overflow-hidden rounded-[22px] opacity-35"
-        style={{ background: `repeating-conic-gradient(from 0deg at 50% 30%, ${t.rays} 0 6deg, transparent 6deg 18deg)` }}
-      />
+      {/* Vòng sáng dịu và hoạ tiết lá chìm */}
+      <svg aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 text-white/10" viewBox="0 0 200 200" fill="currentColor">
+        <circle cx="100" cy="100" r="88" />
+      </svg>
+      <svg aria-hidden className="pointer-events-none absolute -bottom-8 -left-8 h-40 w-40 text-black/10" viewBox="0 0 160 160" fill="currentColor">
+        <circle cx="80" cy="80" r="72" />
+      </svg>
       {closeBtn}
 
-      <div className="relative flex items-start justify-between">
-        <span className="rounded-lg bg-white px-2.5 py-1 text-[12px] font-black leading-tight" style={{ color: t.accent, boxShadow: `0 2px 0 ${t.shadow}` }}>
-          CHIẾN DỊCH MỚI
-          <span className="block text-[11px] font-semibold text-[#326318]">Chốt sau {countdown}</span>
+      <div className="relative flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11px] font-extrabold shadow-xs" style={{ color: t.accent }}>
+          <Clock3 size={12} /> Còn {countdown}
         </span>
-        {many && (
-          <span className="rounded-full bg-[#1c2216]/70 px-2 py-1 text-[11px] font-bold text-[#ffea79]">
-            {nav!.index + 1}/{nav!.total} chiến dịch
-          </span>
-        )}
-      </div>
-
-      {b.badge.trim() && (
-        <div aria-hidden className="absolute -right-5 top-16 z-[1] grid size-[92px] place-items-center text-center">
-          <span
-            className="absolute inset-0"
-            style={{
-              background: t.burst,
-              clipPath:
-                'polygon(50% 0,61% 13%,77% 6%,80% 23%,96% 26%,89% 41%,100% 54%,87% 63%,92% 79%,75% 80%,68% 96%,54% 87%,40% 99%,33% 84%,16% 90%,16% 73%,1% 66%,11% 52%,2% 37%,18% 32%,18% 15%,35% 17%)',
-              transform: 'rotate(-8deg)',
-            }}
-          />
-          <span className="relative max-w-[76px] -rotate-6 text-[10px] font-black leading-none">
-            {badgeSmall}
-            <b className="block break-words text-[22px] leading-none text-[#ffea79]">{badgeBig}</b>
-          </span>
+        <div className="flex items-center gap-1.5">
+          {b.badge.trim() && (
+            <span className="rounded-full bg-[#1c2216]/75 px-3 py-1 text-[11px] font-black text-[#ffea79] backdrop-blur-xs">
+              {b.badge}
+            </span>
+          )}
+          {many && (
+            <span className="rounded-full bg-black/35 px-2.5 py-1 text-[11px] font-bold text-white">
+              {nav!.index + 1}/{nav!.total}
+            </span>
+          )}
         </div>
-      )}
+      </div>
 
-      <div className="relative grid h-[168px] place-items-center">
+      <div className="relative mt-3.5 flex items-center justify-center">
         {hero ? (
-          <img src={hero} alt="" className="h-[150px] w-[220px] -rotate-2 rounded-2xl border-4 border-white object-cover shadow-[0_10px_20px_rgba(0,0,0,.3)]" />
+          <img src={hero} alt="" className="h-[146px] w-full rounded-2xl border-2 border-white/85 object-cover shadow-[0_12px_28px_rgba(0,0,0,.25)]" />
         ) : (
-          <img src={vegImg} alt="" className="h-[160px] object-contain drop-shadow-[0_10px_14px_rgba(0,0,0,.35)]" />
+          <img src={vegImg} alt="" className="h-[146px] object-contain drop-shadow-[0_10px_18px_rgba(0,0,0,.3)]" />
         )}
       </div>
 
-      <h2
-        className="relative mt-1 line-clamp-3 text-balance text-center text-[26px] font-black uppercase leading-[1.05] text-white"
-        style={{ textShadow: `0 3px 0 ${t.shadow}, 0 6px 14px rgba(0,0,0,.3)` }}
-      >
-        {b.headline}
-      </h2>
-      {b.subline && <p className="relative mb-3 mt-1.5 text-center text-[13px] font-bold text-white/90">{b.subline}</p>}
-
-      <div className="relative mt-2 grid grid-cols-[1fr_1.15fr_1fr] gap-1.5">
-        <Tile bg={t.tile} label="Giá giải cứu" big={priceK(c.rescuePricePerKg)} unit="/kg" />
-        <Tile bg={t.tileMid} label="Đã đặt" big={`${pct}%`} unit="so với ngưỡng" mid />
-        <Tile bg={t.tile} label="Thùng" big="5–15" unit="kg" />
+      <div className="relative mt-3.5 px-1 text-center">
+        <h2 className="text-balance text-[20px] font-extrabold leading-snug tracking-tight text-white drop-shadow-xs">
+          {b.headline}
+        </h2>
+        {b.subline && <p className="mt-1.5 text-[12.5px] font-medium leading-relaxed text-white/90">{b.subline}</p>}
       </div>
 
-      <div className="relative mt-3 flex items-center gap-2">
+      <div className="relative mt-3.5 grid grid-cols-2 gap-2">
+        <div className="rounded-xl border border-white/20 bg-black/20 px-3 py-2 text-center backdrop-blur-xs">
+          <p className="text-[10.5px] font-medium text-white/80">Giá giải cứu</p>
+          <p className="text-[16px] font-black text-[#ffea79] tabular-nums">{formatVnd(c.rescuePricePerKg)}/kg</p>
+        </div>
+        <div className="rounded-xl border border-white/20 bg-black/20 px-3 py-2 text-center backdrop-blur-xs">
+          <p className="text-[10.5px] font-medium text-white/80">Đã đặt · Thùng</p>
+          <p className="text-[16px] font-black tabular-nums">{pct}% · 5–50kg</p>
+        </div>
+      </div>
+
+      <div className="relative mt-3.5 flex items-center gap-2">
         {many && <NavBtn dir="prev" onClick={nav!.onPrev} light />}
         {cta(
-          'mx-auto flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-b from-[#fff36b] to-[#ffd21f] px-4 py-2.5 text-[17px] font-black uppercase text-[#7a2b00] shadow-[0_4px_0_#b97a00] transition active:translate-y-0.5',
-          <>{b.ctaText} <ChevronRight size={18} strokeWidth={3} /></>,
+          'flex flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-b from-[#fff36b] to-[#ffd21f] px-4 py-2.5 text-[14.5px] font-black text-[#5c2200] shadow-md transition hover:brightness-105',
+          <>{b.ctaText} <ChevronRight size={17} strokeWidth={2.5} /></>,
         )}
         {many && <NavBtn dir="next" onClick={nav!.onNext} light />}
       </div>
-      <p className="relative mt-2 text-center text-[10.5px] text-white/85">
-        Không đủ {formatKg(c.minThresholdKg)} lúc chốt thì hoàn 100% cọc về ví CapNong
+      <p className="relative mt-2.5 text-center text-[10.5px] text-white/85">
+        Hoàn 100% cọc về ví nếu chưa đủ {formatKg(c.minThresholdKg)} khi chốt
       </p>
     </div>
   )

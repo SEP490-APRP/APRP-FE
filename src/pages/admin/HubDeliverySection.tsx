@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BellRing, ChevronDown, Loader2, Phone, RotateCcw, UserCheck, Warehouse } from 'lucide-react'
 import { adminCampaignService, adminHubTripService, type CampaignResponse, type DispatchShipper, type PreOrderResponse } from '@/services'
 import { haversineKm, type LatLng } from '@/features/campaign/deliveryPlan'
+import { useCampaignAlertBadges } from '@/features/campaign/hooks/useCampaignAlertBadges'
 import { formatKg, vehicleCapacity, vehicleLabel } from '@/features/campaign/utils'
 import { getErrorMessage } from '@/utils'
 import CampaignSection from './CampaignSection'
@@ -36,6 +37,8 @@ export default function HubDeliverySection({
   onNotice: (n: { ok: boolean; text: string }) => void
 }) {
   const qc = useQueryClient()
+  const { byCampaign, markSectionRead } = useCampaignAlertBadges()
+  const hubNotis = byCampaign[c.campaignId]?.hub ?? 0
   const board = useQuery({ queryKey: ['admin-campaigns', 'dispatch', c.campaignId], queryFn: () => adminCampaignService.dispatchBoard(c.campaignId), refetchInterval: 30_000 })
   const trips = useQuery({ queryKey: ['admin-campaigns', 'hub-trips', c.campaignId], queryFn: () => adminHubTripService.list(c.campaignId), refetchInterval: 30_000 })
   const [openHub, setOpenHub] = useState<number | null>(null)
@@ -130,6 +133,8 @@ export default function HubDeliverySection({
     <CampaignSection
       icon={<Warehouse size={20} />}
       title="Giao tại hub"
+      alertCount={hubNotis}
+      onOpen={() => markSectionRead(c.campaignId, 'hub')}
       badge={badge}
       badgeTone={!rows.length ? 'gray' : total('failed') ? 'red' : total('waiting') ? 'amber' : 'green'}
     >

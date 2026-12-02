@@ -46,6 +46,7 @@ import { cn } from '@/utils'
 import { useNewProposalBadge } from '@/features/campaign/hooks/useNewProposalBadge'
 import { useHubArrivalBadge } from '@/features/campaign/hooks/useHubArrivalBadge'
 import { useDisputeBadge } from '@/features/campaign/hooks/useDisputeBadge'
+import { useCampaignAlertBadges } from '@/features/campaign/hooks/useCampaignAlertBadges'
 
 /* ------------------------------------------------------------------ */
 /* Tách code theo tab: người mua không phải tải ~250KB code admin       */
@@ -164,7 +165,9 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
   const { count: newArrivals } = useHubArrivalBadge()
   // Số khiếu nại sàn + báo hàng hư chiến dịch chờ xử lý
   const { count: disputeCount, pendingDamageClaims } = useDisputeBadge()
-  const campaignAlertCount = newProposals + pendingDamageClaims
+  // Số thông báo chưa đọc thuộc từng chiến dịch (báo thiếu, lỗi tại hub, xe từ chối...)
+  const { totalUnread: unreadCampaignNotis } = useCampaignAlertBadges()
+  const campaignAlertCount = newProposals + pendingDamageClaims + unreadCampaignNotis
   const { unreadCount, isOpen: notifOpen, setIsOpen: setNotifOpen } = useNotificationStore()
   const routerNavigate = useNavigate()
   const routerLocation = useLocation()
@@ -342,13 +345,13 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
     !activeUser.name || activeUser.name.toLowerCase() === 'admin'
       ? 'QTV'
       : activeUser.name
-          .split(/\s+/)
-          .slice(-2)
-          .map((w) => w[0]?.toUpperCase())
-          .join('')
+        .split(/\s+/)
+        .slice(-2)
+        .map((w) => w[0]?.toUpperCase())
+        .join('')
 
   return (
-    <div className="flex h-dvh bg-paper text-ink">
+    <div className="fixed inset-0 flex overflow-hidden bg-paper text-ink">
       {/* Sidebar cố định chỉ từ lg; dưới lg là Drawer để nội dung có đủ bề ngang */}
       <aside className="hidden w-72 shrink-0 flex-col border-r border-line bg-white lg:flex">
         <div className="flex items-center gap-3 border-b border-line p-5">
