@@ -708,10 +708,10 @@ export default function FarmerPortal({
             <button
               type="button"
               onClick={() => {
+                setSelectedOrderIdForPrep(null)
                 setShowTour(true)
-                handleTabChange('overview')
               }}
-              title="Xem lại hướng dẫn cho nông dân"
+              title="Xem hướng dẫn cho nhà vườn"
               className="px-3.5 py-2 rounded-full bg-[#f4f7f1] hover:bg-[#e4ede0] text-xs font-bold text-[#326318] flex items-center gap-1.5 transition-colors cursor-pointer border border-[#d6dcce]"
             >
               <HelpCircle size={15} />
@@ -824,6 +824,7 @@ export default function FarmerPortal({
       {/* ========================================================================= */}
       <OnboardingTour
         isOpen={showTour}
+        initialTab={currentTab}
         onNavigate={(path) => handleTabChange(path)}
         onClose={() => {
           setShowTour(false)

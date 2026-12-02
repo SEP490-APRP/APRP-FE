@@ -357,6 +357,7 @@ export default function Orders({ onOpenOrderPrep, onInfo }: OrdersProps) {
       </div>
 
       {/* 4. Orders List Body */}
+      <div id="tour-orders-list">
       {isLoading ? (
         <CapNongLoading
           className="!min-h-[360px]"
@@ -878,6 +879,7 @@ export default function Orders({ onOpenOrderPrep, onInfo }: OrdersProps) {
           })}
         </div>
       )}
+      </div>
 
       {/* 5. Pagination */}
       {data && data.totalPages > 1 && (

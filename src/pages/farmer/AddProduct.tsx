@@ -2,7 +2,19 @@ import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { X, Sparkles, Loader2, ImagePlus, Star, CheckCircle2, AlertCircle, UploadCloud } from 'lucide-react'
+import {
+  X,
+  Sparkles,
+  Loader2,
+  ImagePlus,
+  Star,
+  CheckCircle2,
+  AlertCircle,
+  UploadCloud,
+  HelpCircle,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react'
 import {
   productFormSchema,
   type ProductFormInput,
@@ -41,6 +53,36 @@ interface AddProductProps {
 
 const MAX_PRODUCT_IMAGES = 8
 const MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024
+
+type AddProductGuideKey = 'images' | 'identity' | 'pricing' | 'description' | 'submit'
+
+const ADD_PRODUCT_GUIDE_STEPS: { key: AddProductGuideKey; title: string; tip: string }[] = [
+  {
+    key: 'images',
+    title: 'Bước 1: Chụp & tải ảnh nông sản thật (tối đa 8 ảnh)',
+    tip: 'Chọn ảnh chụp thật tại vườn (mỗi ảnh ≤ 10MB). AI Google Vision tự kiểm duyệt ngay khi tải lên: ảnh nông sản tươi sẽ báo xanh "Đạt", ảnh đồ vật/món nấu chín/đồ uống có cồn sẽ bị chặn. Nhấn vào ảnh nhỏ để đổi Ảnh đại diện chính.',
+  },
+  {
+    key: 'identity',
+    title: 'Bước 2: Điền tên nông sản & chọn đúng danh mục',
+    tip: 'Ghi rõ tên nông sản kèm đặc điểm (VD: "Bưởi da xanh Bến Tre", "Cà chua bi Đà Lạt") để AI đối khớp đúng loại và khách dễ tìm. Chọn đúng nhóm nông sản tươi; đơn vị bán chuẩn hóa mặc định theo kg.',
+  },
+  {
+    key: 'pricing',
+    title: 'Bước 3: Nhập giá bán, tồn kho & hạn sử dụng',
+    tip: 'Nhập giá bán mỗi kg (đồng) và số kg hiện có trong vườn. Chọn Hạn sử dụng ước tính từ hôm nay trở đi; có thể thêm % Giảm giá (0–100%) nếu muốn chạy ưu đãi giải cứu nhanh.',
+  },
+  {
+    key: 'description',
+    title: 'Bước 4: Chọn vùng trồng & dùng Trợ lý AI viết mô tả',
+    tip: 'Chọn Vùng trồng / Xuất xứ (hoặc chọn "Vùng khác" để tự gõ). Bấm "Trợ lý AI gợi ý mô tả" để AI viết sẵn lời giới thiệu mộc mạc, bác chỉ cần đọc lại và chỉnh cho đúng tình trạng hàng thực tế.',
+  },
+  {
+    key: 'submit',
+    title: 'Bước 5: Kiểm tra ảnh đạt chuẩn & bấm Đăng Bán',
+    tip: 'Nếu có ảnh báo đỏ "Từ chối", bấm "Xóa ảnh lỗi" trước rồi mới gửi. Sau khi bấm "Đăng Bán Nông Sản", sản phẩm sẽ vào trạng thái Chờ duyệt để Admin phê duyệt mở bán công khai trên sàn.',
+  },
+]
 
 interface SelectedProductImage {
   id: string
@@ -87,6 +129,23 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
   const [submitting, setSubmitting] = useState(false)
   const [uploadProgress, setUploadProgress] = useState<string | null>(null)
   const [isAiGenerated, setIsAiGenerated] = useState(false)
+  const [showFormGuide, setShowFormGuide] = useState(false)
+  const [guideStepIdx, setGuideStepIdx] = useState(0)
+
+  const activeGuideKey: AddProductGuideKey | null = showFormGuide
+    ? ADD_PRODUCT_GUIDE_STEPS[guideStepIdx]?.key ?? null
+    : null
+
+  const guideFocusClass = (key: AddProductGuideKey) =>
+    activeGuideKey === key
+      ? 'ring-2 ring-[#326318] bg-[#f4f9ef]/80 rounded-2xl p-2.5 -m-2.5 transition-all duration-200'
+      : 'transition-all duration-200'
+
+  useEffect(() => {
+    if (!activeGuideKey) return
+    const el = document.getElementById(`add-product-guide-${activeGuideKey}`)
+    el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [activeGuideKey])
 
   useEffect(() => {
     mountedRef.current = true
@@ -97,13 +156,17 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !submitting && !createMutation.isPending) {
-        onClose()
+      if (e.key === 'Escape') {
+        if (showFormGuide) {
+          setShowFormGuide(false)
+        } else if (!submitting && !createMutation.isPending) {
+          onClose()
+        }
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose, submitting, createMutation.isPending])
+  }, [onClose, submitting, createMutation.isPending, showFormGuide])
 
   useEffect(() => {
     selectedImagesRef.current = selectedImages
@@ -588,16 +651,105 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => !isBusy && onClose()}
-            disabled={isBusy}
-            aria-label="Đóng"
-            className="p-2 rounded-full hover:bg-stone-100 text-stone-400 hover:text-stone-700 transition-colors cursor-pointer disabled:opacity-50"
-          >
-            <X size={20} />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setShowFormGuide((prev) => {
+                  if (!prev) setGuideStepIdx(0)
+                  return !prev
+                })
+              }}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border whitespace-nowrap ${
+                showFormGuide
+                  ? 'bg-[#326318] text-white border-[#326318]'
+                  : 'bg-[#f4f7f1] hover:bg-[#e4ede0] text-[#326318] border-[#d6dcce]'
+              }`}
+              title="Hướng dẫn điền thông tin đăng bán nông sản"
+            >
+              <HelpCircle size={14} />
+              <span>{showFormGuide ? 'Ẩn hướng dẫn' : 'Hướng dẫn'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => !isBusy && onClose()}
+              disabled={isBusy}
+              aria-label="Đóng"
+              className="p-2 rounded-full hover:bg-stone-100 text-stone-400 hover:text-stone-700 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <X size={20} />
+            </button>
+          </div>
         </div>
+
+        {/* Interactive Farmer Step-by-Step Guide Banner */}
+        {showFormGuide && (
+          <div className="px-6 py-3.5 bg-gradient-to-r from-[#eef7e7] via-[#f6fbf1] to-[#fafcf7] border-b border-[#d7e8ca] shrink-0 animate-fadeIn">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#326318] text-white text-[10px] font-black uppercase tracking-wider">
+                    <Sparkles size={10} />
+                    Hướng dẫn {guideStepIdx + 1}/{ADD_PRODUCT_GUIDE_STEPS.length}
+                  </span>
+                  <h4 className="text-xs font-black text-[#1c2216]">
+                    {ADD_PRODUCT_GUIDE_STEPS[guideStepIdx].title}
+                  </h4>
+                </div>
+                <p className="text-xs text-[#424d3b] leading-relaxed">
+                  {ADD_PRODUCT_GUIDE_STEPS[guideStepIdx].tip}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+                <button
+                  type="button"
+                  disabled={guideStepIdx === 0}
+                  onClick={() => setGuideStepIdx((i) => Math.max(0, i - 1))}
+                  className="px-2.5 py-1.5 rounded-lg bg-white border border-[#d6e2cc] text-[11px] font-bold text-[#35402e] hover:bg-[#f4f7f1] disabled:opacity-40 inline-flex items-center gap-0.5 whitespace-nowrap cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <ChevronLeft size={13} /> Trước
+                </button>
+                {guideStepIdx < ADD_PRODUCT_GUIDE_STEPS.length - 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => setGuideStepIdx((i) => Math.min(ADD_PRODUCT_GUIDE_STEPS.length - 1, i + 1))}
+                    className="px-3 py-1.5 rounded-lg bg-[#326318] hover:bg-[#254b12] text-white text-[11px] font-black inline-flex items-center gap-0.5 whitespace-nowrap cursor-pointer shadow-xs"
+                  >
+                    Tiếp <ChevronRight size={13} />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowFormGuide(false)}
+                    className="px-3 py-1.5 rounded-lg bg-[#326318] hover:bg-[#254b12] text-white text-[11px] font-black whitespace-nowrap cursor-pointer shadow-xs"
+                  >
+                    Đã hiểu
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-2.5 flex items-center gap-1.5">
+              {ADD_PRODUCT_GUIDE_STEPS.map((step, idx) => (
+                <button
+                  key={step.key}
+                  type="button"
+                  onClick={() => setGuideStepIdx(idx)}
+                  title={step.title}
+                  aria-label={step.title}
+                  className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                    idx === guideStepIdx
+                      ? 'bg-[#326318] flex-[2]'
+                      : idx < guideStepIdx
+                        ? 'bg-[#326318]/45 flex-1 hover:bg-[#326318]/70'
+                        : 'bg-[#d5e1cb] flex-1 hover:bg-[#bdd0ae]'
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Form Body + Fixed Footer */}
         <form onSubmit={handleSubmit(onSubmit)} className="flex-1 min-h-0 flex flex-col">
@@ -623,7 +775,10 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* Left Column (5 cols): Multi-Image Cover Preview + 8-Slot Grid */}
-              <div className="lg:col-span-5 space-y-3 lg:sticky lg:top-0">
+              <div
+                id="add-product-guide-images"
+                className={`lg:col-span-5 space-y-3 lg:sticky lg:top-0 ${guideFocusClass('images')}`}
+              >
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-[#353d2f]">
                     Hình ảnh nông sản ({selectedImages.length}/{MAX_PRODUCT_IMAGES}) *
@@ -816,6 +971,7 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
               {/* Right Column (7 cols): Product Info Fields */}
               <div className="lg:col-span-7 space-y-3.5">
 
+          <div id="add-product-guide-identity" className={`space-y-3.5 ${guideFocusClass('identity')}`}>
           <div>
             <label htmlFor="product-name" className="block text-xs font-bold text-[#353d2f] mb-1">
               Tên nông sản *
@@ -865,7 +1021,9 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
               />
             </div>
           </div>
+          </div>
 
+          <div id="add-product-guide-pricing" className={`space-y-3.5 ${guideFocusClass('pricing')}`}>
           <div className="grid grid-cols-2 gap-2.5">
             <div>
               <label htmlFor="product-price" className="block text-xs font-bold text-[#353d2f] mb-1">
@@ -931,7 +1089,9 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
               />
             </div>
           </div>
+          </div>
 
+          <div id="add-product-guide-description" className={`space-y-3.5 ${guideFocusClass('description')}`}>
           <div>
             <label htmlFor="product-region" className="block text-xs font-bold text-[#353d2f] mb-1">
               Vùng trồng / Xuất xứ *
@@ -1019,13 +1179,21 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
               </div>
             )}
           </div>
+          </div>
 
               </div>
             </div>
           </div>
 
           {/* Fixed Footer */}
-          <div className="px-6 py-4 border-t border-[#f1f4ed] bg-[#fafcf9] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+          <div
+            id="add-product-guide-submit"
+            className={`px-6 py-4 border-t border-[#f1f4ed] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0 transition-colors ${
+              activeGuideKey === 'submit'
+                ? 'bg-[#eef7e7] ring-2 ring-inset ring-[#326318]'
+                : 'bg-[#fafcf9]'
+            }`}
+          >
             <p
               className={`text-[11px] font-medium ${
                 hasRejectedImages ? 'text-rose-600 font-semibold' : 'text-[#737c6e]'

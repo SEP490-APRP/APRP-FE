@@ -222,7 +222,7 @@ export default function Notifications({
       />
 
       {/* Filter Sub-Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
+      <div id="tour-notifications-filters" className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
         <button
           type="button"
           onClick={() => setActiveFilter('ALL')}
@@ -273,7 +273,7 @@ export default function Notifications({
       </div>
 
       {/* Main Notification Card List */}
-      <div className="bg-white rounded-2xl border border-[#e8ece3] shadow-xs overflow-hidden">
+      <div id="tour-notifications-list" className="bg-white rounded-2xl border border-[#e8ece3] shadow-xs overflow-hidden">
         {isLoading && notifications.length === 0 ? (
           <div className="py-16 text-center text-xs text-[#555d4e] space-y-2">
             <div className="inline-block size-6 border-2 border-[#2b5619] border-t-transparent rounded-full animate-spin" />

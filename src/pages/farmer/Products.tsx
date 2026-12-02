@@ -498,7 +498,7 @@ export default function Products({
       />
 
       {/* Filter Tabs, Categories & Search */}
-      <div className="bg-white rounded-xl border border-[#e8ece3] shadow-2xs overflow-hidden">
+      <div id="tour-products-tabs" className="bg-white rounded-xl border border-[#e8ece3] shadow-2xs overflow-hidden">
         {/* Tầng 1: Tabs phân loại mặt hàng chính (Segmented Tabs chuẩn Enterprise) */}
         <div className="flex items-center border-b border-[#e8ece3] px-3 bg-[#fafcf9] overflow-x-auto scrollbar-none">
           <button
@@ -709,7 +709,7 @@ export default function Products({
       </div>
 
       {/* Product Items List */}
-        <div className="divide-y divide-[#f1f4ed]">
+        <div id="tour-products-list" className="divide-y divide-[#f1f4ed]">
           {isLoading ? (
             <div className="p-8 space-y-4">
               {[1, 2, 3].map((n) => (
