@@ -150,6 +150,7 @@ export default function FarmerPortal({
     searchParams.get('tab') === 'products' ? (searchParams.get('search') || '') : ''
   )
   const [selectedOrderIdForPrep, setSelectedOrderIdForPrep] = useState<string | null>(null)
+  const [campaignInitialView, setCampaignInitialView] = useState<'calls' | 'mine' | 'propose' | undefined>(undefined)
 
   const handleNavigateToProductInventory = (productName?: string) => {
     if (productName) {
@@ -768,7 +769,7 @@ export default function FarmerPortal({
               onInfo={handleInfo}
             />
           ) : currentTab === 'campaigns' ? (
-            <FarmerCampaigns onInfo={handleInfo} />
+            <FarmerCampaigns onInfo={handleInfo} initialView={campaignInitialView} />
           ) : currentTab === 'disputes' ? (
             <FarmerDisputes />
           ) : currentTab === 'blogs' ? (
@@ -788,6 +789,10 @@ export default function FarmerPortal({
               }}
               onNavigateTab={(tab) => handleTabChange(tab)}
               onNavigateToProducts={(name) => handleNavigateToProductInventory(name)}
+              onNavigateToCampaigns={(view) => {
+                setCampaignInitialView(view)
+                handleTabChange('campaigns')
+              }}
             />
           ) : currentTab === 'profile' ? (
             <Profile user={user} shopProfile={shopProfile} onInfo={handleInfo} />

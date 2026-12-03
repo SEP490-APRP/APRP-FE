@@ -44,6 +44,17 @@ const addIsoDays = (iso: string, days: number) => {
   d.setDate(d.getDate() + days)
   return isoDay(d)
 }
+function formatOrderCrates(o: Pick<PreOrderResponse, 'crateQuantity' | 'crateKg' | 'crateWeights'>): string {
+  const ws = o.crateWeights
+  if (!ws?.length) return `${o.crateQuantity} thùng × ${o.crateKg} kg`
+  const counts = new Map<number, number>()
+  for (const w of ws) counts.set(w, (counts.get(w) ?? 0) + 1)
+  if (counts.size === 1) {
+    const [w, q] = [...counts.entries()][0]
+    return `${q} thùng × ${w} kg`
+  }
+  return [...counts.entries()].sort((a, b) => b[0] - a[0]).map(([w, q]) => `${q}×${w}kg`).join(' + ')
+}
 // Theo 3 hạng trong bảng giá xe tải
 const VEHICLE_PRESETS = [
   { kg: 1000, label: '1 tấn' },
@@ -563,7 +574,7 @@ export default function CampaignDeliveryPlanner({
                             <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${stLabel.cls}`}>{stLabel.text}</span>
                           </div>
                           <span className="text-[11px] text-gray-600">
-                            {o.crateQuantity} thùng × {o.crateKg} kg = {formatKg(o.totalKg)}
+                            {formatOrderCrates(o)} = {formatKg(o.totalKg)}
                             {o.shipperName ? ` · Shipper: ${o.shipperName}` : ''}
                           </span>
                           {(issueCrates > 0 || o.hubIssueNote) && (
