@@ -41,7 +41,7 @@ export default function CampaignDeliveryForecast({
   return (
     <section aria-label="Dự toán tiền thu về" className="grid gap-4 rounded-3xl border border-gray-200 bg-white p-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       <div className={`flex flex-col justify-center gap-2 rounded-2xl p-5 ${loss ? 'bg-red-50' : 'bg-[#eef6e7]'}`}>
-        <p className="text-sm font-bold text-gray-600">Dự toán sàn còn lại</p>
+        <p className="text-sm font-bold text-gray-600">Tiền sàn nhận được</p>
         <p className={`text-4xl font-black tabular-nums ${loss ? 'text-red-700' : 'text-[#326318]'}`}>{formatVnd(fore.profit)}</p>
         {prevProfit != null && (
           <span className="w-fit"><Delta value={fore.profit - prevProfit} suffix="so với trước" /></span>

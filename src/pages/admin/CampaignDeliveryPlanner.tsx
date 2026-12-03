@@ -243,7 +243,8 @@ export default function CampaignDeliveryPlanner({
     setOverrides((o) => ({ ...o, [orderId]: hubId }))
   }
 
-  const tripDateOf = (v: FleetVehicle) => v.trip?.pickupDate ?? (v.wave === 'URGENT' ? urgentDate || callDate : callDate)
+  const tripDateOf = (v: FleetVehicle) =>
+    v.trip?.pickupDate ?? (v.wave === 'URGENT' || v.wave === 'MIXED' ? urgentDate || callDate : callDate)
 
   /** Kế hoạch xe hiện tại dạng chuyến để lưu; assign = tài xế admin gắn tay cho một xe; confirmNos = chốt riêng các xe đã đóng gói đủ */
   const syncBody = (confirmed: boolean, assign?: { tripNo: number; driverId: number }, confirmNos?: Set<number>): HubTripSyncRequest => ({
@@ -253,7 +254,7 @@ export default function CampaignDeliveryPlanner({
       tripNo: v.tripNo,
       totalKg: v.totalKg,
       vehicleKg: v.trip?.vehicleKg ?? vehicleKg,
-      pickupDate: v.wave === 'URGENT' ? urgentDate || callDate : callDate,
+      pickupDate: v.wave === 'URGENT' || v.wave === 'MIXED' ? urgentDate || callDate : callDate,
       confirmed: confirmNos ? confirmNos.has(v.tripNo) : confirmed,
       driverId: assign?.tripNo === v.tripNo ? assign.driverId : undefined,
       stops: v.stops.map((st) => ({
@@ -298,6 +299,7 @@ export default function CampaignDeliveryPlanner({
             cfg,
             overrides,
             replan: called,
+            splitUrgentWave,
             driverCaps: driversFor(0)
               .filter(({ d }) => !busy.has(d.id))
               .map(({ d }) => d.vehicleCapacityKg ?? vehicleCapacity(d.vehicleType)),
@@ -857,7 +859,7 @@ export default function CampaignDeliveryPlanner({
               {x && (
                 <>
                   <span className="text-gray-600">{x.vehicles} xe · tiền xe {formatVnd(x.tripCost)}</span>
-                  <span className="text-gray-600">Sàn còn lại <b className={x.profit < 0 ? 'text-red-700' : 'text-[#326318]'}>{formatVnd(x.profit)}</b></span>
+                  <span className="text-gray-600">Tiền sàn nhận <b className={x.profit < 0 ? 'text-red-700' : 'text-[#326318]'}>{formatVnd(x.profit)}</b></span>
                   <span className={`font-bold ${x.noDriver ? 'text-red-600' : 'text-gray-500'}`}>{x.noDriver ? `Thiếu tài xế cho ${x.noDriver} xe` : 'Đủ tài xế'}</span>
                 </>
               )}
@@ -867,7 +869,7 @@ export default function CampaignDeliveryPlanner({
       </div>
       {sizeOptions && (
         <p className="-mt-1 text-xs text-gray-500">
-          Tối ưu nhất = đủ tài xế {radius == null ? '(mọi khoảng cách)' : `trong ${radius} km`} và sàn còn lại nhiều nhất.
+          Tối ưu nhất = đủ tài xế {radius == null ? '(mọi khoảng cách)' : `trong ${radius} km`} và tiền sàn nhận được nhiều nhất.
         </p>
       )}
 
@@ -919,22 +921,20 @@ export default function CampaignDeliveryPlanner({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {splitUrgentWave && (
-              <label className="flex items-center gap-1.5 font-bold text-rose-900">
-                Ngày xe Đợt 1
-                {called ? (
-                  <span className="rounded-lg bg-white px-2 py-1 text-xs font-black text-rose-900 border border-rose-200">{shortDay(urgentDate)}</span>
-                ) : (
-                  <input
-                    type="date"
-                    value={urgentDate}
-                    max={callDate || undefined}
-                    onChange={(e) => setUrgentDate(e.target.value)}
-                    className="rounded-lg border border-rose-300 bg-white px-2 py-1 text-xs font-bold text-rose-950"
-                  />
-                )}
-              </label>
-            )}
+            <label className="flex items-center gap-1.5 font-bold text-rose-900">
+              {splitUrgentWave ? 'Ngày xe Đợt 1' : 'Ngày xe có hàng gấp'}
+              {called ? (
+                <span className="rounded-lg bg-white px-2 py-1 text-xs font-black text-rose-900 border border-rose-200">{shortDay(urgentDate)}</span>
+              ) : (
+                <input
+                  type="date"
+                  value={urgentDate}
+                  max={callDate || undefined}
+                  onChange={(e) => setUrgentDate(e.target.value)}
+                  className="rounded-lg border border-rose-300 bg-white px-2 py-1 text-xs font-bold text-rose-950"
+                />
+              )}
+            </label>
             {!called && hasBothWaves && (
               <button
                 type="button"
