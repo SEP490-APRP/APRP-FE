@@ -7,9 +7,12 @@ import {
   type ComponentType,
   type LazyExoticComponent,
 } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useLocation } from 'react-router-dom'
+import { adminCampaignService, type CampaignResponse } from '@/services'
 import {
   Banknote,
+  CheckCircle2,
   Flame,
   Warehouse,
   BarChart3,
@@ -474,6 +477,76 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
       <Drawer open={navOpen} side="left" title="Menu quản trị" onClose={() => setNavOpen(false)}>
         {nav}
       </Drawer>
+      <AdminCampaignCongratsModal />
+    </div>
+  )
+}
+
+function AdminCampaignCongratsModal() {
+  const navigate = useNavigate()
+  const [congrats, setCongrats] = useState<CampaignResponse | null>(null)
+  const completedQ = useQuery({
+    queryKey: ['admin-campaigns', 'completed-check'],
+    queryFn: () => adminCampaignService.list('COMPLETED', 0, 5),
+  })
+  useEffect(() => {
+    const completed = (completedQ.data?.content ?? []).find((r) => r.status === 'COMPLETED')
+    if (!completed) return
+    try {
+      const key = 'capnong_celebrated_campaigns'
+      const seen: number[] = JSON.parse(localStorage.getItem(key) || '[]')
+      if (!seen.includes(completed.campaignId)) {
+        localStorage.setItem(key, JSON.stringify([...seen, completed.campaignId]))
+        setCongrats(completed)
+      }
+    } catch { /* ignore */ }
+  }, [completedQ.data])
+
+  if (!congrats) return null
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl">
+        <div className="bg-gradient-to-br from-[#326318] via-[#3f7a20] to-[#5a9e31] px-6 py-6 text-center text-white">
+          <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-md">
+            <CheckCircle2 size={36} className="text-white" />
+          </div>
+          <span className="inline-block rounded-full bg-white/20 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider">
+            Chiến dịch hoàn thành
+          </span>
+          <h3 className="mt-2 text-xl font-extrabold leading-snug">
+            Chúc mừng giải cứu thành công!
+          </h3>
+        </div>
+        <div className="p-6">
+          <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 text-center">
+            <p className="text-base font-extrabold text-gray-900">{congrats.title}</p>
+            <p className="mt-0.5 text-xs font-semibold text-emerald-700">{congrats.code}</p>
+            <p className="mt-2 text-xs leading-relaxed text-gray-600">
+              Toàn bộ đơn hàng đã được giao tới người mua, hệ thống đã tự động hoàn tất và chi trả đầy đủ cho các nhà vườn.
+            </p>
+          </div>
+          <div className="mt-5 flex gap-2.5">
+            <button
+              type="button"
+              onClick={() => setCongrats(null)}
+              className="flex-1 rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-bold text-gray-600 hover:bg-gray-50"
+            >
+              Đóng
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const targetId = congrats.campaignId
+                setCongrats(null)
+                navigate(`/admin/campaigns?id=${targetId}`)
+              }}
+              className="flex-[1.5] rounded-xl bg-[#326318] px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#254d12]"
+            >
+              Xem báo cáo chiến dịch
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }

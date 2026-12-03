@@ -20,13 +20,16 @@ export function ProposalAdjustmentModal({
   onClose,
   onAcceptSuccess,
   onDeclineSuccess,
+  onEditForChanges,
 }: {
   proposal: CampaignProposal
   onClose: () => void
   onAcceptSuccess: () => void
   onDeclineSuccess: () => void
+  onEditForChanges?: (p: CampaignProposal) => void
 }) {
   const qc = useQueryClient()
+  const isNeedsChanges = proposal.status === 'NEEDS_CHANGES'
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -78,11 +81,14 @@ export function ProposalAdjustmentModal({
           </div>
           <div className="min-w-0 flex-1">
             <h3 className="text-base font-extrabold text-[#1c2216]">
-              Đối chiếu thay đổi đề xuất #{p.code}
+              {isNeedsChanges ? `Đề nghị điều chỉnh đề xuất #${p.code}` : `Đối chiếu thay đổi đề xuất #${p.code}`}
             </h3>
             <p className="text-xs text-[#6b7465]">
-              Chiến dịch tạo từ đề xuất:{' '}
-              <b className="font-bold text-[#1c2216]">{p.campaignCode || 'Đang mở'}</b>
+              {isNeedsChanges ? (
+                <>Trạng thái: <b className="font-bold text-orange-700">Cần bổ sung / điều chỉnh</b></>
+              ) : (
+                <>Chiến dịch tạo từ đề xuất: <b className="font-bold text-[#1c2216]">{p.campaignCode || 'Đang mở'}</b></>
+              )}
             </p>
           </div>
           <button
@@ -128,13 +134,15 @@ export function ProposalAdjustmentModal({
             <div className="flex items-center gap-2 text-amber-900">
               <AlertCircle size={18} className="shrink-0 text-amber-600" />
               <p className="text-sm font-black">
-                CapNong đã duyệt và điều chỉnh một số thông số:
+                {isNeedsChanges
+                  ? 'CapNong đề nghị bạn điều chỉnh một số thông số trước khi duyệt:'
+                  : 'CapNong đã duyệt và điều chỉnh một số thông số:'}
               </p>
             </div>
 
-            {adjs.length > 0 ? (
+            {(isNeedsChanges ? (p.adminNote ? p.adminNote.split(/;\s*/).map((s) => s.trim()).filter(Boolean) : []) : adjs).length > 0 ? (
               <div className="space-y-2">
-                {adjs.map((adj, i) => (
+                {(isNeedsChanges ? (p.adminNote ? p.adminNote.split(/;\s*/).map((s) => s.trim()).filter(Boolean) : []) : adjs).map((adj, i) => (
                   <div
                     key={i}
                     className="flex items-start gap-2.5 rounded-xl border border-amber-200/80 bg-white px-3.5 py-2.5 text-xs text-amber-950 font-semibold shadow-xs"
@@ -158,14 +166,25 @@ export function ProposalAdjustmentModal({
           {/* Ghi chú quyết định */}
           <div className="rounded-2xl border border-[#e8ece3] bg-[#f9faf7] p-4 text-xs space-y-2 text-[#5d6657]">
             <p className="font-bold text-[#1c2216]">Lựa chọn của bạn:</p>
-            <ul className="list-disc pl-4 space-y-1">
-              <li>
-                <b className="text-emerald-800">Chấp thuận tham gia:</b> Hệ thống sẽ <b>tự động ghi nhận đăng ký</b> của vườn vào chiến dịch với số kg cam kết ({formatKg(p.myInvite?.estimatedKg ?? p.totalEstimatedKg)}) theo thông số đã điều chỉnh.
-              </li>
-              <li>
-                <b className="text-rose-800">Từ chối:</b> Vườn bạn sẽ không tham gia vào đợt giải cứu này.
-              </li>
-            </ul>
+            {isNeedsChanges ? (
+              <ul className="list-disc pl-4 space-y-1">
+                <li>
+                  <b className="text-emerald-800">Sửa đề xuất &amp; Gửi lại:</b> Mở lại biểu mẫu để cập nhật giá, ngày hoặc địa điểm theo góp ý của CapNong rồi gửi duyệt lại.
+                </li>
+                <li>
+                  <b className="text-gray-700">Để sau:</b> Đóng cửa sổ này để xem hoặc chỉnh sửa sau.
+                </li>
+              </ul>
+            ) : (
+              <ul className="list-disc pl-4 space-y-1">
+                <li>
+                  <b className="text-emerald-800">Chấp thuận tham gia:</b> Hệ thống sẽ <b>tự động ghi nhận đăng ký</b> của vườn vào chiến dịch với số kg cam kết ({formatKg(p.myInvite?.estimatedKg ?? p.totalEstimatedKg)}) theo thông số đã điều chỉnh.
+                </li>
+                <li>
+                  <b className="text-rose-800">Từ chối:</b> Vườn bạn sẽ không tham gia vào đợt giải cứu này.
+                </li>
+              </ul>
+            )}
           </div>
 
           {(accept.isError || decline.isError) && (
@@ -177,6 +196,28 @@ export function ProposalAdjustmentModal({
 
         {/* Footer actions */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#f1f4ed] bg-[#fafcf8] px-6 py-4">
+          {isNeedsChanges ? (
+            <>
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-full px-4 py-2.5 text-xs font-bold text-[#5d6657] hover:bg-[#f1f4ed] transition"
+              >
+                Để sau
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose()
+                  onEditForChanges?.(p)
+                }}
+                className="inline-flex items-center gap-2 rounded-full bg-[#326318] px-6 py-2.5 text-xs font-black text-white hover:bg-[#254b12] shadow-md shadow-[#326318]/20 transition"
+              >
+                <CheckCircle2 size={14} /> Sửa đề xuất & Gửi lại
+              </button>
+            </>
+          ) : (
+            <>
           <button
             type="button"
             disabled={accept.isPending || decline.isPending}
@@ -210,6 +251,8 @@ export function ProposalAdjustmentModal({
               Chấp thuận tham gia
             </button>
           </div>
+            </>
+          )}
         </div>
       </div>
     </div>,
