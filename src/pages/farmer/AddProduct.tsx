@@ -60,7 +60,7 @@ const ADD_PRODUCT_GUIDE_STEPS: { key: AddProductGuideKey; title: string; tip: st
   {
     key: 'images',
     title: 'Bước 1: Chụp & tải ảnh nông sản thật (tối đa 8 ảnh)',
-    tip: 'Chọn ảnh chụp thật tại vườn (mỗi ảnh ≤ 10MB). AI Google Vision tự kiểm duyệt ngay khi tải lên: ảnh nông sản tươi sẽ báo xanh "Đạt", ảnh đồ vật/món nấu chín/đồ uống có cồn sẽ bị chặn. Nhấn vào ảnh nhỏ để đổi Ảnh đại diện chính.',
+    tip: 'Chọn ảnh chụp thật tại vườn (mỗi ảnh ≤ 10MB). Hệ thống tự kiểm tra ngay khi tải lên: ảnh nông sản tươi sẽ báo xanh "Đạt", ảnh đồ vật/món nấu chín/đồ uống có cồn sẽ bị chặn. Nhấn vào ảnh nhỏ để đổi Ảnh đại diện chính.',
   },
   {
     key: 'identity',
@@ -452,7 +452,7 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
       rawMsg.toLowerCase().includes('inappropriate')
 
     if (isNotAgri) {
-      return 'Google Cloud Vision không nhận diện được nông sản thực tế trong ảnh'
+      return 'Hệ thống không nhận diện được nông sản tươi thực tế trong ảnh'
     }
     if (code === 3024 || rawMsg.toLowerCase().includes('tối đa 8') || rawMsg.toLowerCase().includes('maximum of 8')) {
       return 'Mỗi sản phẩm chỉ được tối đa 8 hình ảnh'

@@ -65,7 +65,7 @@ const ORDER_TABS: { label: string; statuses: OrderStatus[]; badgeColor: string }
   { label: 'Tất cả', statuses: SHOP_ALL_STATUSES, badgeColor: 'bg-gray-100 text-gray-700' },
   { label: 'Chờ xác nhận', statuses: ['PENDING', 'PAID'], badgeColor: 'bg-amber-100 text-amber-800' },
   { label: 'Đang chuẩn bị', statuses: ['CONFIRMED'], badgeColor: 'bg-emerald-100 text-emerald-800' },
-  { label: 'Sẵn sàng giao', statuses: ['READY'], badgeColor: 'bg-purple-100 text-purple-800' },
+  { label: 'Sẵn sàng giao', statuses: ['READY'], badgeColor: 'bg-teal-100 text-teal-800' },
   { label: 'Đang giao', statuses: ['SHIPPING', 'PICKED_UP'], badgeColor: 'bg-sky-100 text-sky-800' },
   { label: 'Đã giao', statuses: ['DELIVERED', 'COMPLETED'], badgeColor: 'bg-green-100 text-green-800' },
   { label: 'Hoàn về / Thất bại', statuses: ['RETURNING_TO_SHOP', 'RETURNED_TO_SHOP', 'FAILED'], badgeColor: 'bg-orange-100 text-orange-800' },
@@ -212,7 +212,7 @@ export default function Orders({ onOpenOrderPrep, onInfo }: OrdersProps) {
         )
       case 'READY':
         return (
-          <span className="px-3 py-1 rounded-full text-[11px] font-black bg-purple-50 text-purple-700 border border-purple-200 flex items-center gap-1.5">
+          <span className="px-3 py-1 rounded-full text-[11px] font-black bg-teal-50 text-teal-700 border border-teal-200 flex items-center gap-1.5">
             <Boxes size={12} /> Sẵn sàng giao (Chờ shipper)
           </span>
         )
@@ -255,7 +255,7 @@ export default function Orders({ onOpenOrderPrep, onInfo }: OrdersProps) {
         )
       case 'RETURNED_TO_SHOP':
         return (
-          <span className="px-3 py-1 rounded-full text-[11px] font-black bg-purple-50 text-purple-700 border border-purple-200 flex items-center gap-1.5">
+          <span className="px-3 py-1 rounded-full text-[11px] font-black bg-amber-50 text-amber-800 border border-amber-300 flex items-center gap-1.5">
             <AlertCircle size={12} /> Chờ Shop xác nhận hoàn
           </span>
         )
@@ -413,21 +413,13 @@ export default function Orders({ onOpenOrderPrep, onInfo }: OrdersProps) {
                     </span>
                     {renderStatusBadge(ord.status)}
                     <span
-                      className={`text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase ${ord.paymentMethod === 'PAYOS'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : 'bg-amber-50 text-amber-700 border border-amber-200'
+                      className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase ${ord.paymentMethod === 'PAYOS'
+                          ? 'bg-[#f1f8ec] text-[#326318] border border-[#cfe6c4]'
+                          : 'bg-gray-50 text-gray-700 border border-gray-200'
                         }`}
                     >
-                      {ord.paymentMethod === 'PAYOS' ? '💳 VietQR PayOS' : '💵 Thu COD'}
+                      {ord.paymentMethod === 'PAYOS' ? 'VietQR PayOS' : 'Thu COD'}
                     </span>
-                    {needsPickupCode(ord.status) && (
-                      <span
-                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100/90 text-emerald-900 border border-emerald-300 font-extrabold text-[11px] shadow-2xs"
-                        title="Mã dán lên túi hàng cho tài xế kiểm tra"
-                      >
-                        🏷️ Dán túi: <strong className="font-black text-xs text-[#1c2216]">{pickupCode(orderId)}</strong>
-                      </span>
-                    )}
                   </div>
 
                   <div className="flex items-center gap-2.5 text-xs text-[#808a7b]">
@@ -456,40 +448,31 @@ export default function Orders({ onOpenOrderPrep, onInfo }: OrdersProps) {
                 {/* 4.2 Card Body: Compact 2-column layout */}
                 <div className="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5">
                   {/* Left (4 cols): Customer & Shipping Information */}
-                  <div className="lg:col-span-4 space-y-2 text-xs border-b lg:border-b-0 lg:border-r border-[#f1f4ed] pb-3 lg:pb-0 lg:pr-4">
-                    <div className="flex items-start gap-2">
-                      <User size={14} className="text-[#326318] shrink-0 mt-0.5" />
-                      <div className="min-w-0">
-                        <span className="text-[#848e7f] block text-[10px] uppercase font-bold tracking-wider">Người nhận:</span>
-                        <strong className="text-[#1c2216] text-xs sm:text-sm font-black truncate block">
-                          {ord.recipientName || 'Khách hàng CapNong'}
-                        </strong>
-                      </div>
+                  <div className="lg:col-span-4 space-y-2.5 text-xs border-b lg:border-b-0 lg:border-r border-[#f1f4ed] pb-3 lg:pb-0 lg:pr-4">
+                    <div className="min-w-0">
+                      <span className="text-[#848e7f] block text-[10px] uppercase font-bold tracking-wider">Người nhận</span>
+                      <strong className="text-[#1c2216] text-xs sm:text-sm font-black truncate block">
+                        {ord.recipientName || 'Khách hàng CapNong'}
+                      </strong>
                     </div>
 
-                    <div className="flex items-start gap-2">
-                      <Phone size={14} className="text-[#326318] shrink-0 mt-0.5" />
-                      <div>
-                        <span className="text-[#848e7f] block text-[10px] uppercase font-bold tracking-wider">SĐT:</span>
-                        <span className="text-[#1c2216] font-bold">
-                          {ord.recipientPhone || 'Chưa cung cấp'}
-                        </span>
-                      </div>
+                    <div>
+                      <span className="text-[#848e7f] block text-[10px] uppercase font-bold tracking-wider">SĐT</span>
+                      <span className="text-[#1c2216] font-bold">
+                        {ord.recipientPhone || 'Chưa cung cấp'}
+                      </span>
                     </div>
 
-                    <div className="flex items-start gap-2">
-                      <MapPin size={14} className="text-[#326318] shrink-0 mt-0.5" />
-                      <div className="min-w-0">
-                        <span className="text-[#848e7f] block text-[10px] uppercase font-bold tracking-wider">Địa chỉ:</span>
-                        <span className="text-[#1c2216] leading-snug font-medium line-clamp-2 block">
-                          {ord.shippingAddress || 'Địa chỉ tiêu chuẩn'}
-                        </span>
-                      </div>
+                    <div className="min-w-0">
+                      <span className="text-[#848e7f] block text-[10px] uppercase font-bold tracking-wider">Địa chỉ</span>
+                      <span className="text-[#1c2216] leading-snug font-medium line-clamp-2 block">
+                        {ord.shippingAddress || 'Địa chỉ tiêu chuẩn'}
+                      </span>
                     </div>
 
                     {ord.note && (
-                      <div className="px-2.5 py-1.5 rounded-lg bg-amber-50/80 border border-amber-200/80 text-[11px] text-[#8a5b11] leading-relaxed">
-                        <strong>💬 Ghi chú:</strong> {ord.note}
+                      <div className="px-2.5 py-1.5 rounded-lg bg-[#f8f6f0] border border-[#e5e2da] text-[11px] text-[#5f6b57] leading-relaxed">
+                        <strong className="text-[#1c2216]">Ghi chú:</strong> {ord.note}
                       </div>
                     )}
                   </div>
@@ -644,12 +627,12 @@ export default function Orders({ onOpenOrderPrep, onInfo }: OrdersProps) {
 
                       {/* Mã đối soát: thanh ngang mỏng, thanh thoát */}
                       {needsPickupCode(ord.status) && (
-                        <div className="flex items-center justify-between px-3 py-1.5 rounded-lg border border-dashed border-emerald-300 bg-emerald-50/70 text-xs">
-                          <div className="flex items-center gap-1.5 text-[11px] text-emerald-900">
-                            <Tag size={13} className="text-emerald-700 shrink-0" />
+                        <div className="flex items-center justify-between px-3 py-1.5 rounded-lg border border-dashed border-[#cfe6c4] bg-[#f1f8ec]/70 text-xs">
+                          <div className="flex items-center gap-1.5 text-[11px] text-[#254b12]">
+                            <Tag size={13} className="text-[#326318] shrink-0" />
                             <span>Ghi mã <strong>{pickupCode(orderId)}</strong> lên túi hàng để tài xế đối soát trước khi lấy</span>
                           </div>
-                          <span className="text-sm font-black tracking-wider text-emerald-800 shrink-0">{pickupCode(orderId)}</span>
+                          <span className="text-sm font-black tracking-wider text-[#326318] shrink-0">{pickupCode(orderId)}</span>
                         </div>
                       )}
 
@@ -697,7 +680,7 @@ export default function Orders({ onOpenOrderPrep, onInfo }: OrdersProps) {
                               ) : (
                                 <Boxes size={14} />
                               )}
-                              <span>📦 Đã Chuẩn Bị Xong (Sẵn Sàng Giao)</span>
+                              <span>Đã Chuẩn Bị Xong (Sẵn Sàng Giao)</span>
                             </button>
                           </div>
                         </div>
@@ -728,10 +711,10 @@ export default function Orders({ onOpenOrderPrep, onInfo }: OrdersProps) {
                           <button
                             type="button"
                             onClick={() => setTrackingModalOrder(ord)}
-                            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-2xs transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
+                            className="px-3 py-1.5 rounded-lg bg-[#326318] hover:bg-[#254b12] text-white font-black text-xs shadow-2xs transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
                           >
                             <Navigation size={13} />
-                            <span>🗺️ Xem lộ trình Shipper</span>
+                            <span>Xem lộ trình Shipper</span>
                           </button>
                         </div>
                       )}
@@ -779,8 +762,8 @@ export default function Orders({ onOpenOrderPrep, onInfo }: OrdersProps) {
                       {/* FLOW D4: RETURNED_TO_SHOP (Chờ Shop xác nhận hoàn) */}
                       {ord.status === 'RETURNED_TO_SHOP' && (
                         <div className="space-y-2">
-                          <div className="py-2 px-3 rounded-lg bg-purple-50 border border-purple-200 text-xs text-purple-900 flex items-center gap-2">
-                            <RotateCcw size={15} className="text-purple-700 shrink-0" />
+                          <div className="py-2 px-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
+                            <RotateCcw size={15} className="text-amber-700 shrink-0" />
                             <span>
                               <strong>Tài xế đã trả hàng về Shop:</strong> Vui lòng kiểm tra hàng hoàn và xác nhận để hoàn lại tồn kho.
                             </span>

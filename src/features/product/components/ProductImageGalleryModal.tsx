@@ -190,7 +190,7 @@ export function ProductImageGalleryModal({
         <div className="mb-4 px-3.5 py-2.5 rounded-2xl bg-[#f4f7f1] border border-[#e2e8dc] text-[11px] text-[#4d5945] flex items-center gap-2 leading-relaxed">
           <Sparkles size={14} className="text-[#326318] shrink-0" />
           <span>
-            <strong>Lưu ý tự động:</strong> Ảnh tải lên được AI Google Cloud Vision kiểm duyệt và tự động lưu trực tiếp vào sản phẩm ngay lập tức. Bạn có thể đóng cửa sổ bất kỳ lúc nào sau khi hoàn tất thao tác.
+            <strong>Lưu ý tự động:</strong> Ảnh tải lên được hệ thống kiểm duyệt tự động và lưu trực tiếp vào sản phẩm ngay lập tức. Bạn có thể đóng cửa sổ bất kỳ lúc nào sau khi hoàn tất thao tác.
           </span>
         </div>
 
@@ -271,7 +271,7 @@ export function ProductImageGalleryModal({
               <div className="flex flex-col items-center gap-2 text-[#326318]">
                 <Loader2 size={32} className="animate-spin" />
                 <span className="text-xs font-bold">
-                  Đang tải lên &amp; Thẩm định AI Google Cloud Vision...
+                  Đang tải lên &amp; kiểm duyệt hình ảnh tự động...
                 </span>
                 <span className="text-[10px] text-[#7e8779]">
                   Hệ thống đang kiểm tra tính xác thực của nông sản

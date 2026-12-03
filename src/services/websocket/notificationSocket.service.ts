@@ -3,6 +3,7 @@ import SockJS from 'sockjs-client'
 import { getWebSocketUrl, TOKEN_KEY } from '@/services/api.config'
 import { STORAGE_KEYS } from '@/utils'
 import type { NotificationItem } from '@/services/notification.types'
+import { queryClient } from '@/app/providers/queryClient'
 
 export type NotificationReceivedCallback = (notification: NotificationItem) => void
 
@@ -135,6 +136,7 @@ class NotificationSocketService {
 
         const notif: NotificationItem = raw
         console.log('[WS Notification] 🔔 Received real-time notification:', notif)
+        void queryClient.invalidateQueries({ queryKey: ['shop-orders'] })
         this.listeners.forEach((listener) => listener(notif))
       } catch (err) {
         console.error('[WS Notification] Error parsing incoming notification:', err)

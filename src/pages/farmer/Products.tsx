@@ -462,7 +462,7 @@ export default function Products({
       {/* Header Actions */}
       <ShopPageHeader
         title="Kho Nông Sản Của Bạn"
-        subtitle="Quản lý nông sản thu hoạch, tải ảnh kiểm duyệt AI Google Vision và thiết lập giá bán"
+        subtitle="Quản lý nông sản thu hoạch, tải ảnh kiểm duyệt tự động và thiết lập giá bán"
         actions={
           <>
             {onOpenComboBuilder && (

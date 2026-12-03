@@ -100,7 +100,7 @@ const TOUR_STEPS: SidebarStep[] = [
       {
         label: '🌱 Đăng bán nông sản tươi',
         description:
-          'Nhập thông tin theo đơn vị chuẩn kg, hạn sử dụng từ hôm nay trở đi, dùng "AI gợi ý mô tả" và tải tối đa 8 ảnh qua kiểm duyệt AI Google Vision 2 mức. Sản phẩm mới sẽ ở trạng thái "Chờ duyệt" để Admin phê duyệt mở bán.',
+          'Nhập thông tin theo đơn vị chuẩn kg, hạn sử dụng từ hôm nay trở đi, có thể dùng "AI gợi ý mô tả" và tải tối đa 8 ảnh nông sản thực tế để hệ thống kiểm duyệt tự động. Sản phẩm mới sẽ ở trạng thái "Chờ duyệt" để Admin phê duyệt mở bán.',
         targetId: 'tour-products-add-btn',
         extraPad: 4,
       },
@@ -129,7 +129,7 @@ const TOUR_STEPS: SidebarStep[] = [
         description:
           'Mỗi mặt hàng hỗ trợ Sửa, Tạm dừng/Mở lại hoặc Xóa. Lưu ý: sửa tên hoặc đổi ảnh đại diện sản phẩm đang bán sẽ chuyển về "Chờ duyệt" và tự tạm ngưng các Combo/Túi mù đang chứa sản phẩm đó.',
         targetId: 'tour-products-list',
-        headerOnly: true,
+        firstChildOnly: true,
       },
     ],
   },
@@ -151,7 +151,7 @@ const TOUR_STEPS: SidebarStep[] = [
         description:
           'Đơn "Chờ xác nhận" bấm "Xác Nhận Đơn Hàng" để chuyển sang "Đang chuẩn bị", ghi mã đối soát #ORD-... lên túi rồi bấm "Sẵn sàng giao" để điều phối Shipper. Khi có hàng hoàn về shop, bấm xác nhận đã nhận để hoàn kho.',
         targetId: 'tour-orders-list',
-        headerOnly: true,
+        firstChildOnly: true,
       },
     ],
   },
@@ -174,7 +174,7 @@ const TOUR_STEPS: SidebarStep[] = [
         description:
           'Khi góp lô, chọn đúng mức bảo quản (2–3, 3–4 hoặc 5–6 ngày tính từ ngày chốt) và số lượng cam kết. Sau khi cân nhận và hoàn tất chiến dịch, nhà vườn thực nhận 70% tiền hàng (phí dịch vụ chiến dịch 30%).',
         targetId: 'tour-campaigns-content',
-        headerOnly: true,
+        firstChildOnly: true,
       },
     ],
   },
@@ -197,7 +197,7 @@ const TOUR_STEPS: SidebarStep[] = [
         description:
           'Mở chi tiết để xem ảnh/video khui hàng của khách, sau đó chọn: (1) Đồng ý nhận hàng hoàn & trả phí ship hoàn qua Ví/COD để gọi Shipper, (2) Hoàn tiền không cần trả hàng, hoặc (3) Từ chối để chuyển Admin hòa giải.',
         targetId: 'tour-disputes-list',
-        headerOnly: true,
+        firstChildOnly: true,
       },
     ],
   },
@@ -226,7 +226,7 @@ const TOUR_STEPS: SidebarStep[] = [
         description:
           'Xem chi tiết đơn hàng gắn với mỗi đánh giá, phóng to ảnh khách chụp và gửi phản hồi công khai ngay dưới nhận xét.',
         targetId: 'tour-reviews-list',
-        headerOnly: true,
+        firstChildOnly: true,
       },
     ],
   },
@@ -255,7 +255,7 @@ const TOUR_STEPS: SidebarStep[] = [
         description:
           'Lọc bài viết theo danh mục hoặc từ khóa, chỉnh sửa nội dung hoặc xóa bài không còn phù hợp.',
         targetId: 'tour-blogs-list',
-        headerOnly: true,
+        firstChildOnly: true,
       },
     ],
   },
@@ -284,7 +284,7 @@ const TOUR_STEPS: SidebarStep[] = [
         description:
           'Lọc theo Đang chạy, Tạm dừng hoặc Hết hạn; bật/tắt nhanh hiệu lực mã hoặc xóa các mã không còn sử dụng.',
         targetId: 'tour-vouchers-list',
-        headerOnly: true,
+        firstChildOnly: true,
       },
     ],
   },
@@ -306,7 +306,7 @@ const TOUR_STEPS: SidebarStep[] = [
         description:
           'Mỗi thông báo có nút điều hướng trực tiếp tới đúng đơn hàng cần đóng gói, khiếu nại cần phản hồi, sản phẩm vừa duyệt hoặc ví tiền.',
         targetId: 'tour-notifications-list',
-        headerOnly: true,
+        firstChildOnly: true,
       },
     ],
   },
@@ -322,7 +322,6 @@ const TOUR_STEPS: SidebarStep[] = [
         description:
           'Cột trái hiển thị danh sách khách hàng kèm thanh tìm kiếm và huy hiệu số tin chưa đọc; cột phải gửi tin nhắn, hình ảnh trực tiếp với người mua.',
         targetId: 'tour-messages-workspace',
-        headerOnly: true,
       },
     ],
   },
@@ -352,7 +351,6 @@ const TOUR_STEPS: SidebarStep[] = [
         description:
           'Cột trái ghi nhận chi tiết từng khoản cộng/trừ của ví; cột phải hiển thị 5 lệnh rút tiền gần nhất cùng trạng thái xử lý từ Admin.',
         targetId: 'tour-wallet-history',
-        headerOnly: true,
       },
     ],
   },
@@ -374,7 +372,6 @@ const TOUR_STEPS: SidebarStep[] = [
         description:
           'Quản lý Thông tin đại diện & địa chỉ kho xuất hàng, Chứng nhận/Giấy phép ĐKKD và Tài khoản ngân hàng nhận tiền. Bấm "Cập Nhật Hồ Sơ" ở góc trên phải để chỉnh sửa.',
         targetId: 'tour-profile-info',
-        headerOnly: true,
       },
       {
         label: '🚪 Trạng thái mở bán & Đăng xuất',
@@ -397,10 +394,53 @@ interface Rect {
   left: number
   width: number
   height: number
+  radius: number
 }
 
 function getTooltipWidth(): number {
   return Math.min(MAX_TOOLTIP_W, Math.max(260, window.innerWidth - 24))
+}
+
+function getTargetRadius(el: HTMLElement): number {
+  const raw = Number.parseFloat(window.getComputedStyle(el).borderTopLeftRadius || '16')
+  if (!Number.isFinite(raw) || raw < 8) return 14
+  return Math.min(24, Math.max(10, Math.round(raw + 2)))
+}
+
+function clampRectToViewport(r: DOMRect, pad: number, radius: number): Rect {
+  const vh = window.innerHeight
+  const vw = window.innerWidth
+  const top = Math.max(10, r.top - pad)
+  const left = Math.max(10, r.left - pad)
+  const bottom = Math.min(vh - 10, r.bottom + pad)
+  const right = Math.min(vw - 10, r.right + pad)
+  return {
+    top,
+    left,
+    width: Math.max(40, right - left),
+    height: Math.max(40, bottom - top),
+    radius,
+  }
+}
+
+function findFirstShowcaseItem(container: HTMLElement): HTMLElement | null {
+  const selectors = [
+    'tbody tr:first-child',
+    ':scope > div > div',
+    ':scope > div',
+    ':scope > article',
+    ':scope > li',
+  ]
+  for (const sel of selectors) {
+    const candidates = Array.from(container.querySelectorAll(sel)) as HTMLElement[]
+    for (const node of candidates) {
+      const rect = node.getBoundingClientRect()
+      if (rect.width >= 160 && rect.height >= 64 && rect.height <= window.innerHeight * 0.62) {
+        return node
+      }
+    }
+  }
+  return null
 }
 
 function getRect(
@@ -413,30 +453,40 @@ function getRect(
   const el = document.getElementById(id)
   if (!el) return null
 
+  const p = 4 + extraPad
+  const elRect = el.getBoundingClientRect()
+
   if (headerOnly) {
-    const r = el.getBoundingClientRect()
-    const h = Math.min(84, r.height)
-    const p = 6 + extraPad
-    return { top: r.top - p, left: r.left - p, width: r.width + p * 2, height: h + p * 2 }
+    const h = Math.min(120, elRect.height)
+    return {
+      top: elRect.top - p,
+      left: elRect.left - p,
+      width: elRect.width + p * 2,
+      height: h + p * 2,
+      radius: getTargetRadius(el),
+    }
   }
 
   if (firstChildOnly) {
-    const firstRow = el.querySelector(
-      'tbody tr:first-child, .space-y-4 > div:first-child, .space-y-6 > div:first-child',
-    ) as HTMLElement | null
-    const target = firstRow || el
+    // Nếu cả khối gọn vừa màn hình (VD: trạng thái trống ở Đánh giá / Voucher hoặc danh sách ngắn) -> bọc trọn cả khối
+    const fitsCleanly = elRect.height <= Math.min(420, window.innerHeight * 0.56)
+    const target = fitsCleanly ? el : findFirstShowcaseItem(el) || el
     const r = target.getBoundingClientRect()
-    if (r.top < 0 || r.bottom > window.innerHeight) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    }
-    const p = 6 + extraPad
-    return { top: r.top - p, left: r.left - p, width: r.width + p * 2, height: r.height + p * 2 }
+    return clampRectToViewport(r, p, getTargetRadius(target))
   }
 
-  const r = el.getBoundingClientRect()
-  const p = 6 + extraPad
-  const h = clampHeight ? Math.min(r.height + p * 2, 160) : r.height + p * 2
-  return { top: r.top - p, left: r.left - p, width: r.width + p * 2, height: h }
+  if (clampHeight) {
+    const h = Math.min(elRect.height + p * 2, 180)
+    return {
+      top: Math.max(10, elRect.top - p),
+      left: Math.max(10, elRect.left - p),
+      width: elRect.width + p * 2,
+      height: h,
+      radius: getTargetRadius(el),
+    }
+  }
+
+  return clampRectToViewport(elRect, p, getTargetRadius(el))
 }
 
 function calcTooltipPos(rect: Rect): React.CSSProperties {
@@ -465,13 +515,13 @@ function calcTooltipPos(rect: Rect): React.CSSProperties {
   if (rect.top - GAP - TOOLTIP_H >= 12) {
     return { top: rect.top - GAP - TOOLTIP_H, left }
   }
-  // 5. Fallback chọn phía thoáng hơn
+  // 5. Nếu khối chiếm phần lớn màn hình (như Tin nhắn / Hồ sơ / Ví tiền) -> neo gọn góc dưới-phải để không che giữa nội dung
   const spaceAbove = rect.top
   const spaceBelow = vh - (rect.top + rect.height)
-  if (spaceAbove >= spaceBelow && spaceAbove >= 80) {
+  if (spaceAbove >= TOOLTIP_H * 0.85 && spaceAbove >= spaceBelow) {
     return { top: Math.max(12, rect.top - GAP - TOOLTIP_H), left }
   }
-  if (spaceBelow >= 80) {
+  if (spaceBelow >= TOOLTIP_H * 0.85) {
     return { top: Math.min(vh - TOOLTIP_H - 12, rect.top + rect.height + GAP), left }
   }
   return { top: Math.max(16, vh - TOOLTIP_H - 24), left: Math.max(16, vw - tooltipW - 24) }
@@ -793,26 +843,28 @@ const OnboardingTour: React.FC<Props> = ({ onNavigate, isOpen, onClose, initialT
                   y={highlight.top}
                   width={highlight.width}
                   height={highlight.height}
-                  rx="16"
+                  rx={highlight.radius}
                   fill="black"
                   style={{ transition: 'all 0.28s cubic-bezier(0.4,0,0.2,1)' }}
                 />
               )}
             </mask>
           </defs>
-          <rect width="100%" height="100%" fill="rgba(0,0,0,0.52)" mask="url(#tour-mask)" />
+          <rect width="100%" height="100%" fill="rgba(15,23,42,0.48)" mask="url(#tour-mask)" />
         </svg>
       </div>
 
       {/* Highlight border */}
       {highlight && (
         <div
-          className="fixed z-[9999] pointer-events-none rounded-[16px] border-2 border-primary"
+          className="fixed z-[9999] pointer-events-none border-2 border-primary/90"
           style={{
             top: highlight.top,
             left: highlight.left,
             width: highlight.width,
             height: highlight.height,
+            borderRadius: highlight.radius,
+            boxShadow: '0 0 0 4px rgba(50, 99, 24, 0.14)',
             transition: 'all 0.28s cubic-bezier(0.4,0,0.2,1)',
             animation: 'tour-pulse 1.8s ease-in-out infinite',
           }}
