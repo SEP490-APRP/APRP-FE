@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { campaignProposalService } from '@/services/campaignProposal.service'
 import type { CampaignProposal } from '@/services/campaignProposal.types'
+import { useNotificationStore } from '@/stores'
 
 /**
  * Số đề xuất chiến dịch shop vừa gửi mà admin chưa mở xem.
@@ -27,10 +28,17 @@ export function useNewProposalBadge(enabled = true) {
     queryKey: ['admin-campaign-proposals', 'SUBMITTED', 'badge'],
     queryFn: () => campaignProposalService.adminList('SUBMITTED'),
     enabled,
-    refetchInterval: 60_000,
+    refetchInterval: 15_000,
     refetchOnWindowFocus: true,
     retry: 1,
   })
+  const latestNotifId = useNotificationStore((s) => s.notifications[0]?.id)
+  useEffect(() => {
+    if (enabled && latestNotifId != null) {
+      void q.refetch()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, latestNotifId])
   const [seen, setSeen] = useState(readSeen)
 
   // Đồng bộ giữa menu bên trái và tab "Đề xuất từ shop" (và giữa các tab trình duyệt)

@@ -79,8 +79,11 @@ const REGISTRATION_FILTERS = [
 type RegFilterKey = (typeof REGISTRATION_FILTERS)[number]['id']
 
 /** Kênh Nhà Vườn › Chiến dịch giải cứu: xem lời kêu gọi, đăng ký lô hàng, theo dõi duyệt / cân / chi trả */
-export default function Campaigns({ onInfo }: { onInfo?: (msg: string) => void }) {
-  const [view, setView] = useState<'calls' | 'mine' | 'propose'>('calls')
+export default function Campaigns({ onInfo, initialView }: { onInfo?: (msg: string) => void; initialView?: 'calls' | 'mine' | 'propose' }) {
+  const [view, setView] = useState<'calls' | 'mine' | 'propose'>(initialView ?? 'calls')
+  useEffect(() => {
+    if (initialView) setView(initialView)
+  }, [initialView])
   const [regFilter, setRegFilter] = useState<RegFilterKey>('ALL')
   const [registering, setRegistering] = useState<CampaignResponse | null>(null)
   const calls = useQuery({ queryKey: keys.calls, queryFn: () => campaignService.getOpenFarmCalls(), retry: 1 })
@@ -102,7 +105,14 @@ export default function Campaigns({ onInfo }: { onInfo?: (msg: string) => void }
   })
   const [adjustingProposal, setAdjustingProposal] = useState<CampaignProposal | null>(null)
   const pendingAdjustmentProposals = useMemo(() => {
-    return (myProposals.data ?? []).filter(
+    const merged = new Map<number, CampaignProposal>()
+    for (const p of myProposals.data ?? []) merged.set(p.proposalId, p)
+    for (const p of invites.data ?? []) {
+      if ((p.myInvite?.status === 'ACCEPTED' || p.myMemberStatus === 'ACCEPTED') && !merged.has(p.proposalId)) {
+        merged.set(p.proposalId, p)
+      }
+    }
+    return [...merged.values()].filter(
       (p) =>
         p.status === 'APPROVED' &&
         (p.adjustments?.length ?? 0) > 0 &&
@@ -111,7 +121,7 @@ export default function Campaigns({ onInfo }: { onInfo?: (msg: string) => void }
         p.myMemberStatus !== 'DECLINED' &&
         !localStorage.getItem(`declined_adj_proposal_${p.proposalId}`),
     )
-  }, [myProposals.data, dismissTick])
+  }, [myProposals.data, invites.data, dismissTick])
 
   useEffect(() => {
     if (pendingAdjustmentProposals.length > 0 && !adjustingProposal) {
