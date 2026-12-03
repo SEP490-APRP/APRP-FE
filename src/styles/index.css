@@ -8,7 +8,6 @@
   }
   html {
     scroll-behavior: smooth;
-    scroll-padding-top: 180px;
   }
   body {
     margin: 0;
@@ -41,7 +40,7 @@
   ::selection {
     background: #ddedcd;
   }
-  section[id] {
+  section[id], div[id], article[id] {
     scroll-margin-top: 170px;
   }
   img {
@@ -1364,8 +1363,8 @@
 
 /* Mobile Breakpoint Optimizations (360px to 600px) */
 @media (max-width: 600px) {
-  html {
-    scroll-padding-top: 145px;
+  section[id], div[id], article[id] {
+    scroll-margin-top: 145px;
   }
   .announcement {
     height: 28px;

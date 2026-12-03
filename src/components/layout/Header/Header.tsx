@@ -198,20 +198,15 @@ export default function Header({
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    onSearch(query)
+    onSearch(query.trim())
     closeDropdown()
-    if (!route.startsWith('/nong-san-tuoi')) {
-      navigate('/nong-san-tuoi')
-    }
   }
 
   const handleImageSearchSelect = (keyword: string) => {
-    setQuery(keyword)
-    onSearch(keyword)
+    const trimmed = keyword.trim()
+    setQuery(trimmed)
+    onSearch(trimmed)
     closeDropdown()
-    if (!route.startsWith('/nong-san-tuoi')) {
-      navigate('/nong-san-tuoi')
-    }
   }
 
   const isFreshActive = route.startsWith('/nong-san-tuoi')
