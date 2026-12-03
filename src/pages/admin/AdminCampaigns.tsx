@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import Pagination from '@/components/ui/Pagination'
@@ -27,7 +28,8 @@ import {
   Truck,
   Wallet,
   Warehouse,
-  X, Lock } from 'lucide-react'
+  X, Lock
+} from 'lucide-react'
 import {
   adminCampaignService,
   adminHubTripService,
@@ -116,8 +118,18 @@ const PAGE_SIZE = 10
 
 export default function AdminCampaigns() {
   // Giữ bộ lọc và trang ở đây để vào chi tiết rồi quay lại vẫn đúng chỗ
+  const [searchParams, setSearchParams] = useSearchParams()
   const [listAt, setListAt] = useState({ filter: '', page: 0 })
-  const [selected, setSelected] = useState<number | null>(null)
+  const [selected, setSelected] = useState<number | null>(() => {
+    const raw = searchParams.get('id')
+    return raw && Number.isFinite(Number(raw)) ? Number(raw) : null
+  })
+  useEffect(() => {
+    const raw = searchParams.get('id')
+    if (raw && Number.isFinite(Number(raw))) {
+      setSelected(Number(raw))
+    }
+  }, [searchParams])
   // Vừa tạo xong chiến dịch: trang chi tiết mở kèm khung "bước tiếp theo" mời / thêm shop
   const [justCreated, setJustCreated] = useState<number | null>(null)
   const [creating, setCreating] = useState(false)
@@ -130,7 +142,7 @@ export default function AdminCampaigns() {
   useEffect(() => {
     if (view === 'proposals' && selected == null) markSeen()
   }, [view, selected, markSeen])
-  if (selected != null) return <CampaignDetail id={selected} justCreated={justCreated === selected} onBack={() => { setSelected(null); setJustCreated(null) }} />
+  if (selected != null) return <CampaignDetail id={selected} justCreated={justCreated === selected} onBack={() => { setSelected(null); setJustCreated(null); if (searchParams.has('id')) { searchParams.delete('id'); setSearchParams(searchParams, { replace: true }) } }} />
   return (
     <>
       <div className="flex flex-wrap gap-2 px-4 pt-4 sm:px-8 sm:pt-8" role="tablist" aria-label="Chiến dịch hoặc đề xuất từ shop">
@@ -189,8 +201,73 @@ function CampaignList({ at, onAt, onOpen, onCreate }: {
   useEffect(() => {
     if (lastPage != null && page > lastPage) onAt({ filter, page: lastPage })
   }, [lastPage, page, filter, onAt])
+
+  const [congrats, setCongrats] = useState<CampaignResponse | null>(null)
+  const completedQ = useQuery({
+    queryKey: ['admin-campaigns', 'completed-check'],
+    queryFn: () => adminCampaignService.list('COMPLETED', 0, 5),
+  })
+  useEffect(() => {
+    const completed = (completedQ.data?.content ?? []).find((r) => r.status === 'COMPLETED')
+    if (!completed) return
+    try {
+      const key = 'capnong_celebrated_campaigns'
+      const seen: number[] = JSON.parse(localStorage.getItem(key) || '[]')
+      if (!seen.includes(completed.campaignId)) {
+        localStorage.setItem(key, JSON.stringify([...seen, completed.campaignId]))
+        setCongrats(completed)
+      }
+    } catch { /* ignore */ }
+  }, [completedQ.data])
+
   return (
     <div className="flex flex-col gap-6 p-4 sm:p-8">
+      {congrats && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl">
+            <div className="bg-gradient-to-br from-[#326318] via-[#3f7a20] to-[#5a9e31] px-6 py-6 text-center text-white">
+              <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-md">
+                <CheckCircle2 size={36} className="text-white" />
+              </div>
+              <span className="inline-block rounded-full bg-white/20 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider">
+                Chiến dịch hoàn thành
+              </span>
+              <h3 className="mt-2 text-xl font-extrabold leading-snug">
+                Chúc mừng giải cứu thành công!
+              </h3>
+            </div>
+            <div className="p-6">
+              <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 text-center">
+                <p className="text-base font-extrabold text-gray-900">{congrats.title}</p>
+                <p className="mt-0.5 text-xs font-semibold text-emerald-700">{congrats.code}</p>
+                <p className="mt-2 text-xs leading-relaxed text-gray-600">
+                  Toàn bộ đơn hàng đã được giao tới người mua, hệ thống đã tự động hoàn tất và chi trả đầy đủ cho các nhà vườn.
+                </p>
+              </div>
+              <div className="mt-5 flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setCongrats(null)}
+                  className="flex-1 rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-bold text-gray-600 hover:bg-gray-50"
+                >
+                  Đóng
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetId = congrats.campaignId
+                    setCongrats(null)
+                    onOpen(targetId)
+                  }}
+                  className="flex-[1.5] rounded-xl bg-[#326318] px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#254d12]"
+                >
+                  Xem báo cáo chiến dịch
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="font-display text-2xl font-black uppercase text-gray-900 sm:text-3xl">Chiến dịch giải cứu</h2>
@@ -264,55 +341,56 @@ function CampaignList({ at, onAt, onOpen, onCreate }: {
                 const notiAlert = byCampaign[c.campaignId]
                 const totalAlertCount = claimAlertCount + (notiAlert?.total ?? 0)
                 return (
-                <tr key={c.campaignId} className="hover:bg-[#f7faf4]">
-                  <td className="max-w-[380px] px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <CoverThumb url={c.coverImageUrl || c.bannerImageUrl} />
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <p className="truncate font-bold text-gray-900">{c.title}</p>
-                          {claimAlertCount > 0 && (
-                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-black text-white shadow-xs animate-pulse">
-                              {claimAlertCount} báo hư mới
-                            </span>
-                          )}
-                          {notiAlert?.tags.map((tag) => (
-                            <span key={tag} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-black text-white shadow-xs animate-pulse">
-                              {tag}
-                            </span>
-                          ))}
+                  <tr key={c.campaignId} className="hover:bg-[#f7faf4]">
+                    <td className="max-w-[380px] px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <CoverThumb url={c.coverImageUrl || c.bannerImageUrl} />
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="truncate font-bold text-gray-900">{c.title}</p>
+                            {claimAlertCount > 0 && (
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-black text-white shadow-xs animate-pulse">
+                                {claimAlertCount} báo hư mới
+                              </span>
+                            )}
+                            {notiAlert?.tags.map((tag) => (
+                              <span key={tag} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-black text-white shadow-xs animate-pulse">
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+                          <p className="truncate text-xs text-gray-500">{c.code} · {c.collectionSiteName || 'Chưa có điểm tập kết'}</p>
                         </div>
-                        <p className="truncate text-xs text-gray-500">{c.code} · {c.collectionSiteName || 'Chưa có điểm tập kết'}</p>
                       </div>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3"><StatusChip s={c.status} called={!!c.callPostedAt} c={c} /></td>
-                  <td className="px-4 py-3 text-right tabular-nums">{kg(c.bookedVolumeKg)} / {kg(c.targetVolumeKg)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">
-                    {c.approvedFarmCount}
-                    {c.pendingFarmCount > 0 && <span className="ml-1 rounded-full bg-amber-100 px-1.5 text-[11px] font-bold text-amber-800">+{c.pendingFarmCount} chờ duyệt</span>}
-                  </td>
-                  <td className="px-4 py-3 text-xs text-gray-600">{new Date(c.cutoffAt).toLocaleString('vi-VN')}</td>
-                  <td className="px-4 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => onOpen(c.campaignId)}
-                      className={
-                        totalAlertCount > 0
-                          ? 'inline-flex items-center gap-1.5 rounded-lg border border-rose-500 bg-rose-500 px-3 py-1.5 text-xs font-black text-white shadow-sm hover:bg-rose-600 transition-all'
-                          : 'rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-bold text-[#326318] hover:border-[#326318]'
-                      }
-                    >
-                      Quản lý
-                      {totalAlertCount > 0 && (
-                        <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-white px-1 text-[10px] font-black text-rose-600">
-                          {totalAlertCount}
-                        </span>
-                      )}
-                    </button>
-                  </td>
-                </tr>
-              )})}
+                    </td>
+                    <td className="px-4 py-3"><StatusChip s={c.status} called={!!c.callPostedAt} c={c} /></td>
+                    <td className="px-4 py-3 text-right tabular-nums">{kg(c.bookedVolumeKg)} / {kg(c.targetVolumeKg)}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      {c.approvedFarmCount}
+                      {c.pendingFarmCount > 0 && <span className="ml-1 rounded-full bg-amber-100 px-1.5 text-[11px] font-bold text-amber-800">+{c.pendingFarmCount} chờ duyệt</span>}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-gray-600">{new Date(c.cutoffAt).toLocaleString('vi-VN')}</td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => onOpen(c.campaignId)}
+                        className={
+                          totalAlertCount > 0
+                            ? 'inline-flex items-center gap-1.5 rounded-lg border border-rose-500 bg-rose-500 px-3 py-1.5 text-xs font-black text-white shadow-sm hover:bg-rose-600 transition-all'
+                            : 'rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-bold text-[#326318] hover:border-[#326318]'
+                        }
+                      >
+                        Quản lý
+                        {totalAlertCount > 0 && (
+                          <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-white px-1 text-[10px] font-black text-rose-600">
+                            {totalAlertCount}
+                          </span>
+                        )}
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
@@ -472,13 +550,16 @@ function CampaignDetail({ id, onBack, justCreated = false }: { id: number; onBac
     {
       label: 'Kêu gọi nhà vườn',
       done: !!c.callPostedAt || c.status !== 'DRAFT',
-      action: c.status === 'DRAFT' && !c.callPostedAt ? button('call', 'Đăng lời kêu gọi', 'Đã gửi lời kêu gọi tới các nhà vườn.', <Megaphone size={16} />) : undefined,
+      action: c.status === 'DRAFT' && !c.callPostedAt && (!c.publishAt || new Date(c.publishAt).getTime() <= Date.now())
+        ? button('call', 'Đăng lời kêu gọi', 'Đã gửi lời kêu gọi tới các nhà vườn.', <Megaphone size={16} />)
+        : undefined,
       hint: c.publishAt ? `Tự đăng lúc ${splitDateTime(c.publishAt).time} ngày ${splitDateTime(c.publishAt).date}` : undefined,
     },
     {
       label: 'Mở bán đặt trước',
       done: after('ACTIVE', 'THRESHOLD_MET', 'FULFILLING', 'COMPLETED'),
       action: c.status === 'DRAFT' ? button('publish', 'Mở bán đặt trước', 'Chiến dịch đã mở đặt trước.', <Flame size={16} />) : undefined,
+      hint: c.farmCutoffAt ? `Tự mở lúc ${splitDateTime(c.farmCutoffAt).time} ngày ${splitDateTime(c.farmCutoffAt).date}` : undefined,
     },
     {
       // Bước riêng: mở bán xong (đủ ngưỡng) là biết số đơn, số kg -> kêu gọi shipper sớm
@@ -530,11 +611,10 @@ function CampaignDetail({ id, onBack, justCreated = false }: { id: number; onBac
     {
       label: 'Hoàn tất & chi trả',
       done: c.status === 'COMPLETED',
-      action: allDelivered ? button('complete', 'Hoàn tất & chi trả', 'Đã hoàn tất: giải ngân cọc và chi trả nhà vườn.', <CheckCircle2 size={16} />) : undefined,
       hint: fulfilling
         ? pendingDeliveryCount > 0
           ? `Chờ giao xong ${pendingDeliveryCount} đơn tới tay người mua`
-          : 'Có thể hoàn tất và chi trả'
+          : 'Đang tự động hoàn tất & chi trả...'
         : 'Sau khi giao xong đơn đặt trước',
     },
   ]
@@ -1503,25 +1583,33 @@ function CreateDialog({ onClose, onCreated, prefill, editing }: { onClose: () =>
     }
   }
   const [note, setNote] = useState('')
+  const [publishNow, setPublishNow] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   useEscape(onClose)
   const set = (k: keyof typeof f) => (v: string) => setF((p) => ({ ...p, [k]: v }))
   const cutoffDay = f.cutoff ? f.cutoff.slice(0, 10) : ''
   const create = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
+      const effectivePublish = publishNow && !editing?.callPostedAt ? local(new Date()).slice(0, 16) : f.publish
       const body: CampaignUpsertRequest = {
         title: f.title.trim(), productName: f.product.trim(), description: htmlToPlainText(f.description).trim() ? f.description : undefined, season: f.season.trim() || undefined,
         targetVolumeKg: Number(f.target), minThresholdKg: Number(f.target) / 2, rescuePricePerKg: Number(f.price),
-        depositPercent: Number(f.deposit) / 100, cutoffAt: `${f.cutoff}:00`, startDate: f.start || undefined, endDate: f.end || undefined, publishAt: f.publish ? `${f.publish}:00` : undefined, farmCutoffAt: f.farmCutoff ? `${f.farmCutoff}:00` : undefined,
+        depositPercent: Number(f.deposit) / 100, cutoffAt: `${f.cutoff}:00`, startDate: f.start || undefined, endDate: f.end || undefined, publishAt: effectivePublish ? `${effectivePublish}:00` : undefined, farmCutoffAt: f.farmCutoff ? `${f.farmCutoff}:00` : undefined,
         collectionSiteName: site.name.trim() || undefined, collectionSiteAddress: site.address.trim() || undefined,
         collectionSiteLatitude: site.lat, collectionSiteLongitude: site.lng,
         pickupEnabled,
         categoryId: editing ? editing.categoryId ?? undefined : prefill?.categoryId ?? undefined,
         coverImageUrl: cover || undefined,
       }
-      if (editing) return adminCampaignService.update(editing.campaignId, body)
-      if (prefill) return campaignProposalService.approve(prefill.proposalIds, body, note.trim() || undefined)
-      return adminCampaignService.create(body)
+      const res = editing
+        ? await adminCampaignService.update(editing.campaignId, body)
+        : prefill
+          ? await campaignProposalService.approve(prefill.proposalIds, body, note.trim() || undefined)
+          : await adminCampaignService.create(body)
+      if (publishNow && !editing?.callPostedAt && res?.campaignId) {
+        await adminCampaignService.action(res.campaignId, 'call')
+      }
+      return res
     },
     onSuccess: (c) => onCreated(c.campaignId),
   })
@@ -1569,16 +1657,17 @@ function CreateDialog({ onClose, onCreated, prefill, editing }: { onClose: () =>
             return
           }
           // Đã gửi lời kêu gọi rồi thì giờ đăng bài cũ được giữ nguyên
-          if (f.publish && !editing?.callPostedAt && new Date(f.publish).getTime() < Date.now() - 60000) {
+          const effectivePublish = publishNow && !editing?.callPostedAt ? local(new Date()).slice(0, 16) : f.publish
+          if (effectivePublish && !publishNow && !editing?.callPostedAt && new Date(effectivePublish).getTime() < Date.now() - 60000) {
             setFormError('Ngày giờ đăng bài đã qua, hãy chọn thời điểm sắp tới.')
             return
           }
-          if (f.publish && f.cutoff && f.publish >= f.cutoff) {
+          if (effectivePublish && f.cutoff && effectivePublish >= f.cutoff) {
             setFormError('Ngày giờ đăng bài phải trước hạn chốt đơn đặt trước.')
             return
           }
           // Thứ tự: đăng bài kêu gọi nhà vườn -> chốt góp hàng nhà vườn -> chốt đơn đặt trước
-          if (f.farmCutoff && f.publish && f.farmCutoff <= f.publish) {
+          if (f.farmCutoff && effectivePublish && f.farmCutoff <= effectivePublish) {
             setFormError('Hạn chốt góp hàng của nhà vườn phải sau ngày giờ đăng bài.')
             return
           }
@@ -1603,7 +1692,7 @@ function CreateDialog({ onClose, onCreated, prefill, editing }: { onClose: () =>
           create.mutate()
         }}>
           <TextField id="cd-title" label="Tên chiến dịch" value={f.title} onChange={set('title')} wide required />
-          <TextField id="cd-product" label="Sản phẩm chính" value={f.product} onChange={set('product')} wide required />
+          <TextField id="cd-product" label="Sản phẩm chính" value={f.product} onChange={set('product')} wide required disabled={!!prefill} />
           <div className="flex flex-col gap-1.5 text-sm font-bold text-gray-700 sm:col-span-2">
             Ảnh bìa bài viết
             <div className="flex items-center gap-3">
@@ -1636,12 +1725,43 @@ function CreateDialog({ onClose, onCreated, prefill, editing }: { onClose: () =>
             </p>
             <span className="text-xs font-normal text-gray-500">Bằng 50% tổng hàng. Nhà vườn góp nhiều hơn mục tiêu thì tổng hàng và ngưỡng tăng theo.</span>
           </div>
-          <NumField id="cd-price" label="Giá giải cứu (đ/kg)" value={f.price} onChange={set('price')} />
-          <NumField id="cd-deposit" label="Cọc (%)" value={f.deposit} onChange={set('deposit')} />
+          <NumField id="cd-price" label="Giá giải cứu (đ/kg)" value={f.price} onChange={set('price')} disabled={!!prefill} />
+          <NumField id="cd-deposit" label="Cọc (%)" value="30" onChange={set('deposit')} disabled />
           <p className="text-xs font-extrabold uppercase tracking-wide text-[#4a7c2f] sm:col-span-2">Phía nhà vườn góp hàng</p>
-          <TextField id="cd-publish" label="Ngày giờ đăng bài kêu gọi nhà vườn" type="datetime-local" value={f.publish} onChange={set('publish')} required
-            min={editing?.callPostedAt ? undefined : local(new Date()).slice(0, 16)}
-            error={f.publish && !editing?.callPostedAt && new Date(f.publish).getTime() < Date.now() - 60000 ? 'Đã qua, hãy chọn thời điểm sắp tới' : undefined} />
+          {!editing?.callPostedAt ? (
+            <div className="space-y-2">
+              <label className="block text-[13px] font-semibold text-ink">Ngày giờ đăng bài kêu gọi nhà vườn</label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPublishNow(true)}
+                  className={`rounded-lg border px-3 py-2 text-[13px] font-medium transition-colors ${publishNow ? 'border-brand bg-brand/5 text-brand' : 'border-line bg-white text-ink-2 hover:bg-surface'
+                    }`}
+                >
+                  Đăng liền
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPublishNow(false)}
+                  className={`rounded-lg border px-3 py-2 text-[13px] font-medium transition-colors ${!publishNow ? 'border-brand bg-brand/5 text-brand' : 'border-line bg-white text-ink-2 hover:bg-surface'
+                    }`}
+                >
+                  Chọn ngày đăng
+                </button>
+              </div>
+              {publishNow ? (
+                <p className="text-[12px] text-brand font-medium">
+                  Đăng bài kêu gọi ngay khi duyệt tạo chiến dịch.
+                </p>
+              ) : (
+                <TextField id="cd-publish" label="" type="datetime-local" value={f.publish} onChange={set('publish')} required
+                  min={local(new Date()).slice(0, 16)}
+                  error={f.publish && new Date(f.publish).getTime() < Date.now() - 60000 ? 'Đã qua, hãy chọn thời điểm sắp tới' : undefined} />
+              )}
+            </div>
+          ) : (
+            <TextField id="cd-publish" label="Ngày giờ đăng bài kêu gọi nhà vườn" type="datetime-local" value={f.publish} onChange={set('publish')} required />
+          )}
           <TextField id="cd-farm-cutoff" label="Hạn chốt góp hàng (nhà vườn)" type="datetime-local" value={f.farmCutoff} onChange={set('farmCutoff')} required
             min={f.publish || undefined}
             error={f.farmCutoff && f.publish && f.farmCutoff <= f.publish ? 'Phải sau ngày giờ đăng bài' : undefined} />
@@ -1650,17 +1770,27 @@ function CreateDialog({ onClose, onCreated, prefill, editing }: { onClose: () =>
             min={f.farmCutoff || undefined}
             error={f.cutoff && f.farmCutoff && f.cutoff <= f.farmCutoff ? 'Phải sau hạn chốt góp hàng của nhà vườn' : undefined} />
           <p className="mt-1 text-xs font-extrabold uppercase tracking-wide text-[#4a7c2f] sm:col-span-2">Nhận hàng và mở điểm tập kết</p>
-          <TextField id="cd-start" label="Ngày bắt đầu mở điểm tập kết" type="date" value={f.start} onChange={set('start')} required
+          <TextField id="cd-start" label="Ngày bắt đầu mở điểm tập kết" type="date" value={f.start} onChange={set('start')} required disabled={!!prefill}
             min={cutoffDay ? nextDay(cutoffDay) : undefined}
             error={f.start && cutoffDay && f.start <= cutoffDay ? `Phải sau hạn chốt đơn đặt trước (từ ${fmtYmd(nextDay(cutoffDay))})` : undefined} />
           <TextField id="cd-end" label="Ngày kết thúc mở điểm tập kết" type="date" value={f.end}
-            onChange={set('end')} required
+            onChange={set('end')} required disabled={!!prefill}
             min={f.start || (cutoffDay ? nextDay(cutoffDay) : undefined)}
             error={f.end && cutoffDay && f.end <= cutoffDay ? 'Phải sau hạn chốt đơn đặt trước'
               : f.end && f.start && f.end < f.start ? 'Không được trước ngày bắt đầu mở điểm tập kết' : undefined} />
           <TextField id="cd-season" label="Mùa vụ" value={f.season} onChange={set('season')} wide />
           <div className="sm:col-span-2">
-            <PlaceSearch id="cd-site" label="Điểm tập kết" value={site} onChange={setSite} placeholder="Nhập địa chỉ điểm tập kết, vd: 20 Võ Văn Ngân, Thủ Đức" />
+            {prefill ? (
+              <div className="flex flex-col gap-1.5 text-sm font-bold text-gray-700">
+                Điểm tập kết
+                <div className="rounded-xl border border-gray-200 bg-gray-100 px-3 py-2 text-sm font-normal text-gray-700">
+                  <p className="font-bold text-gray-900">{site.name || '—'}</p>
+                  {site.address && <p className="text-xs text-gray-500">{site.address}</p>}
+                </div>
+              </div>
+            ) : (
+              <PlaceSearch id="cd-site" label="Điểm tập kết" value={site} onChange={setSite} placeholder="Nhập địa chỉ điểm tập kết, vd: 20 Võ Văn Ngân, Thủ Đức" />
+            )}
           </div>
           <fieldset className="grid gap-3 rounded-2xl border border-gray-200 bg-gray-50 p-4 sm:col-span-2 sm:grid-cols-2">
             <legend className="px-1 text-sm font-bold text-gray-700">Phí giao hàng</legend>
@@ -1929,11 +2059,11 @@ function Fact({ label, value, strong }: { label: string; value: string; strong?:
   )
 }
 
-function TextField({ id, label, value, onChange, type = 'text', wide, required, min, error }: { id: string; label: string; value: string; onChange: (v: string) => void; type?: string; wide?: boolean; required?: boolean; min?: string; error?: string }) {
+function TextField({ id, label, value, onChange, type = 'text', wide, required, min, error, disabled }: { id: string; label: string; value: string; onChange: (v: string) => void; type?: string; wide?: boolean; required?: boolean; min?: string; error?: string; disabled?: boolean }) {
   return (
     <label htmlFor={id} className={`flex flex-col gap-1.5 text-sm font-bold text-gray-700 ${wide ? 'sm:col-span-2' : ''}`}>
       {label}
-      <input id={id} type={type} required={required} min={min} value={value} onChange={(e) => onChange(e.target.value)} className={`rounded-xl border px-3 py-2 text-sm font-normal ${error ? 'border-red-400' : 'border-gray-200'}`} />
+      <input id={id} type={type} required={required} min={min} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className={`rounded-xl border px-3 py-2 text-sm font-normal disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-600 ${error ? 'border-red-400' : 'border-gray-200'}`} />
       {error && <span className="text-xs font-semibold text-red-600">{error}</span>}
     </label>
   )

@@ -104,6 +104,7 @@ export default function Campaigns({ onInfo, initialView }: { onInfo?: (msg: stri
     retry: 1,
   })
   const [adjustingProposal, setAdjustingProposal] = useState<CampaignProposal | null>(null)
+  const [editProposal, setEditProposal] = useState<CampaignProposal | null>(null)
   const pendingAdjustmentProposals = useMemo(() => {
     const merged = new Map<number, CampaignProposal>()
     for (const p of myProposals.data ?? []) merged.set(p.proposalId, p)
@@ -114,10 +115,8 @@ export default function Campaigns({ onInfo, initialView }: { onInfo?: (msg: stri
     }
     return [...merged.values()].filter(
       (p) =>
-        p.status === 'APPROVED' &&
-        (p.adjustments?.length ?? 0) > 0 &&
-        !p.alreadyRegistered &&
-        !p.adjustmentDeclined &&
+        ((p.status === 'APPROVED' && (p.adjustments?.length ?? 0) > 0 && !p.alreadyRegistered && !p.adjustmentDeclined) ||
+          (p.status === 'NEEDS_CHANGES' && !!p.adminNote?.trim())) &&
         p.myMemberStatus !== 'DECLINED' &&
         !localStorage.getItem(`declined_adj_proposal_${p.proposalId}`),
     )
@@ -283,7 +282,7 @@ export default function Campaigns({ onInfo, initialView }: { onInfo?: (msg: stri
       )}
 
       {view === 'propose' ? (
-        <CampaignProposals onInfo={onInfo} />
+        <CampaignProposals onInfo={onInfo} initialEditing={editProposal} />
       ) : view === 'calls' ? (
         calls.isLoading ? (
           <Skeleton />
@@ -373,6 +372,11 @@ export default function Campaigns({ onInfo, initialView }: { onInfo?: (msg: stri
         <ProposalAdjustmentModal
           proposal={adjustingProposal}
           onClose={() => setAdjustingProposal(null)}
+          onEditForChanges={(prop) => {
+            setAdjustingProposal(null)
+            setEditProposal(prop)
+            setView('propose')
+          }}
           onAcceptSuccess={() => {
             setAdjustingProposal(null)
             setView('mine')

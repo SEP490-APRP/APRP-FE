@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, Clock, Loader2, Navigation, Pencil, Phone, Plus, Power, Warehouse, X } from 'lucide-react'
+import { ChevronRight, Clock, Loader2, MoreVertical, Navigation, Pencil, Phone, Plus, Power, Warehouse, X } from 'lucide-react'
 import { AddressPicker, composeAddress, EMPTY_ADDRESS, parseAddress, type AddressValue } from '@/components/common/AddressPicker'
 import { adminHubService, type DeliveryHub } from '@/services'
 import { getErrorMessage } from '@/utils'
@@ -23,7 +23,15 @@ export default function AdminHubs() {
   const [editing, setEditing] = useState<DeliveryHub | 'new' | null>(null)
   /** Hub đang mở xem hàng */
   const [viewing, setViewing] = useState<DeliveryHub | null>(null)
+  const [menuHubId, setMenuHubId] = useState<number | null>(null)
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
+
+  useEffect(() => {
+    if (menuHubId == null) return
+    const close = () => setMenuHubId(null)
+    window.addEventListener('click', close)
+    return () => window.removeEventListener('click', close)
+  }, [menuHubId])
 
   const toggle = useMutation({
     mutationFn: (h: DeliveryHub) =>
@@ -134,7 +142,7 @@ export default function AdminHubs() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {rows.map((h) => (
+              {rows.map((h, idx) => (
                 /* Bấm vào đâu trên hàng cũng mở hàng của hub, trừ cột nút thao tác */
                 <tr key={h.hubId} onClick={() => setViewing(h)} className="cursor-pointer hover:bg-[#f7faf4]">
                   <td className="max-w-[420px] px-4 py-3">
@@ -168,26 +176,56 @@ export default function AdminHubs() {
                     </span>
                   </td>
                   <td className="cursor-default px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                    <div className="flex justify-end gap-1.5">
-                      <button type="button" onClick={() => setEditing(h)} className={`${action} border-gray-200 text-[#326318] hover:border-[#326318]`}>
-                        <Pencil size={13} /> Sửa
-                      </button>
-                      <a
-                        href={`https://www.google.com/maps/search/?api=1&query=${h.latitude},${h.longitude}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className={`${action} border-gray-200 text-gray-700 hover:border-[#326318]`}
-                      >
-                        <Navigation size={13} /> Bản đồ
-                      </a>
+                    <div className="relative flex justify-end">
                       <button
                         type="button"
-                        disabled={toggle.isPending}
-                        onClick={() => toggle.mutate(h)}
-                        className={`${action} ${h.active ? 'border-red-200 text-red-700 hover:bg-red-50' : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'}`}
+                        aria-label={`Thao tác ${h.name}`}
+                        aria-expanded={menuHubId === h.hubId}
+                        onClick={() => setMenuHubId((cur) => (cur === h.hubId ? null : h.hubId))}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 hover:border-[#326318] hover:text-[#326318]"
                       >
-                        <Power size={13} /> {h.active ? 'Ngưng' : 'Mở lại'}
+                        <MoreVertical size={16} />
                       </button>
+                      {menuHubId === h.hubId && (
+                        <div
+                          className={`absolute right-0 z-20 w-36 rounded-xl border border-gray-200 bg-white p-1 shadow-lg ${
+                            idx >= rows.length - 2 && rows.length > 2 ? 'bottom-full mb-1' : 'top-full mt-1'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMenuHubId(null)
+                              setEditing(h)
+                            }}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-bold text-[#326318] hover:bg-[#f4f7f1]"
+                          >
+                            <Pencil size={13} /> Sửa
+                          </button>
+                          <a
+                            href={`https://www.google.com/maps/search/?api=1&query=${h.latitude},${h.longitude}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={() => setMenuHubId(null)}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-bold text-gray-700 hover:bg-gray-50"
+                          >
+                            <Navigation size={13} /> Bản đồ
+                          </a>
+                          <button
+                            type="button"
+                            disabled={toggle.isPending}
+                            onClick={() => {
+                              setMenuHubId(null)
+                              toggle.mutate(h)
+                            }}
+                            className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-bold ${
+                              h.active ? 'text-red-700 hover:bg-red-50' : 'text-emerald-700 hover:bg-emerald-50'
+                            }`}
+                          >
+                            <Power size={13} /> {h.active ? 'Ngưng' : 'Mở lại'}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </td>
                 </tr>
