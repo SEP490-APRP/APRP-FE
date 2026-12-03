@@ -22,10 +22,11 @@ function readSeen(): Set<string> {
   }
 }
 
-export function useNewProposalBadge() {
+export function useNewProposalBadge(enabled = true) {
   const q = useQuery({
     queryKey: ['admin-campaign-proposals', 'SUBMITTED', 'badge'],
     queryFn: () => campaignProposalService.adminList('SUBMITTED'),
+    enabled,
     refetchInterval: 60_000,
     refetchOnWindowFocus: true,
     retry: 1,

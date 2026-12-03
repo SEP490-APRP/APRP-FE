@@ -385,6 +385,32 @@ export interface DeliveryHubRequest {
   active?: boolean
 }
 
+export interface HubManager {
+  userId: number
+  email: string
+  fullName: string
+  phoneNumber?: string | null
+  status: 'ACTIVE' | 'LOCKED' | 'INACTIVE' | 'PENDING'
+  hubId?: number | null
+  hubName?: string | null
+  createdAt?: string | null
+}
+
+export interface HubManagerCreateRequest {
+  email: string
+  password: string
+  fullName: string
+  phoneNumber?: string
+  hubId: number
+}
+
+export interface HubManagerUpdateRequest {
+  fullName?: string
+  phoneNumber?: string
+  hubId?: number
+  status?: 'ACTIVE' | 'LOCKED'
+}
+
 /* ─────────────── Xe chở hàng từ điểm tập kết ra hub ─────────────── */
 
 /** Loại xe tài xế đăng ký; sức chở dùng để lọc chuyến chở hàng ra hub (khớp VehicleType ở BE) */

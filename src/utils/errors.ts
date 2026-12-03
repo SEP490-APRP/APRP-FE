@@ -54,6 +54,11 @@ const BACKEND_ERROR_CODE_MAP: Record<number, string> = {
 
   // Khiếu nại & Cờ rủi ro (Series 17000)
   17015: 'Không tìm thấy cờ rủi ro vi phạm',
+
+  // Điểm trung chuyển & Admin khu vực (Series 18000)
+  18077: 'Tài khoản của bạn chỉ có quyền quản lý điểm trung chuyển được phân công',
+  18078: 'Không tìm thấy tài khoản quản lý điểm trung chuyển',
+  18079: 'Điểm trung chuyển này đã ngưng hoạt động, không thể gán tài khoản mới',
 }
 
 /**

@@ -70,7 +70,7 @@ export function markDisputesSeen(disputeIds: number[]) {
   window.dispatchEvent(new Event(DISPUTES_EVENT))
 }
 
-export function useDisputeBadge() {
+export function useDisputeBadge(enabled = true) {
   const [seenClaims, setSeenClaims] = useState(readSeenDamageClaims)
   const [seenDisputes, setSeenDisputes] = useState(readSeenDisputes)
 
@@ -98,6 +98,7 @@ export function useDisputeBadge() {
         return []
       }
     },
+    enabled,
     refetchInterval: 30_000,
     refetchOnWindowFocus: true,
     retry: 1,
@@ -112,6 +113,7 @@ export function useDisputeBadge() {
         return []
       }
     },
+    enabled,
     refetchInterval: 30_000,
     refetchOnWindowFocus: true,
     retry: 1,

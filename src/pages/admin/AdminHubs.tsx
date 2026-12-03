@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, Clock, Loader2, Navigation, Pencil, Phone, Plus, Power, Warehouse, X } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ChevronRight, Clock, Loader2, Navigation, Pencil, Phone, Plus, Power, Users, Warehouse, X } from 'lucide-react'
 import { AddressPicker, composeAddress, EMPTY_ADDRESS, parseAddress, type AddressValue } from '@/components/common/AddressPicker'
-import { adminHubService, type DeliveryHub } from '@/services'
+import { adminHubService, type DeliveryHub, type HubManager } from '@/services'
+import { useAuth } from '@/stores/useAuthStore'
 import { getErrorMessage } from '@/utils'
 import Pagination from '@/components/ui/Pagination'
 import HubGoodsDialog from './HubGoodsDialog'
+import RowActionMenu from './RowActionMenu'
 import { useHubArrivalBadge } from '@/features/campaign/hooks/useHubArrivalBadge'
 
 const KEY = ['admin-hubs'] as const
@@ -19,7 +22,25 @@ const PAGE_SIZE = 10
  */
 export default function AdminHubs() {
   const qc = useQueryClient()
+  const navigate = useNavigate()
+  const { user } = useAuth()
+  const isHubAdmin = user?.role === 'admin' && user.managedHubId != null
   const { hubs } = useHubArrivalBadge()
+  const managersQuery = useQuery({
+    queryKey: ['admin-hub-managers'],
+    queryFn: () => adminHubService.listManagers(),
+    enabled: !isHubAdmin,
+  })
+  const managersByHub = useMemo(() => {
+    const map = new Map<number, HubManager[]>()
+    for (const m of managersQuery.data ?? []) {
+      if (m.hubId == null || m.status !== 'ACTIVE') continue
+      const list = map.get(m.hubId) ?? []
+      list.push(m)
+      map.set(m.hubId, list)
+    }
+    return map
+  }, [managersQuery.data])
   const [editing, setEditing] = useState<DeliveryHub | 'new' | null>(null)
   /** Hub đang mở xem hàng */
   const [viewing, setViewing] = useState<DeliveryHub | null>(null)
@@ -70,16 +91,33 @@ export default function AdminHubs() {
     <div className="flex flex-col gap-6 p-4 sm:p-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl font-black uppercase text-gray-900 sm:text-3xl">Điểm trung chuyển</h2>
-          <p className="mt-1 text-sm font-medium text-gray-500">Nơi xe CapNong chở thùng tới để shipper lấy và giao tới người mua.</p>
+          <h2 className="font-display text-2xl font-black uppercase text-gray-900 sm:text-3xl">
+            {isHubAdmin ? 'Điểm trung chuyển phụ trách' : 'Điểm trung chuyển'}
+          </h2>
+          <p className="mt-1 text-sm font-medium text-gray-500">
+            {isHubAdmin
+              ? 'Bấm vào hub bên dưới để quét mã QR, xác nhận đã nhận hàng từ xe tải hoặc báo thiếu / hư.'
+              : 'Nơi xe CapNong chở thùng tới để shipper lấy và giao tới người mua.'}
+          </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setEditing('new')}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#326318] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#254d12]"
-        >
-          <Plus size={16} /> Thêm hub
-        </button>
+        {!isHubAdmin && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navigate('/admin/hub-managers')}
+              className="inline-flex items-center gap-2 rounded-xl border border-[#326318] bg-white px-4 py-2.5 text-sm font-bold text-[#326318] hover:bg-[#eef6e7]"
+            >
+              <Users size={16} /> Nhân sự Admin Hub
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditing('new')}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#326318] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#254d12]"
+            >
+              <Plus size={16} /> Thêm hub
+            </button>
+          </div>
+        )}
       </div>
 
       {notice && (
@@ -95,23 +133,25 @@ export default function AdminHubs() {
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Lọc theo trạng thái">
-        {filters.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            role="tab"
-            aria-selected={filter === f.id}
-            onClick={() => {
-              setFilter(f.id)
-              setPage(0)
-            }}
-            className={`rounded-full border px-3.5 py-1.5 text-xs font-bold ${filter === f.id ? 'border-[#326318] bg-[#326318] text-white' : 'border-gray-200 bg-white text-gray-600 hover:border-[#9ed67d]'}`}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
+      {!isHubAdmin && (
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Lọc theo trạng thái">
+          {filters.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              role="tab"
+              aria-selected={filter === f.id}
+              onClick={() => {
+                setFilter(f.id)
+                setPage(0)
+              }}
+              className={`rounded-full border px-3.5 py-1.5 text-xs font-bold ${filter === f.id ? 'border-[#326318] bg-[#326318] text-white' : 'border-gray-200 bg-white text-gray-600 hover:border-[#9ed67d]'}`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {hubs.isPending ? (
         <div className="h-48 animate-pulse rounded-2xl bg-gray-100" />
@@ -128,6 +168,7 @@ export default function AdminHubs() {
               <tr>
                 <th className="px-4 py-3">Hub</th>
                 <th className="px-4 py-3">Liên hệ</th>
+                {!isHubAdmin && <th className="px-4 py-3">Người phụ trách</th>}
                 <th className="px-4 py-3 text-right">Đơn chờ shipper</th>
                 <th className="px-4 py-3">Trạng thái</th>
                 <th className="px-4 py-3" />
@@ -161,34 +202,78 @@ export default function AdminHubs() {
                     <p className="flex items-center gap-1.5 tabular-nums"><Phone size={12} /> {h.phone || '—'}</p>
                     <p className="mt-1 flex items-center gap-1.5"><Clock size={12} /> {h.openHours || '—'}</p>
                   </td>
+                  {!isHubAdmin && (
+                    <td className="max-w-[200px] px-4 py-3 text-xs" onClick={(e) => e.stopPropagation()}>
+                      {(() => {
+                        const staff = managersByHub.get(h.hubId) ?? []
+                        if (staff.length === 0) {
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => navigate('/admin/hub-managers')}
+                              className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 hover:bg-amber-100"
+                            >
+                              Chưa phân công
+                            </button>
+                          )
+                        }
+                        return (
+                          <div className="space-y-0.5">
+                            <p className="truncate font-semibold text-gray-800" title={staff.map((s) => s.fullName).join(', ')}>
+                              {staff[0].fullName}
+                              {staff.length > 1 ? ` (+${staff.length - 1})` : ''}
+                            </p>
+                            <p className="truncate text-[11px] text-gray-400">{staff[0].email}</p>
+                          </div>
+                        )
+                      })()}
+                    </td>
+                  )}
                   <td className="px-4 py-3 text-right font-bold tabular-nums text-gray-900">{h.waitingOrders}</td>
                   <td className="px-4 py-3">
                     <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold ${h.active ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-600'}`}>
                       {h.active ? 'Đang hoạt động' : 'Đã ngưng'}
                     </span>
                   </td>
-                  <td className="cursor-default px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                    <div className="flex justify-end gap-1.5">
-                      <button type="button" onClick={() => setEditing(h)} className={`${action} border-gray-200 text-[#326318] hover:border-[#326318]`}>
-                        <Pencil size={13} /> Sửa
-                      </button>
-                      <a
-                        href={`https://www.google.com/maps/search/?api=1&query=${h.latitude},${h.longitude}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className={`${action} border-gray-200 text-gray-700 hover:border-[#326318]`}
-                      >
-                        <Navigation size={13} /> Bản đồ
-                      </a>
+                  <td className="cursor-default px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                    {isHubAdmin ? (
                       <button
                         type="button"
-                        disabled={toggle.isPending}
-                        onClick={() => toggle.mutate(h)}
-                        className={`${action} ${h.active ? 'border-red-200 text-red-700 hover:bg-red-50' : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'}`}
+                        onClick={() => setViewing(h)}
+                        className={`${action} border-[#326318] bg-[#326318] text-white hover:bg-[#254d12]`}
                       >
-                        <Power size={13} /> {h.active ? 'Ngưng' : 'Mở lại'}
+                        Nhận hàng / Quét QR
                       </button>
-                    </div>
+                    ) : (
+                      <RowActionMenu
+                        ariaLabel={`Thao tác với ${h.name}`}
+                        items={[
+                          {
+                            label: 'Xem hàng tại hub',
+                            icon: <Warehouse size={14} />,
+                            onClick: () => setViewing(h),
+                          },
+                          {
+                            label: 'Sửa thông tin',
+                            icon: <Pencil size={14} />,
+                            onClick: () => setEditing(h),
+                          },
+                          {
+                            label: 'Xem trên bản đồ',
+                            icon: <Navigation size={14} />,
+                            href: `https://www.google.com/maps/search/?api=1&query=${h.latitude},${h.longitude}`,
+                          },
+                          {
+                            label: h.active ? 'Ngưng hoạt động' : 'Mở lại hub',
+                            icon: <Power size={14} />,
+                            tone: h.active ? 'danger' : 'success',
+                            dividerBefore: true,
+                            disabled: toggle.isPending,
+                            onClick: () => toggle.mutate(h),
+                          },
+                        ]}
+                      />
+                    )}
                   </td>
                 </tr>
               ))}
@@ -200,7 +285,7 @@ export default function AdminHubs() {
 
       {viewing && <HubGoodsDialog hub={viewing} onClose={() => setViewing(null)} />}
 
-      {editing && (
+      {!isHubAdmin && editing && (
         <HubDialog
           hub={editing === 'new' ? null : editing}
           onClose={() => setEditing(null)}

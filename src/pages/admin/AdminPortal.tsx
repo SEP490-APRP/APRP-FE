@@ -28,6 +28,7 @@ import {
   ShieldCheck,
   Store,
   Truck,
+  UserCog,
   UserX,
   Wallet,
   Ticket,
@@ -35,6 +36,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import type { AuthUser } from '@/features/auth'
+import { authService, buildSessionUser } from '@/services/auth.service'
 import { useAuth, useChatStore, useNotificationStore } from '@/stores'
 import NotificationDropdown from '@/components/layout/Header/NotificationDropdown'
 import { Button, LinkButton } from '@/components/ui/Button'
@@ -85,6 +87,11 @@ const TABS = {
     icon: UserX,
     page: lazy(() => import('./BadBuyers')),
   },
+  'hub-managers': {
+    name: 'Nhân sự Admin Hub',
+    icon: UserCog,
+    page: lazy(() => import('./AdminHubManagers')),
+  },
   cod: {
     name: 'Đối soát COD Giao hàng',
     icon: Banknote,
@@ -132,7 +139,7 @@ export type AdminTabId = keyof typeof TABS
 const SECTIONS: { title: string; items: AdminTabId[] }[] = [
   { title: 'Tổng quan & Báo cáo', items: ['overview', 'user-report'] },
   { title: 'Kiểm duyệt & Đánh giá', items: ['kyc', 'products', 'disputes', 'reviews'] },
-  { title: 'Thành viên', items: ['shops', 'shippers', 'bad-buyers'] },
+  { title: 'Thành viên', items: ['shops', 'shippers', 'bad-buyers', 'hub-managers'] },
   { title: 'Chiến dịch', items: ['campaigns', 'hubs'] },
   { title: 'Tài chính & Đối soát', items: ['cod', 'wallet', 'vouchers'] },
   { title: 'Truyền thông & CSKH', items: ['news', 'notifications', 'messages'] },
@@ -157,21 +164,24 @@ type AdminPortalProps = {
 }
 
 export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPortalProps) {
-  const { user: storeUser, token } = useAuth()
+  const { user: storeUser, token, setUser, logout } = useAuth()
+  const activeUser = user ?? storeUser
+  const isHubAdmin = activeUser?.role === 'admin' && activeUser.managedHubId != null
   const { unreadTotal, loadConversations, loadUnreadCount, initRealtime } = useChatStore()
   // Số đề xuất chiến dịch mới từ shop, admin mở tab xem rồi thì mất
-  const { count: newProposals } = useNewProposalBadge()
+  const { count: newProposals } = useNewProposalBadge(!isHubAdmin)
   // Số đơn xe tải đã giao tới hub đang chờ xác nhận
   const { count: newArrivals } = useHubArrivalBadge()
   // Số khiếu nại sàn + báo hàng hư chiến dịch chờ xử lý
-  const { count: disputeCount, pendingDamageClaims } = useDisputeBadge()
+  const { count: disputeCount, pendingDamageClaims } = useDisputeBadge(!isHubAdmin)
   // Số thông báo chưa đọc thuộc từng chiến dịch (báo thiếu, lỗi tại hub, xe từ chối...)
   const { totalUnread: unreadCampaignNotis } = useCampaignAlertBadges()
   const campaignAlertCount = newProposals + pendingDamageClaims + unreadCampaignNotis
   const { unreadCount, isOpen: notifOpen, setIsOpen: setNotifOpen } = useNotificationStore()
   const routerNavigate = useNavigate()
   const routerLocation = useLocation()
-  const tab = tabFromUrl(routerLocation.pathname, routerLocation.hash)
+  const urlTab = tabFromUrl(routerLocation.pathname, routerLocation.hash)
+  const tab: AdminTabId = isHubAdmin ? 'hubs' : urlTab
   const [navOpen, setNavOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>(() => {
@@ -182,7 +192,6 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
       return {}
     }
   })
-  const activeUser = user ?? storeUser
 
   const toggleSection = (title: string) => {
     setCollapsedSections((prev) => {
@@ -212,12 +221,41 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
   }, [totalAlerts])
 
   useEffect(() => {
-    if (token) {
+    if (!token) return
+    let cancelled = false
+    authService
+      .getMyInfo()
+      .then((res) => {
+        if (cancelled || !res.result) return
+        const fresh = buildSessionUser(res.result)
+        setUser(fresh)
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return
+        const code = (err as { data?: { code?: number }; response?: { data?: { code?: number } } })?.data?.code
+          ?? (err as { response?: { data?: { code?: number } } })?.response?.data?.code
+        if (code === 1026 || code === 1022) {
+          logout()
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [token, setUser, logout])
+
+  useEffect(() => {
+    if (token && !isHubAdmin) {
       initRealtime(token)
       loadConversations()
       loadUnreadCount()
     }
-  }, [token, initRealtime, loadConversations, loadUnreadCount])
+  }, [token, isHubAdmin, initRealtime, loadConversations, loadUnreadCount])
+
+  useEffect(() => {
+    if (isHubAdmin && urlTab !== 'hubs') {
+      routerNavigate('/admin/hubs', { replace: true })
+    }
+  }, [isHubAdmin, urlTab, routerNavigate])
 
   // Chặn ở UI. Server vẫn phải kiểm tra quyền ở từng API, đây chỉ là lớp hiển thị.
   if (!activeUser || activeUser.role !== 'admin') {
@@ -246,9 +284,13 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
     setNavOpen(false)
   }
 
+  const visibleSections = isHubAdmin
+    ? [{ title: 'Điểm trung chuyển', items: ['hubs'] as AdminTabId[] }]
+    : SECTIONS
+
   const nav = (
     <nav aria-label="Menu quản trị" className="flex flex-col gap-3">
-      {SECTIONS.map((section) => {
+      {visibleSections.map((section) => {
         const isCollapsed = Boolean(collapsedSections[section.title])
         const hasActiveChild = section.items.includes(tab)
         return (
@@ -373,7 +415,11 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-bold">{displayName}</p>
-            <p className="text-caption text-ink-muted">Toàn quyền hệ thống</p>
+            <p className="truncate text-caption text-ink-muted">
+              {isHubAdmin
+                ? `Admin Hub · ${activeUser.managedHubName || `#${activeUser.managedHubId}`}`
+                : 'Toàn quyền hệ thống'}
+            </p>
           </div>
           {onLogout && (
             <Button variant="ghost" size="icon" onClick={onLogout} aria-label="Đăng xuất">

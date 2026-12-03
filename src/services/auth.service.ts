@@ -127,11 +127,15 @@ export function buildSessionUser(userData: UserResponse, fallbackRole?: UserRole
     avatar: userData.logoUrl || userData.avatar,
     shopName: userData.shopName,
     kycStatus,
+    managedHubId: userData.managedHubId ?? null,
+    managedHubName: userData.managedHubName ?? null,
     detail:
       resolvedRole === 'shop'
         ? userData.shopName || 'Chủ gian hàng nông sản'
         : resolvedRole === 'admin'
-          ? 'Quản trị viên hệ thống'
+          ? userData.managedHubId != null
+            ? `Admin Hub · ${userData.managedHubName || `#${userData.managedHubId}`}`
+            : 'Quản trị viên hệ thống'
           : resolvedRole === 'shipper'
             ? 'Đối tác giao vận'
             : 'Thành viên CapNong',
