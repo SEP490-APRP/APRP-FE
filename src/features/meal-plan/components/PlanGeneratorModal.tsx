@@ -169,17 +169,18 @@ export default function PlanGeneratorModal({
 
   // Computed scenarios list: reads from server (suggestedScenarios or scenarios) or provides resilient defaults
   const scenariosList: PlanScenarioOption[] = useMemo(() => {
-    const fromServer = preCheckData?.scenarios || preCheckData?.suggestedScenarios
-    if (fromServer && fromServer.length > 0) {
-      return fromServer
+    if (preCheckData?.scenarios !== undefined || preCheckData?.suggestedScenarios !== undefined) {
+      return preCheckData.scenarios ?? preCheckData.suggestedScenarios ?? []
     }
 
     const parsedBudget = budget ? parseInt(budget.replace(/\D/g, ''), 10) : 500000
     const stdCost = preCheckData?.estimatedStandardCost || 450000
-    const optCost = Math.round(stdCost * (2 / 3))
+    const mealsCount = preferredMeals.length || 3
+    const fallback: PlanScenarioOption[] = []
 
-    return [
-      {
+    if (mealsCount >= 3) {
+      const optCost = Math.round(stdCost * (2 / 3))
+      fallback.push({
         scenarioId: 'OPTIMIZE_MEALS',
         scenarioKey: 'OPTIMIZE_MEALS',
         title: 'Tối ưu 2 bữa chính (Trưa & Tối)',
@@ -188,18 +189,43 @@ export default function PlanGeneratorModal({
         suggestedDays: numDays,
         suggestedBudget: optCost,
         estimatedCost: optCost,
-      },
-      {
+      })
+    } else if (mealsCount === 2) {
+      const mainMeal: MealType = preferredMeals.includes('DINNER')
+        ? 'DINNER'
+        : preferredMeals.includes('LUNCH')
+        ? 'LUNCH'
+        : preferredMeals[0]
+      const optCost = Math.round(stdCost / 2)
+      fallback.push({
+        scenarioId: 'OPTIMIZE_MEALS',
+        scenarioKey: 'OPTIMIZE_MEALS',
+        title: `Tối ưu còn 1 bữa chính (${mainMeal === 'DINNER' ? 'Bữa Tối' : mainMeal === 'LUNCH' ? 'Bữa Trưa' : 'Bữa Sáng'})`,
+        description: `Tập trung 1 bữa chính mỗi ngày trong ${numDays} ngày để vừa ngân sách và tránh dư thừa.`,
+        suggestedMealTypes: [mainMeal],
+        suggestedDays: numDays,
+        suggestedBudget: optCost,
+        estimatedCost: optCost,
+      })
+    }
+
+    if (numDays > 1 && (preCheckData?.hasBudgetWarning || preCheckData?.hasStockShortage)) {
+      const reducedDays = Math.max(1, numDays - 1)
+      const reducedCost = Math.round((stdCost * reducedDays) / numDays)
+      fallback.push({
         scenarioId: 'REDUCE_DAYS',
         scenarioKey: 'REDUCE_DAYS',
-        title: `Rút ngắn còn ${Math.max(2, numDays - 1)} ngày trọn vẹn`,
-        description: `Giữ trọn vẹn các bữa ăn đầy đủ chất nhưng gói gọn trong ${Math.max(2, numDays - 1)} ngày để vừa vặn ngân sách hiện tại.`,
-        suggestedDays: Math.max(2, numDays - 1),
+        title: `Rút ngắn còn ${reducedDays} ngày trọn vẹn`,
+        description: `Giữ trọn vẹn ${mealsCount} bữa/ngày trong ${reducedDays} ngày để vừa vặn ngân sách hiện tại.`,
+        suggestedDays: reducedDays,
         suggestedMealTypes: preferredMeals,
-        suggestedBudget: Math.max(parsedBudget, Math.round(stdCost * 0.7)),
-        estimatedCost: Math.max(parsedBudget, Math.round(stdCost * 0.7)),
-      },
-      {
+        suggestedBudget: Math.max(parsedBudget, reducedCost),
+        estimatedCost: reducedCost,
+      })
+    }
+
+    if (preCheckData?.hasBudgetWarning && !preCheckData?.hasStockShortage) {
+      fallback.push({
         scenarioId: 'REALISTIC_BUDGET',
         scenarioKey: 'REALISTIC_BUDGET',
         title: `Giữ đủ ${numDays} ngày theo chi phí thực tế`,
@@ -208,8 +234,10 @@ export default function PlanGeneratorModal({
         suggestedMealTypes: preferredMeals,
         suggestedBudget: stdCost,
         estimatedCost: stdCost,
-      },
-    ]
+      })
+    }
+
+    return fallback
   }, [preCheckData, budget, numDays, preferredMeals])
 
   const handleApplyScenario = async (sc: PlanScenarioOption) => {
@@ -607,20 +635,21 @@ export default function PlanGeneratorModal({
               </div>
             )}
 
-            {/* 3 AI Suggested Scenarios */}
-            <div className="space-y-3 pt-1">
-              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-700">
-                <Lightbulb size={15} className="text-amber-500" />
-                <span>AI Đề xuất các phương án tối ưu khả thi:</span>
-              </div>
+            {/* AI Suggested Scenarios */}
+            {scenariosList.length > 0 && (
+              <div className="space-y-3 pt-1">
+                <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-700">
+                  <Lightbulb size={15} className="text-amber-500" />
+                  <span>AI Đề xuất các phương án tối ưu khả thi:</span>
+                </div>
 
-              <div className="space-y-3">
-                {scenariosList.map((sc, idx) => {
-                  const key = sc.scenarioKey || sc.scenarioId || `scenario-${idx}`
-                  const isMealOpt = key === 'OPTIMIZE_MEALS'
-                  const isDaysOpt = key === 'REDUCE_DAYS'
-                  const isBudgetOpt = key === 'REALISTIC_BUDGET'
-                  const estCost = sc.estimatedCost || sc.suggestedBudget || sc.adjustedBudget
+                <div className="space-y-3">
+                  {scenariosList.map((sc, idx) => {
+                    const key = sc.scenarioKey || sc.scenarioId || `scenario-${idx}`
+                    const isMealOpt = key === 'OPTIMIZE_MEALS' || key === 'OPTIMIZE_TWO_MEALS'
+                    const isDaysOpt = key === 'REDUCE_DAYS'
+                    const isBudgetOpt = key === 'REALISTIC_BUDGET'
+                    const estCost = sc.estimatedCost || sc.suggestedBudget || sc.adjustedBudget
 
                   return (
                     <div
@@ -668,8 +697,9 @@ export default function PlanGeneratorModal({
                     </div>
                   )
                 })}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Bottom Actions */}
             <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 border-t border-slate-100 pt-4">
