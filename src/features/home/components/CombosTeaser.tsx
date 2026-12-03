@@ -17,6 +17,7 @@ import comboMysteryImg from '@/assets/combo-mystery.jpg'
 import comboGreenImg from '@/assets/combo-green.jpg'
 import comboKitchenImg from '@/assets/combo-kitchen.jpg'
 import comboHotpotImg from '@/assets/combo-hotpot.jpg'
+import { buttonClasses } from '@/components/ui/Button'
 import { cn, formatCurrency } from '@/utils'
 import { mysteryBoxService, comboService } from '@/services'
 import { isMeaningfulComboName, mapComboToCard, mapMysteryBoxToCard } from '@/pages/combos.utils'
@@ -236,7 +237,7 @@ export default function CombosTeaser({ onAdd }: { onAdd?: (id: string | number, 
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
           {/* Mobile: cuộn ngang có snap. Từ sm: lưới 2 cột. */}
           <ul
             aria-label="Các combo nổi bật"
@@ -253,50 +254,71 @@ export default function CombosTeaser({ onAdd }: { onAdd?: (id: string | number, 
             ))}
           </ul>
 
-          {/* Banner: bo góc rounded-2xl đồng đều với từng thẻ combo */}
-          <aside className="relative order-1 flex flex-col justify-between gap-6 overflow-hidden rounded-2xl bg-gradient-to-b from-soil-600 via-[#6e3910] to-[#452008] p-6 text-white shadow-card sm:flex-row lg:order-2 lg:col-span-4 lg:flex-col xl:col-span-3">
-            <div className="relative z-10 flex flex-col gap-4">
-              <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-white/20 bg-white/20 px-3 py-1 text-caption font-bold uppercase tracking-wider">
+          {/* Banner: thiết kế đồng bộ với banner Giải cứu hôm nay */}
+          <aside className="relative order-1 flex flex-col justify-between gap-4 overflow-hidden rounded-2xl bg-gradient-to-b from-soil-600 via-[#6e3910] to-[#452008] p-6 text-white shadow-card sm:flex-row lg:order-2 lg:col-span-4 lg:flex-col xl:col-span-3">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-10 -right-10 h-56 w-56 rounded-full bg-sun-300/10 blur-3xl"
+            />
+
+            <div className="relative z-10 flex flex-col gap-3.5">
+              <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-3 py-1 text-caption font-bold uppercase tracking-wider backdrop-blur-xs">
                 <Sparkles size={13} className="text-sun-300" aria-hidden /> Bí ẩn mỗi ngày
               </span>
-              <h3 className="text-2xl font-extrabold leading-tight sm:text-3xl">
+
+              <h3 className="text-2xl font-extrabold leading-snug tracking-tight">
                 Mở Túi Mù – Đón Bất Ngờ Từ Nhà Vườn
               </h3>
-              <p className="hidden text-sm leading-relaxed text-white/85 sm:block">
-                Mỗi túi là 5kg rau củ quả thu hoạch sớm nhất trong ngày, chọn ngẫu nhiên từ nhà vườn
-                liên kết.
+
+              <p className="text-xs sm:text-sm leading-relaxed text-white/85">
+                Mỗi túi 5kg rau củ quả thu hoạch sớm nhất trong ngày, chọn ngẫu nhiên từ nhà vườn liên kết.
               </p>
-              <p className="rounded-card border border-white/15 bg-black/20 p-3.5">
-                <span className="block text-caption uppercase tracking-wide text-white/80">
-                  Giá trải nghiệm
-                </span>
-                <span className="text-2xl font-black text-sun-300 sm:text-3xl">
-                  {mysteryPrice > 0 ? `Chỉ ${formatCurrency(mysteryPrice)}` : 'Trợ giá giải cứu'}
-                </span>
-                <span className="text-caption text-white/80">/túi 5kg</span>
-              </p>
-              <ul className="flex flex-col gap-2 text-sm text-white/90">
+
+              <div className="rounded-xl border border-white/20 bg-black/20 p-3.5 backdrop-blur-xs flex flex-col gap-1.5 shadow-inner">
+                <div className="flex items-center justify-between gap-2 text-[11px] uppercase tracking-wider text-white/80 font-semibold">
+                  <span className="whitespace-nowrap">Giá trải nghiệm</span>
+                  <span className="whitespace-nowrap text-sun-300 text-[10px] font-bold px-2 py-0.5 rounded-full bg-sun-300/20 border border-sun-300/30">
+                    Túi 5kg chuẩn
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                  <span className="whitespace-nowrap text-2xl font-black text-sun-300 tracking-tight">
+                    {mysteryPrice > 0 ? `Chỉ ${formatCurrency(mysteryPrice)}` : 'Trợ giá giải cứu'}
+                  </span>
+                  <span className="whitespace-nowrap text-caption text-white/80">/túi</span>
+                </div>
+              </div>
+
+              <ul className="flex flex-col gap-2 text-xs sm:text-sm text-white/95">
                 {BENEFITS.map(({ icon: Icon, text }) => (
-                  <li key={text} className="flex items-center gap-2">
+                  <li key={text} className="flex items-center gap-2.5 py-1.5 px-3 rounded-lg bg-white/10 border border-white/10">
                     <Icon size={15} className="shrink-0 text-sun-300" aria-hidden />
-                    {text}
+                    <span className="font-medium">{text}</span>
                   </li>
                 ))}
               </ul>
+
               <Link
                 to="/combo-tui-mu"
-                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-white px-6 text-sm font-bold text-[#6e3910] shadow-md transition-colors hover:bg-[#fff7ed] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-soil-600 sm:w-fit"
+                className={buttonClasses({
+                  variant: 'secondary',
+                  size: 'md',
+                  className: 'w-full justify-center border-0 font-bold shadow-md hover:shadow-lg transition-transform hover:-translate-y-0.5 mt-1 text-center',
+                })}
               >
-                Mở túi mù ngay <ArrowRight size={16} aria-hidden />
+                Mở túi mù ngay <ArrowRight size={15} aria-hidden />
               </Link>
             </div>
-            <img
-              src={mysteryPromoImg}
-              alt="Túi mù nông sản bí ẩn"
-              loading="lazy"
-              decoding="async"
-              className="relative z-10 mx-auto hidden max-h-72 w-auto object-contain drop-shadow-xl sm:block sm:max-w-[45%] lg:max-w-full"
-            />
+
+            <div className="relative z-10 flex flex-1 items-center justify-center pt-2">
+              <img
+                src={mysteryPromoImg}
+                alt="Túi mù nông sản bí ẩn"
+                loading="lazy"
+                decoding="async"
+                className="mx-auto hidden max-h-56 sm:max-h-60 lg:max-h-64 w-full object-contain drop-shadow-2xl transition-transform duration-500 hover:scale-105 sm:block sm:max-w-[45%] lg:max-w-full"
+              />
+            </div>
           </aside>
         </div>
       </div>

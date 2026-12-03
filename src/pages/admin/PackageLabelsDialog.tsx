@@ -2,15 +2,16 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import { QRCodeSVG } from 'qrcode.react'
-import { AlertTriangle, Download, Loader2, QrCode, X } from 'lucide-react'
-import { downloadLabelsPdf, fmtLabelDay, isLocalUrl, savedWebUrl, SHELF_TEXT, toLabels, traceUrl, WEB_URL_KEY } from '@/features/campaign/packageLabels'
+import { Download, Loader2, QrCode, X } from 'lucide-react'
+import { crateKgAt } from '@/features/campaign/crates'
+import { downloadLabelsPdf, fmtLabelDay, savedWebUrl, SHELF_TEXT, toLabels, traceUrl } from '@/features/campaign/packageLabels'
 import { formatKg } from '@/features/campaign/utils'
 import { adminCampaignService, type CampaignResponse } from '@/services'
 import { getErrorMessage } from '@/utils'
 
 /** Xem trước và tải PDF tem QR dán thùng; orderId có giá trị thì chỉ in tem của đơn đó */
 export default function PackageLabelsDialog({ c, orderId, onClose }: { c: CampaignResponse; orderId?: number; onClose: () => void }) {
-  const [webUrl, setWebUrl] = useState(savedWebUrl)
+  const webUrl = savedWebUrl()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   // Máy chủ cấp mã tem cho đơn chưa có rồi trả danh sách thùng cần dán
@@ -32,11 +33,6 @@ export default function PackageLabelsDialog({ c, orderId, onClose }: { c: Campai
     setBusy(true)
     setFailed(false)
     try {
-      try {
-        localStorage.setItem(WEB_URL_KEY, webUrl.trim())
-      } catch {
-        // không lưu được thì thôi
-      }
       await downloadLabelsPdf(labels, webUrl, `Tem_${c.code}${orderId != null && orders[0] ? `_${orders[0].code}` : ''}`)
     } catch {
       setFailed(true)
@@ -71,7 +67,7 @@ export default function PackageLabelsDialog({ c, orderId, onClose }: { c: Campai
                   <div className="min-w-0 flex-1 text-xs text-gray-700">
                     <p className="font-black text-[#326318]">CAPNONG</p>
                     <p className="truncate text-base font-black text-gray-900">{o.recipientName || o.buyerName}</p>
-                    <p className="text-sm font-bold">Thùng {crate}/{crates} · {formatKg(o.crateKg)}</p>
+                    <p className="text-sm font-bold">Thùng {crate}/{crates} · {formatKg(crateKgAt(o, crate))}</p>
                     <p className="truncate">{[o.sourceProductName, o.sourceShopName].filter(Boolean).join(' · ') || o.campaignTitle}</p>
                     <p className="font-bold">{(o.shelfLifeTier && SHELF_TEXT[o.shelfLifeTier]?.label) || 'Bảo quản nơi thoáng mát'}</p>
                     <p>Dùng trước {fmtLabelDay(o.deliverBy)}</p>
@@ -86,17 +82,8 @@ export default function PackageLabelsDialog({ c, orderId, onClose }: { c: Campai
         </div>
 
         <footer className="flex flex-col gap-3 border-t border-gray-100 px-5 py-4">
-          <label className="flex flex-col gap-1 text-xs font-bold text-gray-600">
-            Địa chỉ web in trên mã QR
-            <input value={webUrl} onChange={(e) => setWebUrl(e.target.value)} className="rounded-xl border border-gray-200 px-3 py-2 text-sm font-normal" />
-          </label>
-          {isLocalUrl(webUrl) && (
-            <p className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
-              <AlertTriangle size={14} className="mt-0.5 shrink-0" /> Điện thoại không mở được địa chỉ localhost. Đổi sang địa chỉ web đã đưa lên mạng, hoặc địa chỉ IP của máy này khi thử trong cùng Wi-Fi.
-            </p>
-          )}
           {failed && <p role="alert" className="text-sm font-semibold text-red-600">Chưa tạo được file PDF. Tải lại trang rồi thử lại.</p>}
-          <button type="button" disabled={busy || labels.length === 0 || !webUrl.trim()} onClick={download}
+          <button type="button" disabled={busy || labels.length === 0} onClick={download}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#326318] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">
             {busy ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />} Tải PDF {labels.length || ''} tem để in
           </button>

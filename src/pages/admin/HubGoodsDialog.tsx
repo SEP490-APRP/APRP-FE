@@ -5,6 +5,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { AlertTriangle, Check, CheckCheck, Download, ExternalLink, Loader2, Phone, ScanLine, Warehouse, X } from 'lucide-react'
 import { adminHubService, type DeliveryHub, type PreOrderResponse } from '@/services'
 import { downloadLabelsPdf, isPackageToken, savedWebUrl, toLabels, traceUrl } from '@/features/campaign/packageLabels'
+import { formatCrateBreakdown } from '@/features/campaign/crates'
 import { formatKg, formatVnd, readyLabel } from '@/features/campaign/utils'
 import { hubStateOf, matchesOrder, type HubState } from '@/features/campaign/hubGoods'
 import { globalShowConfirm } from '@/components/common/Popup'
@@ -210,7 +211,7 @@ export default function HubGoodsDialog({ hub, onClose }: { hub: DeliveryHub; onC
                           <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${s.chip}`}>{st === 'onTheWay' && o.status === 'READY' ? readyLabel(o.hubStage, s.label) : s.label}</span>
                         </div>
                         <p className="font-bold text-gray-700">
-                          {o.crateQuantity} thùng × {o.crateKg} kg = {formatKg(o.totalKg)}
+                          {formatCrateBreakdown(o)} = {formatKg(o.totalKg)}
                           {o.originalCrateQuantity != null && o.originalCrateQuantity > o.crateQuantity && (
                             <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
                               gốc {o.originalCrateQuantity} thùng
@@ -267,6 +268,8 @@ export default function HubGoodsDialog({ hub, onClose }: { hub: DeliveryHub; onC
                           {(() => {
                             const issue = o.hubIssueCrates ?? 0
                             const intact = Math.max(0, o.crateQuantity - issue)
+                            const issueKg = issue * o.crateKg
+                            const driverDeduction = Math.round(issueKg * Number(o.unitPrice ?? 0))
                             return (
                               <>
                                 {intact > 0 ? (
@@ -276,13 +279,14 @@ export default function HubGoodsDialog({ hub, onClose }: { hub: DeliveryHub; onC
                                     onClick={async () => {
                                       const agreed = await globalShowConfirm(
                                         `Xác nhận nhận thực tế ${intact} thùng?`,
-                                        `Đơn ${o.code} (${o.recipientName}) bị thiếu/hư ${issue} thùng. Bạn chốt nhận ${intact} thùng nguyên vẹn để shipper đi giao. Tiền cọc tương ứng của ${issue} thùng sẽ được hoàn tự động vào ví của người mua.`,
+                                        `Đơn ${o.code} (${o.recipientName}) bị thiếu/hư ${issue} thùng. Bạn chốt nhận ${intact} thùng nguyên vẹn để shipper đi giao. Tiền cọc tương ứng của ${issue} thùng sẽ được hoàn vào ví người mua và trừ ${formatVnd(driverDeduction)} vào tiền ký quỹ/ví tài xế chở ra hub.`,
                                         {
                                           confirmText: `Nhận ${intact} thùng (trừ ${issue} thùng)`,
                                           warning: true,
                                           details: [
                                             `Thực nhận: ${intact} thùng (${intact * o.crateKg} kg)`,
-                                            `Thiếu / hư: ${issue} thùng`,
+                                            `Thiếu / hư: ${issue} thùng (${issueKg} kg)`,
+                                            `Trừ tiền tài xế chở ra hub: ${formatVnd(driverDeduction)} (${issueKg} kg × ${formatVnd(o.unitPrice ?? 0)}/kg)`,
                                             `Lý do: ${o.hubIssueNote}`,
                                           ],
                                         },
@@ -301,10 +305,15 @@ export default function HubGoodsDialog({ hub, onClose }: { hub: DeliveryHub; onC
                                     onClick={async () => {
                                       const agreed = await globalShowConfirm(
                                         `Huỷ đơn do hư hỏng toàn bộ?`,
-                                        `Đơn ${o.code} (${o.recipientName}) bị hư hỏng / thiếu toàn bộ ${o.crateQuantity} thùng. Đơn sẽ bị huỷ và hoàn trả 100% tiền cọc vào ví người mua.`,
+                                        `Đơn ${o.code} (${o.recipientName}) bị hư hỏng / thiếu toàn bộ ${o.crateQuantity} thùng. Đơn sẽ bị huỷ, hoàn 100% cọc cho người mua và trừ ${formatVnd(driverDeduction)} vào tiền ký quỹ/ví tài xế chở ra hub.`,
                                         {
                                           confirmText: 'Huỷ đơn & hoàn cọc',
                                           warning: true,
+                                          details: [
+                                            `Thiếu / hư: ${o.crateQuantity} thùng (${issueKg} kg)`,
+                                            `Trừ tiền tài xế chở ra hub: ${formatVnd(driverDeduction)} (${issueKg} kg × ${formatVnd(o.unitPrice ?? 0)}/kg)`,
+                                            `Lý do: ${o.hubIssueNote}`,
+                                          ],
                                         },
                                       )
                                       if (agreed) confirmIssue.mutate(o)

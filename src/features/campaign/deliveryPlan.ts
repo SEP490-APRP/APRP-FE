@@ -14,6 +14,30 @@ export interface PlanParams {
   vehicleKg: number
   /** Các nhóm hub (mã hub) đi chung xe; hub không nằm trong nhóm nào thì xe riêng */
   groups?: number[][]
+  /** Tách hàng gấp (2–3 ngày) thành đợt xe đi sớm riêng trước hàng thường */
+  splitUrgentWave?: boolean
+}
+
+export type TripWave = 'URGENT' | 'MIXED' | 'STANDARD'
+
+export function orderUrgencyRank(o: Pick<PreOrderResponse, 'shelfLifeTier' | 'priorityLevel'>): 1 | 2 | 3 {
+  if (o.shelfLifeTier === 'DAYS_2_3' || o.priorityLevel === 'URGENT') return 1
+  if (o.shelfLifeTier === 'DAYS_3_4' || o.priorityLevel === 'HIGH') return 2
+  return 3
+}
+
+export function vehicleWaveOf(stops: VehicleStop[]): TripWave {
+  let hasUrgent = false
+  let hasStandard = false
+  for (const s of stops) {
+    for (const o of s.orders) {
+      if (orderUrgencyRank(o) === 1) hasUrgent = true
+      else hasStandard = true
+    }
+  }
+  if (hasUrgent && hasStandard) return 'MIXED'
+  if (hasUrgent) return 'URGENT'
+  return 'STANDARD'
 }
 
 export const DEFAULT_PLAN_PARAMS: PlanParams = { vehicleKg: 1000 }
@@ -62,6 +86,8 @@ export interface PlanVehicle {
   vehicleKg?: number
   /** Quãng đường ước tính điểm tập kết -> các hub theo thứ tự ghé (km) */
   routeKm: number | null
+  /** Đợt hàng theo độ tươi: URGENT = hàng gấp 2–3 ngày, MIXED = gộp chung, STANDARD = hàng 3–6 ngày */
+  wave?: TripWave
 }
 
 export interface DeliveryPlan {
@@ -117,26 +143,49 @@ export function routeKmOf(site: LatLng | null, hubs: DeliveryHub[]): number | nu
   return Math.round(km * 10) / 10
 }
 
-/** Thứ tự ghé các hub sao cho tổng quãng đường ngắn nhất (nhóm nhỏ nên thử hết các thứ tự) */
+const loadUrgency = (l: HubLoad): 1 | 2 | 3 =>
+  l.orders.reduce<1 | 2 | 3>((best, o) => {
+    const r = orderUrgencyRank(o)
+    return r < best ? r : best
+  }, 3)
+
+/** Thứ tự ghé các hub: ưu tiên hub có hàng sắp hư hơn ghé trước, cùng mức độ thì chọn tổng quãng đường ngắn nhất */
 function bestRoute(loads: HubLoad[], site: LatLng | null): HubLoad[] {
-  if (!site || loads.length < 2) return loads
-  if (loads.length > 6) {
-    // Nhóm lớn: lần lượt đi tới hub gần nhất
-    const left = [...loads]
-    const route: HubLoad[] = []
-    let at = site
-    while (left.length) {
-      left.sort((a, b) => haversineKm(at, hubPoint(a.hub)) - haversineKm(at, hubPoint(b.hub)))
-      const next = left.shift()!
-      route.push(next)
-      at = hubPoint(next.hub)
-    }
-    return route
+  if (loads.length < 2) return loads
+  const tiers = new Map<1 | 2 | 3, HubLoad[]>()
+  for (const l of loads) {
+    const r = loadUrgency(l)
+    if (!tiers.has(r)) tiers.set(r, [])
+    tiers.get(r)!.push(l)
   }
-  const permute = (xs: HubLoad[]): HubLoad[][] =>
-    xs.length < 2 ? [xs] : xs.flatMap((x, i) => permute([...xs.slice(0, i), ...xs.slice(i + 1)]).map((rest) => [x, ...rest]))
-  const length = (xs: HubLoad[]) => routeKmOf(site, xs.map((l) => l.hub)) ?? 0
-  return permute(loads).reduce((best, r) => (length(r) < length(best) ? r : best))
+  const ordered: HubLoad[] = []
+  let at = site
+  for (const r of [1, 2, 3] as const) {
+    const bucket = tiers.get(r)
+    if (!bucket?.length) continue
+    if (!at || bucket.length < 2) {
+      ordered.push(...bucket)
+      if (bucket.length) at = hubPoint(bucket[bucket.length - 1].hub)
+      continue
+    }
+    if (bucket.length > 6) {
+      const left = [...bucket]
+      while (left.length) {
+        left.sort((a, b) => haversineKm(at!, hubPoint(a.hub)) - haversineKm(at!, hubPoint(b.hub)))
+        const next = left.shift()!
+        ordered.push(next)
+        at = hubPoint(next.hub)
+      }
+    } else {
+      const permute = (xs: HubLoad[]): HubLoad[][] =>
+        xs.length < 2 ? [xs] : xs.flatMap((x, i) => permute([...xs.slice(0, i), ...xs.slice(i + 1)]).map((rest) => [x, ...rest]))
+      const length = (xs: HubLoad[]) => routeKmOf(at, xs.map((l) => l.hub)) ?? 0
+      const best = permute(bucket).reduce((a, b) => (length(b) < length(a) ? b : a))
+      ordered.push(...best)
+      at = hubPoint(best[best.length - 1].hub)
+    }
+  }
+  return ordered
 }
 
 /** Chia các hub thành từng đơn vị xếp xe: nhóm gộp trước, hub còn lại đứng riêng; thứ tự theo mã hub nhỏ nhất */
@@ -166,17 +215,16 @@ export function planUnits(loads: HubLoad[], site: LatLng | null, groups: number[
     }))
 }
 
-/**
- * Xếp xe cho từng đơn vị: lần lượt từng hub theo thứ tự ghé, đơn nặng xếp trước, nhét vào xe còn chỗ đầu tiên,
- * hết chỗ thì mở xe mới. Thứ tự xe theo mã hub để số xe không đổi khi lượng hàng giữa các hub thay đổi.
- */
-export function packVehicles(loads: HubLoad[], site: LatLng | null, capacityKg: number, groups: number[][] = []): PlanVehicle[] {
+function packBucket(loads: HubLoad[], site: LatLng | null, capacityKg: number, groups: number[][] = [], offset = 0): PlanVehicle[] {
   const cap = Math.max(1, capacityKg)
   const vehicles: PlanVehicle[] = []
   for (const unit of planUnits(loads, site, groups)) {
     const bins: { stops: VehicleStop[]; kg: number }[] = []
     for (const load of unit.loads) {
-      for (const o of [...load.orders].sort((a, b) => Number(b.totalKg ?? 0) - Number(a.totalKg ?? 0))) {
+      const sortedOrders = [...load.orders].sort(
+        (a, b) => orderUrgencyRank(a) - orderUrgencyRank(b) || Number(b.totalKg ?? 0) - Number(a.totalKg ?? 0),
+      )
+      for (const o of sortedOrders) {
         const w = Number(o.totalKg ?? 0)
         let bin = bins.find((x) => x.kg + w <= cap)
         if (!bin) {
@@ -195,16 +243,50 @@ export function packVehicles(loads: HubLoad[], site: LatLng | null, capacityKg: 
     }
     for (const bin of bins) {
       vehicles.push({
-        key: `xe-${vehicles.length + 1}`,
+        key: `xe-${offset + vehicles.length + 1}`,
         unit: unit.key,
         stops: bin.stops,
         totalKg: bin.kg,
         vehicleKg: cap,
         routeKm: routeKmOf(site, bin.stops.map((s) => s.hub)),
+        wave: vehicleWaveOf(bin.stops),
       })
     }
   }
   return vehicles
+}
+
+const filterLoadsByUrgency = (loads: HubLoad[], urgentOnly: boolean): HubLoad[] =>
+  loads
+    .map((l) => {
+      const orders = l.orders.filter((o) => (orderUrgencyRank(o) === 1) === urgentOnly)
+      return { ...l, orders, totalKg: orders.reduce((s, o) => s + Number(o.totalKg ?? 0), 0) }
+    })
+    .filter((l) => l.orders.length > 0)
+
+/**
+ * Xếp xe cho từng đơn vị: tách đợt hàng gấp (2–3 ngày) lên xe đi trước nếu bật splitUrgentWave,
+ * sau đó mới xếp phần hàng 3–6 ngày. Trong mỗi hub, đơn gấp & nặng xếp trước.
+ */
+export function packVehicles(
+  loads: HubLoad[],
+  site: LatLng | null,
+  capacityKg: number,
+  groups: number[][] = [],
+  splitUrgentWave = true,
+  groupFn?: (subset: HubLoad[]) => number[][],
+): PlanVehicle[] {
+  if (!splitUrgentWave) return packBucket(loads, site, capacityKg, groups, 0)
+  const urgentLoads = filterLoadsByUrgency(loads, true)
+  const standardLoads = filterLoadsByUrgency(loads, false)
+  if (!urgentLoads.length || !standardLoads.length) {
+    return packBucket(loads, site, capacityKg, groups, 0)
+  }
+  const urgentGroups = groupFn ? groupFn(urgentLoads) : groups
+  const standardGroups = groupFn ? groupFn(standardLoads) : groups
+  const v1 = packBucket(urgentLoads, site, capacityKg, urgentGroups, 0)
+  const v2 = packBucket(standardLoads, site, capacityKg, standardGroups, v1.length)
+  return [...v1, ...v2]
 }
 
 /** Lập kế hoạch: overrides ghi đè hub theo mã đơn (admin đổi tay) */
@@ -251,7 +333,7 @@ export function buildDeliveryPlan(
   return {
     hubLoads,
     units: planUnits(hubLoads, site, params.groups),
-    vehicles: packVehicles(hubLoads, site, params.vehicleKg, params.groups),
+    vehicles: packVehicles(hubLoads, site, params.vehicleKg, params.groups, params.splitUrgentWave ?? true),
     totalKg: hubLoads.reduce((s, l) => s + l.totalKg, 0),
     orderCount,
     missingCoords,
@@ -283,12 +365,18 @@ export function composeFleet(
   hubs: DeliveryHub[],
   site: LatLng | null,
   trips: HubTrip[],
-  opts: { vehicleKg: number; replan?: boolean; overrides?: Record<number, number>; group: (loads: HubLoad[]) => number[][] },
+  opts: {
+    vehicleKg: number
+    replan?: boolean
+    overrides?: Record<number, number>
+    group: (loads: HubLoad[]) => number[][]
+    splitUrgentWave?: boolean
+  },
 ): Fleet {
   const kept = trips.filter((t) => t.status !== 'CANCELLED' && (!opts.replan || t.driverId != null))
   const assigned: Record<number, number> = {}
   for (const t of kept) for (const s of t.stops) for (const id of s.orderIds ?? []) if (s.hubId != null) assigned[id] = s.hubId
-  const base = buildDeliveryPlan(orders, hubs, site, { vehicleKg: opts.vehicleKg }, { ...opts.overrides, ...assigned })
+  const base = buildDeliveryPlan(orders, hubs, site, { vehicleKg: opts.vehicleKg, splitUrgentWave: opts.splitUrgentWave }, { ...opts.overrides, ...assigned })
   const byId = new Map(orders.map((o) => [o.preOrderId, o]))
   const emptied: HubTrip[] = []
   const saved: FleetVehicle[] = []
@@ -322,6 +410,7 @@ export function composeFleet(
       totalKg: moved ? Number(t.totalKg) : stops.reduce((sum, s) => sum + s.kg, 0),
       vehicleKg: t.vehicleKg ?? opts.vehicleKg,
       routeKm: sameStops && t.routeKm != null ? t.routeKm : routeKmOf(site, stops.map((s) => s.hub)),
+      wave: vehicleWaveOf(stops),
     })
   }
   const rest = base.hubLoads
@@ -332,7 +421,7 @@ export function composeFleet(
     .filter((l) => l.orders.length > 0)
   const used = new Set([...saved.map((v) => v.tripNo), ...emptied.map((t) => t.tripNo)])
   let next = 1
-  const fresh: FleetVehicle[] = packVehicles(rest, site, opts.vehicleKg, opts.group(rest)).map((v) => {
+  const fresh: FleetVehicle[] = packVehicles(rest, site, opts.vehicleKg, [], opts.splitUrgentWave ?? true, opts.group).map((v) => {
     while (used.has(next)) next++
     used.add(next)
     return { ...v, key: `xe-${next}`, tripNo: next, vehicleKg: opts.vehicleKg }

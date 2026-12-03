@@ -25,6 +25,7 @@ export default function HubPickupDialog({
     hubName: o.hubName,
     crateKg: o.crateKg,
     crates: o.crateQuantity,
+    crateWeights: o.crateWeights,
     loaded: ticked[o.preOrderId] ?? [],
     qrCode: o.qrCode,
   }))

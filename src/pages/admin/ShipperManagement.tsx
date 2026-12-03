@@ -26,6 +26,7 @@ import type { UserResponse } from '@/services'
 import { useAllUsers, useApproveKyc, useFetchUser, useSetUserActive } from '@/features/user'
 import { globalShowAlert, globalShowConfirm } from '@/components/common/Popup'
 import { getErrorMessage, ENV } from '@/utils'
+import CampaignDeliveryMonitor from './CampaignDeliveryMonitor'
 
 type StatusFilter = 'ALL' | 'ACTIVE' | 'PENDING' | 'INACTIVE'
 
@@ -49,6 +50,7 @@ const formatImageUrl = (path?: string | null): string | null => {
 }
 
 const ShipperManagement: React.FC = () => {
+  const [sectionTab, setSectionTab] = useState<'shippers' | 'campaign-delivery'>('shippers')
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL')
   const [selectedShipper, setSelectedShipper] = useState<UserResponse | null>(null)
@@ -210,26 +212,56 @@ const ShipperManagement: React.FC = () => {
   return (
     <div className="flex flex-col gap-6 p-6 animate-in fade-in duration-300">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-[28px] border border-gray-100 shadow-sm">
-        <div>
-          <h1 className="text-2xl font-black text-gray-900 flex items-center gap-3">
-            <Truck className="size-7 text-violet-600" />
-            Quản lý Người giao hàng
-          </h1>
-          <p className="text-xs font-semibold text-gray-400 mt-1">
-            Quản lý đội ngũ đối tác giao hàng, kiểm tra hồ sơ phương tiện và xét duyệt tài khoản
-          </p>
+      <div className="flex flex-col gap-4 bg-white p-6 rounded-[28px] border border-gray-100 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-black text-gray-900 flex items-center gap-3">
+              <Truck className="size-7 text-violet-600" />
+              Quản lý Giao hàng
+            </h1>
+            <p className="text-xs font-semibold text-gray-400 mt-1">
+              Quản lý đội ngũ đối tác giao hàng, hồ sơ phương tiện và theo dõi vận chuyển chiến dịch giải cứu
+            </p>
+          </div>
+          {sectionTab === 'shippers' && (
+            <button
+              type="button"
+              onClick={() => void usersQuery.refetch()}
+              disabled={loading}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-gray-50 text-gray-600 font-bold text-xs hover:bg-gray-100 transition-colors shrink-0"
+            >
+              <RefreshCw className={`size-4 ${loading ? 'animate-spin' : ''}`} />
+              Làm mới
+            </button>
+          )}
         </div>
-        <button
-          type="button"
-          onClick={() => void usersQuery.refetch()}
-          disabled={loading}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-gray-50 text-gray-600 font-bold text-xs hover:bg-gray-100 transition-colors shrink-0"
-        >
-          <RefreshCw className={`size-4 ${loading ? 'animate-spin' : ''}`} />
-          Làm mới
-        </button>
+
+        <div className="flex gap-2 border-t border-gray-100 pt-3">
+          <button
+            type="button"
+            onClick={() => setSectionTab('shippers')}
+            className={`rounded-xl px-4 py-2 text-xs font-black transition-colors ${
+              sectionTab === 'shippers' ? 'bg-violet-600 text-white shadow-xs' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            }`}
+          >
+            Đội ngũ Shipper ({totalCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSectionTab('campaign-delivery')}
+            className={`rounded-xl px-4 py-2 text-xs font-black transition-colors ${
+              sectionTab === 'campaign-delivery' ? 'bg-[#326318] text-white shadow-xs' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            }`}
+          >
+            Giao hàng Chiến dịch
+          </button>
+        </div>
       </div>
+
+      {sectionTab === 'campaign-delivery' ? (
+        <CampaignDeliveryMonitor />
+      ) : (
+        <>
 
       {/* Stat Cards Grid (Exactly matching Image 2) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -846,6 +878,8 @@ const ShipperManagement: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   )
