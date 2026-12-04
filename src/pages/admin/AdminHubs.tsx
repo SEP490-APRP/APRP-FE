@@ -44,7 +44,15 @@ export default function AdminHubs() {
   const [editing, setEditing] = useState<DeliveryHub | 'new' | null>(null)
   /** Hub đang mở xem hàng */
   const [viewing, setViewing] = useState<DeliveryHub | null>(null)
+  const [menuHubId, setMenuHubId] = useState<number | null>(null)
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
+
+  useEffect(() => {
+    if (menuHubId == null) return
+    const close = () => setMenuHubId(null)
+    window.addEventListener('click', close)
+    return () => window.removeEventListener('click', close)
+  }, [menuHubId])
 
   const toggle = useMutation({
     mutationFn: (h: DeliveryHub) =>
@@ -175,7 +183,7 @@ export default function AdminHubs() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {rows.map((h) => (
+              {rows.map((h, idx) => (
                 /* Bấm vào đâu trên hàng cũng mở hàng của hub, trừ cột nút thao tác */
                 <tr key={h.hubId} onClick={() => setViewing(h)} className="cursor-pointer hover:bg-[#f7faf4]">
                   <td className="max-w-[420px] px-4 py-3">

@@ -823,13 +823,20 @@ export function compareVehicleSizes(
     cfg: HubFeeConfig
     overrides?: Record<number, number>
     replan?: boolean
+    splitUrgentWave?: boolean
     /** Sức chở của từng tài xế đang gọi được (đúng bán kính, chưa nhận xe nào) */
     driverCaps: number[]
   },
 ): SizeOption[] {
-  const { orders, hubs, site, trips, cfg, overrides, replan, driverCaps } = input
+  const { orders, hubs, site, trips, cfg, overrides, replan, splitUrgentWave, driverCaps } = input
   const list = sizes.map((kg) => {
-    const fleet = composeFleet(orders, hubs, site, trips, { vehicleKg: kg, replan, overrides, group: (loads) => suggestGroups(loads, site, cfg, kg) })
+    const fleet = composeFleet(orders, hubs, site, trips, {
+      vehicleKg: kg,
+      replan,
+      overrides,
+      splitUrgentWave,
+      group: (loads) => suggestGroups(loads, site, cfg, kg),
+    })
     const f = forecast(orders, fleet, cfg, kg)
     const open = fleet.vehicles.filter((v) => v.trip?.driverId == null)
     return { kg, vehicles: fleet.vehicles.length, tripCost: f.tripCost, profit: f.profit, noDriver: vehiclesWithoutDriver(open.map((v) => v.totalKg), driverCaps), best: false }

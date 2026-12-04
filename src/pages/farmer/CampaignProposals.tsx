@@ -144,12 +144,15 @@ const isoIn = (days: number) => {
  * Shop đề xuất mở chiến dịch giải cứu: soạn đơn, rủ shop lân cận đã xác minh, đủ 200 kg thì gửi CapNong duyệt.
  * Shop khởi xướng không có ưu đãi riêng; khi chiến dịch đăng lời kêu gọi, mọi shop (kể cả không được mời) đăng ký như thường.
  */
-export default function CampaignProposals({ onInfo }: { onInfo?: (msg: string) => void }) {
+export default function CampaignProposals({ onInfo, initialEditing }: { onInfo?: (msg: string) => void; initialEditing?: CampaignProposal | null }) {
   const qc = useQueryClient()
   const mine = useQuery({ queryKey: keys.mine, queryFn: () => campaignProposalService.getMine(), retry: 1 })
   const invites = useQuery({ queryKey: keys.invites, queryFn: () => campaignProposalService.getInvites(), retry: 1 })
   const profile = useShopProfile()
-  const [editing, setEditing] = useState<CampaignProposal | 'new' | null>(null)
+  const [editing, setEditing] = useState<CampaignProposal | 'new' | null>(initialEditing ?? null)
+  useEffect(() => {
+    if (initialEditing) setEditing(initialEditing)
+  }, [initialEditing])
   const [editErrors, setEditErrors] = useState<FieldErrors | undefined>()
   const [inviting, setInviting] = useState<CampaignProposal | null>(null)
   const [pinning, setPinning] = useState(false)
@@ -319,13 +322,18 @@ export default function CampaignProposals({ onInfo }: { onInfo?: (msg: string) =
           }}
         />
       )}
-      {inviting && <NearbyDialog p={inviting} onClose={() => setInviting(null)} onInvited={(n) => { setInviting(null); refresh(); onInfo?.(`Đã gửi lời mời tới ${n} shop.`) }}
+      {inviting && <NearbyDialog p={inviting} onClose={() => setInviting(null)} onInvited={(n) => { refresh(); onInfo?.(`Đã gửi lời mời tới ${n} shop.`) }}
         onSubmitted={() => { setInviting(null); refresh(); onInfo?.('Đã gửi đề xuất. CapNong sẽ xem xét và phản hồi.') }} />}
       {pinning && <PinDialog onClose={() => setPinning(false)} onSaved={() => { setPinning(false); onInfo?.('Đã ghim vị trí vườn.') }} />}
       {viewingAdjustment && (
         <ProposalAdjustmentModal
           proposal={viewingAdjustment}
           onClose={() => setViewingAdjustment(null)}
+          onEditForChanges={(prop) => {
+            setViewingAdjustment(null)
+            setEditErrors(undefined)
+            setEditing(prop)
+          }}
           onAcceptSuccess={() => {
             setViewingAdjustment(null)
             refresh()
@@ -414,9 +422,18 @@ function ProposalCard({ p, onEdit, onInvite, onShowAdjustment, onChanged }: {
       )}
 
       {(p.status === 'NEEDS_CHANGES' || p.status === 'REJECTED') && p.adminNote && (
-        <p className={`mx-5 mb-4 rounded-2xl px-4 py-3 text-sm ${p.status === 'REJECTED' ? 'bg-rose-50 text-rose-800' : 'bg-orange-50 text-orange-900'}`}>
-          <b>CapNong ghi chú:</b> {p.adminNote}
-        </p>
+        <div className={`mx-5 mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3 text-sm ${p.status === 'REJECTED' ? 'bg-rose-50 text-rose-800' : 'bg-orange-50 text-orange-900'}`}>
+          <p className="min-w-0 flex-1"><b>CapNong ghi chú:</b> {p.adminNote}</p>
+          {p.status === 'NEEDS_CHANGES' && onShowAdjustment && (
+            <button
+              type="button"
+              onClick={() => onShowAdjustment(p)}
+              className="shrink-0 rounded-full bg-orange-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-orange-700"
+            >
+              Xem đề nghị & Sửa lại
+            </button>
+          )}
+        </div>
       )}
       {p.status === 'APPROVED' && (
         <ApprovedProposalNotice p={p} onShowAdjustment={onShowAdjustment} />
@@ -907,7 +924,15 @@ function NearbyDialog({ p, onClose, onInvited, onSubmitted }: { p: CampaignPropo
     queryKey: ['campaign-proposals', p.proposalId, 'nearby', radius, sameCategory],
     queryFn: () => campaignProposalService.nearbyShops(p.proposalId, radius, sameCategory),
   })
-  const invite = useMutation({ mutationFn: () => campaignProposalService.invite(p.proposalId, picked, message), onSuccess: () => onInvited(picked.length) })
+  const invite = useMutation({
+    mutationFn: () => campaignProposalService.invite(p.proposalId, picked, message),
+    onSuccess: () => {
+      const count = picked.length
+      setPicked([])
+      q.refetch()
+      onInvited(count)
+    },
+  })
   // Không bắt buộc rủ shop: đủ số kg tối thiểu thì gửi CapNong duyệt ngay từ bước này
   const submit = useMutation({ mutationFn: () => campaignProposalService.submit(p.proposalId), onSuccess: onSubmitted })
   const minKg = Number(p.minSubmitKg || 200)
