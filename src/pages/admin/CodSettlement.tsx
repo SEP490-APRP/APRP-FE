@@ -1,5 +1,5 @@
-import React, { useState } from 'react'
-import { Banknote, Loader2, RefreshCw, AlertCircle, CheckCircle2, Eye, X } from 'lucide-react'
+import React, { useEffect, useMemo, useState } from 'react'
+import { Banknote, Loader2, RefreshCw, AlertCircle, CheckCircle2, Eye, Search, X } from 'lucide-react'
 import {
   CodPendingOrderResponse,
   getCodCollectAmount,
@@ -8,6 +8,7 @@ import {
 import { globalShowAlert, globalShowConfirm } from '@/components/common/Popup'
 import { getErrorMessage } from '@/utils'
 import { type CodAction, useCodAction, useCodPendingOrders } from '@/features/order'
+import { PaginationBar } from '@/features/wallet'
 
 const fmtCur = (n: number) =>
   new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(n)
@@ -65,18 +66,42 @@ function getCodPaymentOptionLabel(option?: string | null): string {
 
 const CodSettlement: React.FC = () => {
   const [detailOrder, setDetailOrder] = useState<CodPendingOrderResponse | null>(null)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [page, setPage] = useState(0)
+  const [pageSize, setPageSize] = useState(8)
 
   const pendingQuery = useCodPendingOrders()
   const codAction = useCodAction()
 
   const orders = pendingQuery.data ?? []
-  // Giống bản cũ: hiện màn tải cả khi bấm "Tải lại" và khi tải lại sau mỗi thao tác.
   const loading = pendingQuery.isFetching
   const error = pendingQuery.isError
     ? getErrorMessage(pendingQuery.error, 'Không thể tải danh sách COD cần đối soát.')
     : null
   const settlingId = codAction.isPending ? codAction.variables.orderId : null
   const fetchPending = () => void pendingQuery.refetch()
+
+  useEffect(() => {
+    setPage(0)
+  }, [searchQuery, pageSize, orders.length])
+
+  const filteredOrders = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    if (!q) return orders
+    const cleanId = q.replace(/^#/, '')
+    return orders.filter(
+      (order) =>
+        String(order.id).includes(cleanId) ||
+        (order.buyer?.fullName ?? order.recipientName ?? '').toLowerCase().includes(q) ||
+        (order.shipper?.fullName ?? '').toLowerCase().includes(q) ||
+        (order.recipientPhone ?? '').toLowerCase().includes(q),
+    )
+  }, [orders, searchQuery])
+
+  const pagedOrders = useMemo(
+    () => filteredOrders.slice(page * pageSize, (page + 1) * pageSize),
+    [filteredOrders, page, pageSize],
+  )
 
   /** Hỏi xác nhận rồi chạy thao tác COD, báo kết quả bằng popup như trước. */
   const runAction = async (
@@ -177,6 +202,23 @@ const CodSettlement: React.FC = () => {
       )}
 
       <div className="bg-white rounded-[32px] border border-gray-100 shadow-sm overflow-hidden">
+        {orders.length > 0 && !loading && (
+          <div className="px-6 py-3.5 bg-gray-50/60 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
+            <div className="relative">
+              <Search className="size-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Tìm mã đơn #..., buyer, shipper, SĐT..."
+                className="pl-8 pr-3 py-1.5 text-xs bg-white border border-gray-200 rounded-xl outline-none focus:border-[#326318] w-64"
+              />
+            </div>
+            <span className="text-xs text-gray-500">
+              Tổng cộng <strong className="text-gray-900 tabular-nums">{filteredOrders.length}</strong> đơn COD chờ xử lý
+            </span>
+          </div>
+        )}
         {loading ? (
           <div className="flex justify-center py-24">
             <Loader2 className="size-10 text-primary animate-spin" />
@@ -188,7 +230,15 @@ const CodSettlement: React.FC = () => {
               Không có đơn COD cần đối soát
             </p>
           </div>
+        ) : pagedOrders.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-16 gap-3 text-center">
+            <Banknote className="size-10 text-gray-200" />
+            <p className="text-sm font-semibold text-gray-400">
+              Không tìm thấy đơn COD phù hợp với từ khóa.
+            </p>
+          </div>
         ) : (
+          <>
           <div className="overflow-x-auto">
             <table className="w-full text-left">
               <thead className="bg-gray-50/50">
@@ -217,7 +267,7 @@ const CodSettlement: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {orders.map((order) => {
+                {pagedOrders.map((order) => {
                   const codAmount = getCodCollectAmount(order)
                   const prepaidAmount = getCodPrepaidAmount(order)
                   const hasRefund = (order.refundAmount ?? 0) > 0
@@ -347,6 +397,17 @@ const CodSettlement: React.FC = () => {
               </tbody>
             </table>
           </div>
+          <div className="px-6 pb-4">
+            <PaginationBar
+              page={page}
+              totalItems={filteredOrders.length}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              itemLabel="đơn COD"
+            />
+          </div>
+          </>
         )}
       </div>
       {detailOrder && (
@@ -374,7 +435,7 @@ const CodSettlement: React.FC = () => {
               </button>
             </div>
 
-            <div className="p-7 overflow-y-auto space-y-6">
+            <div className="p-7 overflow-y-auto scrollbar-modal space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="rounded-3xl bg-gray-50 border border-gray-100 p-4">
                   <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">

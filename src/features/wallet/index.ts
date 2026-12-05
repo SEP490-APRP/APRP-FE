@@ -20,7 +20,12 @@ export { OrderSettlementCard } from './components/OrderSettlementCard'
 export { WalletTransactionList } from './components/WalletTransactionList'
 export { ShipperWalletPanel } from './components/ShipperWalletPanel'
 export { AdminPlatformLedger } from './components/AdminPlatformLedger'
-export { AdminWalletOverview } from './components/AdminWalletOverview'
+export {
+  AdminWalletKpiStrip,
+  AdminWalletOverview,
+  OVERVIEW_PERIODS,
+} from './components/AdminWalletOverview'
+export { PaginationBar } from './components/PaginationBar'
 export { WithdrawDialog } from './components/WithdrawDialog'
 export { MyWithdrawalList } from './components/MyWithdrawalList'
 export { TopupDialog } from './components/TopupDialog'
