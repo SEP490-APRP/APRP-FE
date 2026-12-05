@@ -33,7 +33,7 @@ const SHELF: { id: ShelfLifeTier; label: string }[] = [
   { id: 'DAYS_3_4', label: '3–4 ngày' },
   { id: 'DAYS_5_6', label: '5–6 ngày' },
 ]
-const inputCls = 'w-full rounded-xl border border-gray-200 px-3 py-2 text-sm font-normal'
+const inputCls = 'min-h-[42px] w-full rounded-xl border border-gray-200 px-3 py-2 text-sm font-normal'
 
 /* ─────────────────────────── Mời shop lân cận ─────────────────────────── */
 
@@ -439,13 +439,13 @@ function Shell({ title, subtitle, onClose, children }: { title: string; subtitle
   return createPortal(
     <div className="fixed inset-0 z-[1000] flex items-end justify-center bg-black/50 sm:items-center sm:p-6" onClick={onClose}>
       <div role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
-        <div className="flex items-start justify-between gap-3 border-b border-gray-100 px-5 py-4">
-          <div>
-            <h3 className="text-lg font-black text-gray-900">{title}</h3>
-            {subtitle && <p className="text-xs text-gray-500">{subtitle}</p>}
+        className="flex max-h-[96dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl sm:rounded-3xl sm:pb-0">
+        <div className="flex items-start justify-between gap-3 border-b border-gray-100 px-4 py-3.5 sm:px-5 sm:py-4">
+          <div className="min-w-0">
+            <h3 className="truncate text-lg font-extrabold text-gray-900">{title}</h3>
+            {subtitle && <p className="truncate text-xs text-gray-500">{subtitle}</p>}
           </div>
-          <button type="button" aria-label="Đóng" onClick={onClose} className="rounded-full p-2 hover:bg-gray-100"><X size={18} /></button>
+          <button type="button" aria-label="Đóng" onClick={onClose} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-gray-100"><X size={18} /></button>
         </div>
         {children}
       </div>

@@ -6,6 +6,7 @@ import { STORAGE_KEYS } from '@/utils'
 import { isTokenValid } from '@/utils/jwt'
 import { readJson, readRaw, writeRaw } from './storage'
 import { useChatStore } from './useChatStore'
+import { queryClient } from '@/app/providers/queryClient'
 
 const ROLES: readonly UserRole[] = ['buyer', 'shop', 'shipper', 'admin']
 
@@ -107,6 +108,7 @@ export const useAuthStore = create<AuthState>()(
         user: null,
         token: null,
         login: (next, nextToken) => {
+          queryClient.clear()
           const token = nextToken ?? null
           const user = { ...next, id: next.id != null ? String(next.id) : crypto.randomUUID() }
           set({ user, token }, false, 'auth/login')
@@ -117,6 +119,7 @@ export const useAuthStore = create<AuthState>()(
           } catch {
             // bỏ qua nếu store chưa sẵn sàng
           }
+          queryClient.clear()
           clearAuthStorage()
           set({ user: null, token: null }, false, 'auth/logout')
         },

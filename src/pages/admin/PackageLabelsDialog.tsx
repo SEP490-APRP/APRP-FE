@@ -44,16 +44,16 @@ export default function PackageLabelsDialog({ c, orderId, onClose }: { c: Campai
   return createPortal(
     <div className="fixed inset-0 z-[1000] flex items-end justify-center bg-black/50 sm:items-center sm:p-6" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-labelledby="labels-title" onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
-        <header className="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
-          <div>
-            <h3 id="labels-title" className="flex items-center gap-2 text-lg font-black text-gray-900"><QrCode size={20} className="text-[#326318]" /> Tem QR dán thùng</h3>
+        className="flex max-h-[96dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
+        <header className="flex items-center justify-between gap-3 border-b border-gray-100 px-4 py-3.5 sm:px-5 sm:py-4">
+          <div className="min-w-0">
+            <h3 id="labels-title" className="flex items-center gap-2 text-lg font-extrabold text-gray-900"><QrCode size={20} className="shrink-0 text-[#326318]" /> Tem QR dán thùng</h3>
             <p className="text-xs text-gray-500">{q.isPending ? 'Đang tải…' : `${labels.length} tem · ${orders.length} đơn`}</p>
           </div>
-          <button type="button" aria-label="Đóng" onClick={onClose} className="rounded-full p-2 hover:bg-gray-100"><X size={18} /></button>
+          <button type="button" aria-label="Đóng" onClick={onClose} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-gray-100"><X size={18} /></button>
         </header>
 
-        <div className="flex flex-col gap-3 overflow-y-auto bg-gray-50 p-5">
+        <div className="flex flex-col gap-3 overflow-y-auto bg-gray-50 p-3.5 sm:p-5">
           {q.isError ? (
             <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{getErrorMessage(q.error, 'Chưa tải được danh sách thùng.')}</p>
           ) : q.isPending ? (
@@ -73,7 +73,8 @@ export default function PackageLabelsDialog({ c, orderId, onClose }: { c: Campai
                     <p>Dùng trước {fmtLabelDay(o.deliverBy)}</p>
                   </div>
                   <a href={traceUrl(webUrl, o.qrCode ?? '')} target="_blank" rel="noreferrer" title="Mở trang người quét sẽ thấy" className="shrink-0 self-center">
-                    <QRCodeSVG value={traceUrl(webUrl, o.qrCode ?? '')} size={92} level="M" />
+                    <span className="block sm:hidden"><QRCodeSVG value={traceUrl(webUrl, o.qrCode ?? '')} size={76} level="M" /></span>
+                    <span className="hidden sm:block"><QRCodeSVG value={traceUrl(webUrl, o.qrCode ?? '')} size={92} level="M" /></span>
                   </a>
                 </li>
               ))}
@@ -81,10 +82,10 @@ export default function PackageLabelsDialog({ c, orderId, onClose }: { c: Campai
           )}
         </div>
 
-        <footer className="flex flex-col gap-3 border-t border-gray-100 px-5 py-4">
+        <footer className="flex flex-col gap-3 border-t border-gray-100 px-4 py-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-4">
           {failed && <p role="alert" className="text-sm font-semibold text-red-600">Chưa tạo được file PDF. Tải lại trang rồi thử lại.</p>}
           <button type="button" disabled={busy || labels.length === 0} onClick={download}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#326318] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">
+            className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#326318] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">
             {busy ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />} Tải PDF {labels.length || ''} tem để in
           </button>
         </footer>

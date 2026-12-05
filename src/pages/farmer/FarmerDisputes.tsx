@@ -231,7 +231,7 @@ export default function FarmerDisputes() {
         title="Trung Tâm Trợ Giúp & Khiếu Nại"
         subtitle="Xử lý các yêu cầu trả hàng, hoàn tiền và hòa giải tranh chấp với khách hàng"
         actions={
-          <>
+          <div id="tour-disputes-stats" className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setStatusFilter(statusFilter === 'PENDING' ? 'ALL' : 'PENDING')}
@@ -278,12 +278,12 @@ export default function FarmerDisputes() {
               </span>
               <span className="text-[10px] font-extrabold text-red-700 uppercase tracking-wider">Cờ vi phạm</span>
             </div>
-          </>
+          </div>
         }
       />
 
       {/* Bộ lọc và Tìm kiếm */}
-      <div className="bg-white rounded-lg p-4 sm:p-5 border border-[#e8ece3] shadow-2xs space-y-3.5">
+      <div id="tour-disputes-list" className="bg-white rounded-lg p-4 sm:p-5 border border-[#e8ece3] shadow-2xs space-y-3.5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           {/* Thanh tìm kiếm */}
           <div className="relative flex-1 max-w-md">

@@ -294,7 +294,7 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
               onClick={handleReady}
               disabled={isProcessing}
               className="w-full py-3 rounded-2xl font-black text-sm
-                bg-purple-500 text-white hover:bg-purple-600 transition-all
+                bg-[#326318] text-white hover:bg-[#254b12] transition-all
                 disabled:opacity-40"
             >
               {readyMutation.isPending ? (

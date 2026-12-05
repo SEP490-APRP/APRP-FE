@@ -9,10 +9,12 @@ export const cartKeys = {
 
 export function useMyCart() {
   const token = useAuthStore((s) => s.token)
+  const user = useAuthStore((s) => s.user)
+  const isNonBuyerAdmin = user?.role === 'admin'
   return useQuery({
     queryKey: cartKeys.all,
     queryFn: () => cartService.getMyCart(),
-    enabled: !!token,
+    enabled: !!token && !isNonBuyerAdmin,
   })
 }
 

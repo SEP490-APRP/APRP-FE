@@ -159,7 +159,7 @@ export default function HubDeliverySection({
                 ))}
                 {waiting.length > 0 && (
                   <button type="button" disabled={notify.isPending || targets.length === 0} onClick={() => notify.mutate({ hubId: h.id, name: h.name, ids: targets })}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-sky-600 px-3 py-1.5 text-xs font-bold text-sky-700 hover:bg-sky-50 disabled:opacity-40">
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-sky-600 px-3 py-1.5 text-xs font-bold text-sky-700 hover:bg-sky-50 disabled:opacity-40">
                     <BellRing size={14} /> Nhắc {targets.length} shipper
                   </button>
                 )}
@@ -184,13 +184,13 @@ export default function HubDeliverySection({
                           </span>
                           {state === 'failed' && (
                             <button type="button" disabled={retry.isPending || c.status !== 'FULFILLING'} onClick={() => retry.mutate(o)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-amber-300 px-2.5 py-1 font-bold text-amber-800 hover:bg-amber-50 disabled:opacity-40">
+                              className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-amber-300 px-3 py-1.5 font-bold text-amber-800 hover:bg-amber-50 disabled:opacity-40 sm:min-h-0 sm:rounded-lg sm:py-1">
                               {retry.isPending && retry.variables?.preOrderId === o.preOrderId ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />} Giao lại
                             </button>
                           )}
                           {state === 'waiting' && (
                             <button type="button" aria-expanded={contact} onClick={() => setContactOf(contact ? null : o.preOrderId)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-gray-300 px-2.5 py-1 font-bold text-gray-700 hover:border-[#326318]">
+                              className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-gray-300 px-3 py-1.5 font-bold text-gray-700 hover:border-[#326318] sm:min-h-0 sm:rounded-lg sm:py-1">
                               <Phone size={13} /> {o.shipperId ? 'Đổi shipper' : 'Gọi & gắn shipper'}
                             </button>
                           )}
@@ -214,7 +214,7 @@ export default function HubDeliverySection({
                                       })
                                       if (agreed) assign.mutate({ o, shipperId: d.id, name: d.name })
                                     }}
-                                    className="inline-flex items-center gap-1 rounded-lg bg-[#326318] px-2.5 py-1.5 font-bold text-white disabled:opacity-40">
+                                    className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-[#326318] px-3 py-1.5 font-bold text-white disabled:opacity-40 sm:min-h-0 sm:rounded-lg">
                                     <UserCheck size={13} /> Đã xác nhận, gắn
                                   </button>
                                 </span>

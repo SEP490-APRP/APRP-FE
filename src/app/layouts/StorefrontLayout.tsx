@@ -37,18 +37,20 @@ export default function StorefrontLayout() {
   const navigate = useNavigate()
   const { user, token, logout, setUser } = useAuth()
   const { initRealtime, loadConversations, loadUnreadCount } = useChatStore()
+  const isSubAdmin =
+    user?.role === 'admin' && (user.managedHubId != null || user.managedCampaignId != null)
 
   // Tự động claim mã tiếp thị liên kết đang chờ (pending) sau khi đăng nhập
   useReferralClaim()
 
-  // Đồng bộ kết nối WebSocket và tin nhắn chưa đọc cho người dùng trên Storefront
+  // Đồng bộ kết nối WebSocket và tin nhắn chưa đọc cho người dùng trên Storefront (chặn với nhân sự vận hành)
   useEffect(() => {
-    if (user && token) {
+    if (user && token && !isSubAdmin) {
       initRealtime(token)
       loadConversations()
       loadUnreadCount()
     }
-  }, [user?.id, token, initRealtime, loadConversations, loadUnreadCount])
+  }, [user?.id, isSubAdmin, token, initRealtime, loadConversations, loadUnreadCount])
 
   // Đồng bộ ảnh đại diện từ backend nếu session chưa có avatar
   useEffect(() => {

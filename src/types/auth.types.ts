@@ -12,6 +12,13 @@ export interface AuthUser {
   detail?: string
   shopName?: string
   kycStatus?: 'APPROVED' | 'PENDING' | 'REJECTED'
+  /** Khác null = Admin khu vực / trực Hub; null/undefined = Admin tổng hoặc role khác */
+  managedHubId?: number | null
+  managedHubName?: string | null
+  /** Khác null = Admin phụ trách vận hành 1 chiến dịch giải cứu */
+  managedCampaignId?: number | null
+  managedCampaignCode?: string | null
+  managedCampaignTitle?: string | null
 }
 
 /** User đang đăng nhập: luôn có id (bản cũ lưu user không có id). */

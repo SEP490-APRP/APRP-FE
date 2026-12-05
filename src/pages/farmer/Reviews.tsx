@@ -175,18 +175,21 @@ export default function Reviews({
       />
 
       {/* 3. Toolbar Tìm Kiếm & Bộ Lọc */}
-      <ReviewFilterToolbar
-        searchKeyword={searchKeyword}
-        onSearchChange={setSearchKeyword}
-        sortBy={sortBy}
-        onSortChange={setSortBy}
-        selectedFilter={selectedFilter}
-        onFilterChange={setSelectedFilter}
-        totalReviews={totalReviews}
-        unrepliedCount={unrepliedCount}
-      />
+      <div id="tour-reviews-toolbar">
+        <ReviewFilterToolbar
+          searchKeyword={searchKeyword}
+          onSearchChange={setSearchKeyword}
+          sortBy={sortBy}
+          onSortChange={setSortBy}
+          selectedFilter={selectedFilter}
+          onFilterChange={setSelectedFilter}
+          totalReviews={totalReviews}
+          unrepliedCount={unrepliedCount}
+        />
+      </div>
 
       {/* 4. Danh Sách Thẻ Đánh Giá */}
+      <div id="tour-reviews-list">
       {isLoading ? (
         <div className="flex flex-col items-center justify-center py-16 bg-white rounded-xl border border-[#e8ece3] gap-2">
           <Loader2 className="size-6 text-[#326318] animate-spin" />
@@ -272,6 +275,7 @@ export default function Reviews({
           )}
         </div>
       )}
+      </div>
 
       {/* 5. Modal Lightbox Phóng To Ảnh */}
       <ReviewImageLightbox

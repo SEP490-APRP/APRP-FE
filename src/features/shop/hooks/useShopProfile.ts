@@ -4,12 +4,15 @@ import { useAuthStore } from '@/stores'
 import type { UserResponse } from '@/services/user.types'
 
 export const shopProfileKeys = {
-  me: ['users', 'me'] as const,
+  all: ['users', 'me'] as const,
+  me: (userId?: string | number | null) => ['users', 'me', userId ?? 'anon'] as const,
 }
 
 export function useShopProfile() {
+  const userId = useAuthStore((s) => s.user?.id)
   return useQuery({
-    queryKey: shopProfileKeys.me,
+    queryKey: shopProfileKeys.me(userId),
+    enabled: !!userId,
     queryFn: async () => {
       try {
         const res = await authService.getMyInfo()
@@ -31,8 +34,9 @@ export function useUpdateShopProfile() {
       return res.result
     },
     onSuccess: (updated) => {
-      queryClient.setQueryData(shopProfileKeys.me, updated)
-      queryClient.invalidateQueries({ queryKey: shopProfileKeys.me })
+      const userId = useAuthStore.getState().user?.id
+      queryClient.setQueryData(shopProfileKeys.me(userId), updated)
+      queryClient.invalidateQueries({ queryKey: shopProfileKeys.all })
       if (updated) {
         const currentUser = useAuthStore.getState().user
         if (currentUser) {

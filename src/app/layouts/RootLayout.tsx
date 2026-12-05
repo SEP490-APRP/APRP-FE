@@ -32,16 +32,19 @@ export default function RootLayout() {
   const { connectRealtime, disconnectRealtime, fetchNotifications, fetchUnreadCount } =
     useNotificationStore()
 
+  const isSubAdmin =
+    user?.role === 'admin' && (user.managedHubId != null || user.managedCampaignId != null)
+
   // 0. Kết nối WebSocket Notification và tải thông báo ban đầu
   useEffect(() => {
     if (user?.id) {
-      connectRealtime(user.id, token ?? undefined)
+      connectRealtime(user.id, token ?? undefined, { role: user.role, isSubAdmin })
       fetchNotifications()
       fetchUnreadCount()
     } else {
       disconnectRealtime()
     }
-  }, [user?.id, token, connectRealtime, disconnectRealtime, fetchNotifications, fetchUnreadCount])
+  }, [user?.id, user?.role, isSubAdmin, token, connectRealtime, disconnectRealtime, fetchNotifications, fetchUnreadCount])
 
   // 1. Tự động chuyển hướng mượt mà nếu người dùng truy cập link cũ có dấu # hoặc hash thay đổi
   useEffect(() => {
@@ -98,8 +101,8 @@ export default function RootLayout() {
       <Suspense fallback={<PageLoading />}>
         <Outlet />
       </Suspense>
-      {/* Trợ lý AI Copilot xuất hiện trên toàn bộ phân hệ người dùng (Khách mua, Nhà vườn, Shipper) */}
-      <ChatbotFloatingWidget />
+      {/* Trợ lý AI Copilot xuất hiện trên các phân hệ có quyền (ẩn với nhân sự vận hành Hub / Chiến dịch để không che nút thao tác trên mobile) */}
+      {!isSubAdmin && <ChatbotFloatingWidget />}
     </div>
   )
 }

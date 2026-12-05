@@ -264,16 +264,14 @@ export default function AuthPage({
             : 'Đăng nhập thành công! Đang chuyển hướng...',
     )
 
-    setTimeout(() => {
-      if (onLoginSuccess) {
-        onLoginSuccess(sessionUser)
-      } else {
-        if (mappedRole === 'admin') navigate('/admin')
-        else if (mappedRole === 'shop') navigate('/shop')
-        else if (mappedRole === 'shipper') navigate('/shipper')
-        else navigate('/')
-      }
-    }, 500)
+    if (onLoginSuccess) {
+      onLoginSuccess(sessionUser)
+    } else {
+      if (mappedRole === 'admin') navigate('/admin', { replace: true })
+      else if (mappedRole === 'shop') navigate('/shop', { replace: true })
+      else if (mappedRole === 'shipper') navigate('/shipper', { replace: true })
+      else navigate('/', { replace: true })
+    }
   }
 
   // Google OAuth2 Login

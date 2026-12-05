@@ -3,7 +3,7 @@ import { ChatWorkspace } from '@/components/chat/core'
 
 export const FarmerMessages: React.FC = () => {
   return (
-    <div className="h-full w-full flex-1 flex flex-col min-h-0 overflow-hidden">
+    <div id="tour-messages-workspace" className="h-full w-full flex-1 flex flex-col min-h-0 overflow-hidden">
       <ChatWorkspace
         currentUserRole="SHOP"
         canModerateAnyMessage={false}

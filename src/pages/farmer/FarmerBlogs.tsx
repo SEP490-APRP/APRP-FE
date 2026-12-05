@@ -82,6 +82,7 @@ export const FarmerBlogs: React.FC<FarmerBlogsProps> = ({ onInfo }) => {
         subtitle="Chia sẻ quá trình canh tác, nhật ký mùa vụ và kết nối tình cảm với hàng ngàn khách mua"
         actions={
           <button
+            id="tour-blogs-create-btn"
             type="button"
             onClick={handleOpenCreate}
             className="px-4 py-2 rounded-lg bg-[#2b5619] hover:bg-[#1f3f12] text-white font-bold text-xs shadow-2xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0"
@@ -93,29 +94,33 @@ export const FarmerBlogs: React.FC<FarmerBlogsProps> = ({ onInfo }) => {
       />
 
       {/* 2. Thống kê */}
-      <BlogStatsCards
-        totalBlogs={myBlogs.length}
-        totalViews={totalViews}
-        totalLikes={totalLikes}
-        totalComments={totalComments}
-      />
+      <div id="tour-blogs-stats">
+        <BlogStatsCards
+          totalBlogs={myBlogs.length}
+          totalViews={totalViews}
+          totalLikes={totalLikes}
+          totalComments={totalComments}
+        />
+      </div>
 
       {/* 3. Thanh tìm kiếm & lọc danh mục */}
-      <BlogFilterBar
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        selectedCategory={selectedCategory}
-        onCategoryChange={setSelectedCategory}
-      />
+      <div id="tour-blogs-list" className="space-y-4">
+        <BlogFilterBar
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          selectedCategory={selectedCategory}
+          onCategoryChange={setSelectedCategory}
+        />
 
-      {/* 4. Bảng danh sách bài viết */}
-      <BlogTable
-        blogs={filteredBlogs}
-        isLoading={isLoading}
-        onEdit={handleOpenEdit}
-        onDelete={handleDelete}
-        onOpenCreate={handleOpenCreate}
-      />
+        {/* 4. Bảng danh sách bài viết */}
+        <BlogTable
+          blogs={filteredBlogs}
+          isLoading={isLoading}
+          onEdit={handleOpenEdit}
+          onDelete={handleDelete}
+          onOpenCreate={handleOpenCreate}
+        />
+      </div>
 
       {/* 5. Modal Soạn thảo / Chỉnh sửa bài viết */}
       <BlogEditorModal
