@@ -54,6 +54,15 @@ const BACKEND_ERROR_CODE_MAP: Record<number, string> = {
 
   // Khiếu nại & Cờ rủi ro (Series 17000)
   17015: 'Không tìm thấy cờ rủi ro vi phạm',
+
+  // Điểm trung chuyển & Admin con (Series 18000)
+  18077: 'Tài khoản của bạn chỉ có quyền quản lý điểm trung chuyển được phân công',
+  18078: 'Không tìm thấy tài khoản quản lý điểm trung chuyển',
+  18079: 'Điểm trung chuyển này đã ngưng hoạt động, không thể gán tài khoản mới',
+  18080: 'Tài khoản của bạn chỉ có quyền quản lý chiến dịch được phân công',
+  18081: 'Thao tác này chỉ dành cho Admin tổng của hệ thống',
+  18082: 'Hãy khoá tài khoản hoặc chờ chiến dịch kết thúc / hub ngưng hoạt động trước khi xoá',
+  18083: 'Tài khoản này đang gắn dữ liệu nghiệp vụ khác nên không thể xoá hẳn; hãy dùng chức năng Khoá tài khoản',
 }
 
 /**

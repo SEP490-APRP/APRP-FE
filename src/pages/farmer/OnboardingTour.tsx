@@ -1,16 +1,16 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronRight, X, Sparkles, BookOpen } from 'lucide-react'
+import { ChevronLeft, ChevronRight, X, Sparkles, BookOpen } from 'lucide-react'
 
 interface DetailStep {
   label: string
   description: string
   targetId?: string
-  /** Chỉ highlight phần tử con đầu tiên trong tbody */
+  /** Chỉ highlight phần tử con đầu tiên trong container */
   firstChildOnly?: boolean
-  /** Giới hạn highlight chỉ lấy phần header (60px đầu) của container lớn */
+  /** Giới hạn highlight chỉ lấy phần header (64px đầu) của container lớn */
   headerOnly?: boolean
-  /** false = bao hết toàn bộ element, không giới hạn chiều cao */
+  /** true = giới hạn chiều cao highlight tối đa 160px */
   clampHeight?: boolean
   /** Thêm padding extra (px) vào 4 cạnh highlight */
   extraPad?: number
@@ -30,30 +30,30 @@ const TOUR_STEPS: SidebarStep[] = [
     routePath: 'overview',
     title: '📊 Tổng quan',
     description:
-      'Đây là trang chủ của bạn. Xem doanh thu, đơn hàng mới và các thống kê quan trọng tại đây.',
+      'Trang điều hành chính của gian hàng: nắm nhanh đơn cần xử lý, tồn kho nông sản, Combo/Túi mù, đánh giá và dòng tiền thực tế.',
     details: [
       {
-        label: '📈 Thẻ thống kê',
+        label: '📈 4 chỉ số vận hành nhanh',
         description:
-          'Các ô số liệu ở đầu trang cho bạn thấy tổng đơn hàng, sản phẩm đang bán, túi mù và điểm chất lượng shop. Nhìn vào đây mỗi sáng để nắm tình hình nhanh nhất!',
+          'Hiển thị số đơn cần xử lý, nông sản đang mở bán, tổng Combo & Túi mù đang chạy và điểm đánh giá trung bình từ khách mua.',
         targetId: 'tour-overview-stats',
       },
       {
-        label: '📦 Bảng sản phẩm',
+        label: '📦 Quản lý nhanh sản phẩm',
         description:
-          'Phần giữa trang liệt kê nhanh các sản phẩm và túi mù của bạn. Bấm vào tab "Nông Sản", "Combo" hoặc "Túi Mù" để chuyển loại xem.',
+          'Xem nhanh danh sách Nông Sản, Combo và Túi Mù ngay tại trang chủ; bấm "+ Đăng Bán Nông Sản Mới" để tạo sản phẩm mới tức thì.',
         targetId: 'tour-overview-products',
       },
       {
-        label: '🛒 Đơn hàng gần đây',
+        label: '🛒 Đơn hàng mới nhất',
         description:
-          'Cột bên phải hiển thị 5 đơn hàng mới nhất. Bấm "Xem Tất Cả Đơn Hàng" để vào trang quản lý đơn hàng đầy đủ.',
+          'Theo dõi các đơn hàng mới phát sinh, xác nhận nhanh hoặc mở nhanh yêu cầu trả hàng, và bấm "Xem Tất Cả Đơn Hàng" để vào danh sách đầy đủ.',
         targetId: 'tour-overview-orders',
       },
       {
-        label: '💳 Chi tiết tài chính',
+        label: '💳 Tổng quan tài chính gian hàng',
         description:
-          'Theo dõi 3 chỉ số quan trọng: Số dư khả dụng (sẵn sàng rút), Đang chờ quyết toán (đơn đang giao) và Doanh thu tháng. Bấm "Xem ví tiền ›" để tạo yêu cầu rút tiền về ngân hàng.',
+          'Gồm 3 chỉ số tính từ đơn hàng thực tế: Doanh Thu Đã Hoàn Thành, Tiền Sắp Về Ví (đơn đang xử lý/giao) và Tổng Giá Trị Đơn Hàng. Bấm "Chi tiết ví & rút tiền" để vào Ví tiền.',
         targetId: 'tour-overview-finance-cards',
         clampHeight: false,
         extraPad: 6,
@@ -65,26 +65,26 @@ const TOUR_STEPS: SidebarStep[] = [
     routePath: 'revenue-report',
     title: '📈 Báo cáo doanh thu',
     description:
-      'Theo dõi chi tiết dòng tiền, số lượng nông sản đã giải cứu và hiệu quả kinh doanh của nhà vườn theo từng chu kỳ.',
+      'Theo dõi doanh số bán hàng thực tế, số đơn hoàn thành, điểm đánh giá và sản lượng nông sản đã giải cứu theo từng giai đoạn.',
     details: [
       {
-        label: '📅 Bộ lọc thời gian',
+        label: '📅 Bộ lọc chu kỳ',
         description:
-          'Chuyển đổi linh hoạt giữa các mốc: "Tuần Này", "Tháng Này" hoặc "6 Tháng" để xem xu hướng tăng trưởng doanh thu theo thời gian.',
+          'Chuyển nhanh giữa "Tuần Này", "Tháng Này" và "6 Tháng" để so sánh xu hướng doanh thu theo từng khung thời gian.',
         targetId: 'tour-revenue-filter',
         extraPad: 4,
       },
       {
         label: '📊 Chỉ số hiệu quả kinh doanh',
         description:
-          'Bốn thẻ số liệu đo lường trọng yếu: Tổng doanh thu, Số đơn hoàn thành, Điểm đánh giá shop và Khối lượng nông sản đã được giải cứu thành công.',
+          '4 thẻ đo lường trọng tâm: Doanh thu, Đơn hoàn thành, Đánh giá Shop và khối lượng nông sản giải cứu (kg).',
         targetId: 'tour-revenue-stats',
         extraPad: 6,
       },
       {
-        label: '📈 Biểu đồ doanh số theo ngày',
+        label: '📈 Biểu đồ doanh số',
         description:
-          'Trực quan hóa doanh số thu được theo từng ngày trong tuần. Rê chuột vào từng cột để xem chi tiết số tiền bán được trong ngày đó.',
+          'Trực quan hóa doanh thu thực tế theo ngày/tháng. Rê chuột vào từng cột để xem số liệu chi tiết.',
         targetId: 'tour-revenue-chart',
         extraPad: 6,
       },
@@ -93,41 +93,43 @@ const TOUR_STEPS: SidebarStep[] = [
   {
     sidebarItemId: 'sidebar-item-products',
     routePath: 'products',
-    title: ' Sản phẩm',
+    title: '📦 Sản phẩm',
     description:
-      'Quản lý toàn bộ nông sản thu hoạch, đăng bán sản phẩm mới và tạo các túi mù giải cứu.',
+      'Quản lý kho nông sản tươi, tạo Combo vùng miền và đóng gói Túi Mù giải cứu đồng bộ tồn kho tự động.',
     details: [
       {
-        label: 'Tạo Túi Mù',
+        label: '🌱 Đăng bán nông sản tươi',
         description:
-          'Bấm nút này để đóng gói các loại nông sản giải cứu thành các túi mù với giá ưu đãi. Đây là tính năng đặc biệt giúp tiêu thụ nhanh nông sản thu hoạch!',
-        targetId: 'tour-products-blindbox-btn',
-        extraPad: 4,
-      },
-      {
-        label: 'Đăng bán nông sản mới',
-        description:
-          'Bấm nút xanh này để đăng bán từng loại nông sản riêng lẻ. Điền thông tin giá, sản lượng và chứng nhận để quản trị viên duyệt nhanh nhất.',
+          'Nhập thông tin theo đơn vị chuẩn kg, hạn sử dụng từ hôm nay trở đi, có thể dùng "AI gợi ý mô tả" và tải tối đa 8 ảnh nông sản thực tế để hệ thống kiểm duyệt tự động. Sản phẩm mới sẽ ở trạng thái "Chờ duyệt" để Admin phê duyệt mở bán.',
         targetId: 'tour-products-add-btn',
         extraPad: 4,
       },
       {
-        label: 'Tab Nông Sản / Túi Mù',
+        label: '🧺 Tạo Combo Nông Sản',
         description:
-          'Bấm vào các tab ở đầu trang để chuyển giữa danh sách nông sản, combo và túi mù. Mỗi tab có bộ lọc riêng phù hợp.',
+          'Gộp nhiều nông sản đang mở bán thành gói Combo gắn theo 4 vùng miền (Miền Bắc, Miền Trung, Miền Nam, Miền Tây). Tạo xong mở bán ngay và tự động trừ kho nguyên liệu gốc.',
+        targetId: 'tour-products-combo-btn',
+        extraPad: 4,
+      },
+      {
+        label: '🎁 Tạo & Sửa Túi Mù',
+        description:
+          'Đóng gói Túi Mù giá ưu đãi với công cụ tự tính tổng giá thị trường, cảnh báo mức tiết kiệm và cho phép chỉnh sửa sản phẩm/số lượng sau khi tạo.',
+        targetId: 'tour-products-blindbox-btn',
+        extraPad: 4,
+      },
+      {
+        label: '🔍 Bộ lọc 2 tầng & Danh mục',
+        description:
+          'Tầng trên chuyển giữa Tất Cả, Nông Sản Tươi, Combo Món và Túi Mù. Tầng dưới lọc theo trạng thái (Đang bán, Chờ duyệt, Từ chối, Tạm dừng), tìm kiếm tên và chọn danh mục.',
         targetId: 'tour-products-tabs',
       },
       {
-        label: ' Tìm kiếm & Lọc',
+        label: '✏️ Danh sách & Quy tắc duyệt lại',
         description:
-          'Dùng ô tìm kiếm để tìm theo tên hoặc ID. Dùng bộ lọc danh mục và trạng thái để thu hẹp kết quả. Có thể lọc "Chờ duyệt" để xem sản phẩm đang chờ Admin phê duyệt.',
-        targetId: 'tour-products-filter-bar',
-      },
-      {
-        label: '✏️ Thao tác sản phẩm',
-        description:
-          'Mỗi dòng có 3 nút: ✏️ Chỉnh sửa thông tin, 👁️ Ẩn/Hiện sản phẩm, 🗑️ Xóa. Lưu ý: sản phẩm mới đăng sẽ ở trạng thái "Chờ duyệt" cho đến khi Admin phê duyệt.',
-        targetId: 'tour-products-action-btns',
+          'Mỗi mặt hàng hỗ trợ Sửa, Tạm dừng/Mở lại hoặc Xóa. Lưu ý: sửa tên hoặc đổi ảnh đại diện sản phẩm đang bán sẽ chuyển về "Chờ duyệt" và tự tạm ngưng các Combo/Túi mù đang chứa sản phẩm đó.',
+        targetId: 'tour-products-list',
+        firstChildOnly: true,
       },
     ],
   },
@@ -136,26 +138,66 @@ const TOUR_STEPS: SidebarStep[] = [
     routePath: 'orders',
     title: '🛒 Đơn hàng',
     description:
-      'Xem và xử lý các đơn hàng từ khách mua. Nhớ xác nhận đơn hàng sớm để khách không phải chờ lâu nhé!',
+      'Xử lý đơn hàng theo quy trình 3 bước chuẩn: Xác nhận đơn → Đóng gói & dán mã túi → Báo Sẵn sàng giao cho Shipper.',
     details: [
       {
-        label: '📋 Tab trạng thái đơn hàng',
+        label: '📋 8 tab trạng thái & Xuất Excel',
         description:
-          'Các tab ở đầu giúp lọc đơn theo trạng thái: Chờ xác nhận, Đang chuẩn bị, Đang giao, Đã giao, Đã hủy. Số trong ngoặc là số đơn đang ở trạng thái đó.',
+          'Lọc theo Chờ xác nhận, Đang chuẩn bị, Sẵn sàng giao, Đang giao, Đã giao, Hoàn về/Thất bại và Đã hủy (hệ thống tự ẩn đơn khách chưa thanh toán PayOS). Hỗ trợ tìm theo mã đơn/SĐT và xuất báo cáo Excel.',
         targetId: 'tour-orders-tabs',
       },
       {
-        label: '✅ Xác nhận & xử lý đơn',
+        label: '✅ Xác nhận, Đóng gói & Hoàn về',
         description:
-          'Khi có đơn mới (màu vàng "Chờ xác nhận"), bấm nút "Chuẩn bị hàng" để xác nhận và bắt đầu đóng gói. Sau khi đóng gói xong, shipper sẽ đến lấy hàng.',
-        targetId: 'tour-orders-first-card',
-        clampHeight: false,
+          'Đơn "Chờ xác nhận" bấm "Xác Nhận Đơn Hàng" để chuyển sang "Đang chuẩn bị", ghi mã đối soát #ORD-... lên túi rồi bấm "Sẵn sàng giao" để điều phối Shipper. Khi có hàng hoàn về shop, bấm xác nhận đã nhận để hoàn kho.',
+        targetId: 'tour-orders-list',
+        firstChildOnly: true,
+      },
+    ],
+  },
+  {
+    sidebarItemId: 'sidebar-item-campaigns',
+    routePath: 'campaigns',
+    title: '🔥 Chiến dịch giải cứu',
+    description:
+      'Tham gia các đợt thu mua giải cứu do CapNong mở, theo dõi duyệt/cân/chi trả lô hàng hoặc tự đề xuất chiến dịch cùng nhà vườn lân cận.',
+    details: [
+      {
+        label: '📢 3 phân khu chiến dịch',
+        description:
+          '"Đang kêu gọi" hiển thị các chiến dịch đang mở nhận đăng ký; "Đăng ký của tôi" theo dõi trạng thái lô đã góp; "Đề xuất chiến dịch" giúp bạn khởi tạo đề xuất mới và mời shop lân cận.',
+        targetId: 'tour-campaigns-tabs',
+        extraPad: 4,
       },
       {
-        label: '📞 Liên hệ khách hàng',
+        label: '⚖️ Quy tắc góp lô & Chi trả 70/30',
         description:
-          'Trong mỗi đơn hàng có nút "Liên hệ KH" để nhắn tin với khách. Bấm "Hủy đơn" nếu không thể giao và nhập lý do rõ ràng để khách hiểu.',
-        targetId: 'tour-orders-contact-btns',
+          'Khi góp lô, chọn đúng mức bảo quản (2–3, 3–4 hoặc 5–6 ngày tính từ ngày chốt) và số lượng cam kết. Sau khi cân nhận và hoàn tất chiến dịch, nhà vườn thực nhận 70% tiền hàng (phí dịch vụ chiến dịch 30%).',
+        targetId: 'tour-campaigns-content',
+        firstChildOnly: true,
+      },
+    ],
+  },
+  {
+    sidebarItemId: 'sidebar-item-disputes',
+    routePath: 'disputes',
+    title: '⚠️ Khiếu nại & Trợ giúp',
+    description:
+      'Tiếp nhận yêu cầu trả hàng/hoàn tiền từ khách mua, đối chiếu bằng chứng và xử lý minh bạch hoặc nhờ Admin hòa giải.',
+    details: [
+      {
+        label: '📊 Chỉ số khiếu nại nhanh',
+        description:
+          'Theo dõi số yêu cầu Cần xử lý, Tranh chấp đang chờ Admin, Hoàn tất và Cờ vi phạm (bấm trực tiếp vào từng ô để lọc nhanh).',
+        targetId: 'tour-disputes-stats',
+        extraPad: 4,
+      },
+      {
+        label: '⚖️ 3 hướng xử lý trả hàng/hoàn tiền',
+        description:
+          'Mở chi tiết để xem ảnh/video khui hàng của khách, sau đó chọn: (1) Đồng ý nhận hàng hoàn & trả phí ship hoàn qua Ví/COD để gọi Shipper, (2) Hoàn tiền không cần trả hàng, hoặc (3) Từ chối để chuyển Admin hòa giải.',
+        targetId: 'tour-disputes-list',
+        firstChildOnly: true,
       },
     ],
   },
@@ -164,21 +206,85 @@ const TOUR_STEPS: SidebarStep[] = [
     routePath: 'reviews',
     title: '⭐ Đánh giá',
     description:
-      'Xem phản hồi của khách hàng về sản phẩm của bạn. Đánh giá tốt giúp cửa hàng bán được nhiều hơn.',
+      'Theo dõi điểm chất lượng gian hàng và phản hồi trực tiếp đánh giá của người mua để nâng uy tín nhà vườn.',
     details: [
       {
-        label: '📊 Thống kê đánh giá',
+        label: '📊 Tổng quan điểm & Tỷ lệ tích cực',
         description:
-          'Thẻ lớn bên trái hiển thị điểm trung bình của cửa hàng. Hai thẻ bên phải cho thấy tổng lượt đánh giá và số đánh giá chưa được phản hồi.',
+          'Hiển thị điểm trung bình sao, biểu đồ phân bổ 1–5 sao, tỷ lệ đánh giá tích cực và số lượt chưa phản hồi.',
         targetId: 'tour-reviews-stats',
-        extraPad: 8,
+        extraPad: 6,
       },
       {
-        label: '💬 Danh sách đánh giá',
+        label: '🔎 Lọc đánh giá cần chăm sóc',
         description:
-          'Tất cả đánh giá từ khách hàng được hiển thị ở đây. Bấm "Phản hồi" để trả lời từng đánh giá. Phản hồi nhanh và lịch sự giúp tăng uy tín cửa hàng rất nhiều!',
-        targetId: 'tour-reviews-first-card',
-        clampHeight: false,
+          'Lọc nhanh các đánh giá chưa phản hồi, có hình ảnh thực tế, theo số sao hoặc 1–2 sao cần ưu tiên chăm sóc.',
+        targetId: 'tour-reviews-toolbar',
+      },
+      {
+        label: '💬 Phản hồi & Xem đơn liên quan',
+        description:
+          'Xem chi tiết đơn hàng gắn với mỗi đánh giá, phóng to ảnh khách chụp và gửi phản hồi công khai ngay dưới nhận xét.',
+        targetId: 'tour-reviews-list',
+        firstChildOnly: true,
+      },
+    ],
+  },
+  {
+    sidebarItemId: 'sidebar-item-blogs',
+    routePath: 'blogs',
+    title: '📖 Bài viết & Bảng tin',
+    description:
+      'Chia sẻ nhật ký canh tác, câu chuyện mùa vụ và mẹo bảo quản nông sản để xây dựng niềm tin với khách mua.',
+    details: [
+      {
+        label: '✍️ Viết bài chia sẻ mới',
+        description:
+          'Bấm "Viết bài chia sẻ mới" để soạn nội dung kèm ảnh vườn, phân loại chủ đề và xuất bản lên mục Câu chuyện nông dân.',
+        targetId: 'tour-blogs-create-btn',
+        extraPad: 4,
+      },
+      {
+        label: '📊 Theo dõi tương tác bài viết',
+        description:
+          'Xem tổng số bài đã đăng cùng lượt xem, lượt thích và bình luận từ cộng đồng người mua.',
+        targetId: 'tour-blogs-stats',
+      },
+      {
+        label: '🗂️ Tìm kiếm & Quản lý bài đăng',
+        description:
+          'Lọc bài viết theo danh mục hoặc từ khóa, chỉnh sửa nội dung hoặc xóa bài không còn phù hợp.',
+        targetId: 'tour-blogs-list',
+        firstChildOnly: true,
+      },
+    ],
+  },
+  {
+    sidebarItemId: 'sidebar-item-vouchers',
+    routePath: 'vouchers',
+    title: '🎟️ Voucher',
+    description:
+      'Tự tạo mã giảm giá riêng của gian hàng để kích cầu đơn hàng, kèm công cụ dự toán thực nhận trước khi phát hành.',
+    details: [
+      {
+        label: '➕ Tạo Voucher Mới',
+        description:
+          'Chọn loại giảm số tiền cố định, giảm theo % (có trần giảm tối đa) hoặc Freeship; cấu hình giá trị đơn tối thiểu, tổng lượt phát hành, giới hạn mỗi khách và chế độ công khai/riêng tư.',
+        targetId: 'tour-vouchers-create-btn',
+        extraPad: 4,
+      },
+      {
+        label: '📈 Hiệu quả sử dụng mã',
+        description:
+          'Theo dõi nhanh tổng mã đã tạo, số mã đang hoạt động và tổng lượt khách hàng đã áp dụng thành công.',
+        targetId: 'tour-vouchers-stats',
+      },
+      {
+        label: '⚙️ Quản lý & Bật/Tắt mã',
+        description:
+          'Lọc theo Đang chạy, Tạm dừng hoặc Hết hạn; bật/tắt nhanh hiệu lực mã hoặc xóa các mã không còn sử dụng.',
+        targetId: 'tour-vouchers-list',
+        firstChildOnly: true,
       },
     ],
   },
@@ -187,13 +293,20 @@ const TOUR_STEPS: SidebarStep[] = [
     routePath: 'notifications',
     title: '🔔 Thông báo',
     description:
-      'Nhận thông báo về đơn hàng mới, thanh toán và các cập nhật quan trọng từ hệ thống.',
+      'Cập nhật real-time về đơn hàng mới, kết quả duyệt nông sản, trạng thái Shipper, khiếu nại và biến động quyết toán ví.',
     details: [
       {
-        label: '📬 Danh sách thông báo',
+        label: '🏷️ Lọc theo nhóm sự kiện',
         description:
-          'Tất cả thông báo từ hệ thống hiển thị ở đây. Thông báo chưa đọc sẽ được đánh dấu nổi bật. Bấm "Đánh dấu tất cả đã đọc" ở góc trên phải để xóa hết dấu chưa đọc.',
+          'Lọc nhanh Tất cả, Chưa đọc, Đơn hàng & Vận chuyển hoặc Ví tiền & Phê duyệt; bấm "Đánh dấu đã đọc tất cả" khi đã xử lý xong.',
+        targetId: 'tour-notifications-filters',
+      },
+      {
+        label: '⚡ Hành động nhanh từ thông báo',
+        description:
+          'Mỗi thông báo có nút điều hướng trực tiếp tới đúng đơn hàng cần đóng gói, khiếu nại cần phản hồi, sản phẩm vừa duyệt hoặc ví tiền.',
         targetId: 'tour-notifications-list',
+        firstChildOnly: true,
       },
     ],
   },
@@ -202,19 +315,13 @@ const TOUR_STEPS: SidebarStep[] = [
     routePath: 'messages',
     title: '💬 Tin nhắn',
     description:
-      'Trò chuyện trực tiếp với khách hàng. Trả lời nhanh giúp tăng tỷ lệ chốt đơn hàng.',
+      'Nhắn tin trực tiếp real-time với khách mua để tư vấn nông sản, xác nhận giao hàng và hỗ trợ sau bán.',
     details: [
       {
-        label: '📋 Danh sách hội thoại',
+        label: '💬 Không gian trò chuyện 2 cột',
         description:
-          'Bên trái là danh sách các cuộc trò chuyện với khách hàng. Số đỏ bên cạnh tên là tin nhắn chưa đọc. Bấm vào tên khách để mở hội thoại.',
-        targetId: 'tour-messages-search',
-      },
-      {
-        label: '💬 Chọn cuộc trò chuyện',
-        description:
-          'Bấm vào một cuộc trò chuyện để mở khung chat bên phải. Gõ tin nhắn vào ô bên dưới và bấm gửi. Trả lời nhanh giúp khách hàng tin tưởng hơn!',
-        targetId: 'tour-messages-first-conv',
+          'Cột trái hiển thị danh sách khách hàng kèm thanh tìm kiếm và huy hiệu số tin chưa đọc; cột phải gửi tin nhắn, hình ảnh trực tiếp với người mua.',
+        targetId: 'tour-messages-workspace',
       },
     ],
   },
@@ -223,61 +330,63 @@ const TOUR_STEPS: SidebarStep[] = [
     routePath: 'wallet',
     title: '💰 Ví tiền',
     description:
-      'Xem số dư và lịch sử giao dịch. Bạn có thể rút tiền về tài khoản ngân hàng tại đây.',
+      'Theo dõi số dư khả dụng, tiền tạm giữ, doanh thu quyết toán thực nhận và tạo lệnh rút tiền về ngân hàng.',
     details: [
       {
-        label: '💵 Tổng doanh thu & Đã rút',
+        label: '💳 3 thẻ tổng quan ví & Phí sàn 10%',
         description:
-          'Hai thẻ đầu trang hiển thị tổng doanh thu từ trước đến nay và tổng số tiền đã rút thành công. Số dư khả dụng là phần bạn có thể rút ngay.',
+          'Gồm: (1) Số dư ví khả dụng (kèm tiền Đang tạm giữ chờ khách xác nhận nhận hàng & Đã rút thành công), (2) Tổng doanh thu đã quyết toán thực nhận sau khấu trừ 10% phí vận hành sàn, và (3) Tài khoản ngân hàng nhận tiền.',
         targetId: 'tour-wallet-cards',
-        extraPad: 8,
+        extraPad: 6,
       },
       {
-        label: '🏦 Yêu cầu rút tiền',
+        label: '🏦 Rút Tiền Về Ngân Hàng',
         description:
-          'Bấm nút "Yêu cầu rút tiền" góc trên phải, điền số tiền muốn rút và thông tin tài khoản ngân hàng rồi xác nhận. Tiền sẽ về trong 1-2 ngày làm việc.',
+          'Bấm "Rút Tiền Về Ngân Hàng" để gửi yêu cầu rút về tài khoản đã liên kết trong hồ sơ (mức rút tối thiểu 50.000đ/lần).',
         targetId: 'tour-wallet-withdraw-btn',
+        extraPad: 4,
       },
       {
-        label: '📜 Lịch sử giao dịch',
+        label: '📜 Sổ giao dịch & Lệnh rút tiền',
         description:
-          'Bảng bên dưới liệt kê tất cả các lần rút tiền, trạng thái xử lý và ngày thực hiện. Trạng thái "Đang xử lý" nghĩa là Admin đang duyệt yêu cầu của bạn.',
+          'Cột trái ghi nhận chi tiết từng khoản cộng/trừ của ví; cột phải hiển thị 5 lệnh rút tiền gần nhất cùng trạng thái xử lý từ Admin.',
         targetId: 'tour-wallet-history',
-      },
-      {
-        label: '🚪 Nút đăng xuất',
-        description:
-          'Nút đỏ nhỏ ở góc dưới sidebar là nút Đăng xuất. Bấm vào đây khi bạn muốn thoát khỏi tài khoản. Nhớ đăng xuất khi dùng máy tính chung để bảo mật tài khoản nhé!',
-        targetId: 'tour-sidebar-logout',
       },
     ],
   },
   {
     sidebarItemId: 'sidebar-item-profile',
     routePath: 'profile',
-    title: '👤 Hồ sơ cá nhân',
+    title: '👤 Hồ sơ gian hàng',
     description:
-      'Bấm vào thẻ tài khoản/tên cửa hàng ở góc dưới cùng thanh điều hướng (cạnh nút đăng xuất) để xem và cập nhật hồ sơ, logo đại diện cùng địa chỉ liên hệ của bạn.',
+      'Quản lý thông tin nhận diện nhà vườn, địa chỉ kho xuất hàng, chứng nhận pháp lý, tài khoản ngân hàng quyết toán và trạng thái hoạt động.',
     details: [
       {
-        label: '📈 Thống kê cửa hàng',
+        label: '🏷️ Nhận diện & Xác thực gian hàng',
         description:
-          'Bốn thẻ số liệu cho thấy tổng sản phẩm, đơn hàng, doanh thu và điểm đánh giá của cửa hàng bạn. Đây là bức tranh tổng quan về hiệu quả kinh doanh.',
-        targetId: 'tour-profile-stats',
+          'Xem trạng thái xác thực gian hàng, điểm đánh giá và rê chuột lên ảnh đại diện để tải/đổi logo cửa hàng.',
+        targetId: 'tour-profile-hero',
       },
       {
-        label: '📝 Thông tin & Ảnh đại diện',
+        label: '📝 3 nhóm hồ sơ quan trọng',
         description:
-          'Điền đầy đủ tên cửa hàng, số điện thoại, địa chỉ và mô tả. Bấm vào ảnh đại diện để tải ảnh logo lên. Thông tin đầy đủ giúp khách hàng tin tưởng hơn!',
-        targetId: 'tour-profile-form',
+          'Quản lý Thông tin đại diện & địa chỉ kho xuất hàng, Chứng nhận/Giấy phép ĐKKD và Tài khoản ngân hàng nhận tiền. Bấm "Cập Nhật Hồ Sơ" ở góc trên phải để chỉnh sửa.',
+        targetId: 'tour-profile-info',
+      },
+      {
+        label: '🚪 Trạng thái mở bán & Đăng xuất',
+        description:
+          'Ở góc dưới thanh điều hướng, bạn có thể chuyển nhanh trạng thái ĐANG BÁN / TẠM NGHỈ hoặc bấm biểu tượng mũi tên đỏ để đăng xuất an toàn.',
+        targetId: 'tour-sidebar-logout',
+        extraPad: 4,
       },
     ],
   },
 ]
 
 const STORAGE_KEY = 'capnong_farmer_tour_done'
-const TOOLTIP_W = 300
-const TOOLTIP_H = 280
+const MAX_TOOLTIP_W = 332
+const TOOLTIP_H = 296
 const GAP = 14
 
 interface Rect {
@@ -285,6 +394,53 @@ interface Rect {
   left: number
   width: number
   height: number
+  radius: number
+}
+
+function getTooltipWidth(): number {
+  return Math.min(MAX_TOOLTIP_W, Math.max(260, window.innerWidth - 24))
+}
+
+function getTargetRadius(el: HTMLElement): number {
+  const raw = Number.parseFloat(window.getComputedStyle(el).borderTopLeftRadius || '16')
+  if (!Number.isFinite(raw) || raw < 8) return 14
+  return Math.min(24, Math.max(10, Math.round(raw + 2)))
+}
+
+function clampRectToViewport(r: DOMRect, pad: number, radius: number): Rect {
+  const vh = window.innerHeight
+  const vw = window.innerWidth
+  const top = Math.max(10, r.top - pad)
+  const left = Math.max(10, r.left - pad)
+  const bottom = Math.min(vh - 10, r.bottom + pad)
+  const right = Math.min(vw - 10, r.right + pad)
+  return {
+    top,
+    left,
+    width: Math.max(40, right - left),
+    height: Math.max(40, bottom - top),
+    radius,
+  }
+}
+
+function findFirstShowcaseItem(container: HTMLElement): HTMLElement | null {
+  const selectors = [
+    'tbody tr:first-child',
+    ':scope > div > div',
+    ':scope > div',
+    ':scope > article',
+    ':scope > li',
+  ]
+  for (const sel of selectors) {
+    const candidates = Array.from(container.querySelectorAll(sel)) as HTMLElement[]
+    for (const node of candidates) {
+      const rect = node.getBoundingClientRect()
+      if (rect.width >= 160 && rect.height >= 64 && rect.height <= window.innerHeight * 0.62) {
+        return node
+      }
+    }
+  }
+  return null
 }
 
 function getRect(
@@ -297,51 +453,61 @@ function getRect(
   const el = document.getElementById(id)
   if (!el) return null
 
+  const p = 4 + extraPad
+  const elRect = el.getBoundingClientRect()
+
   if (headerOnly) {
-    const r = el.getBoundingClientRect()
-    const h = Math.min(64, r.height)
-    const p = 6 + extraPad
-    return { top: r.top - p, left: r.left - p, width: r.width + p * 2, height: h + p * 2 }
+    const h = Math.min(120, elRect.height)
+    return {
+      top: elRect.top - p,
+      left: elRect.left - p,
+      width: elRect.width + p * 2,
+      height: h + p * 2,
+      radius: getTargetRadius(el),
+    }
   }
 
   if (firstChildOnly) {
-    const firstRow = el.querySelector(
-      'tbody tr:first-child, .space-y-4 > div:first-child, .space-y-6 > div:first-child',
-    ) as HTMLElement | null
-    const target = firstRow || el
+    // Nếu cả khối gọn vừa màn hình (VD: trạng thái trống ở Đánh giá / Voucher hoặc danh sách ngắn) -> bọc trọn cả khối
+    const fitsCleanly = elRect.height <= Math.min(420, window.innerHeight * 0.56)
+    const target = fitsCleanly ? el : findFirstShowcaseItem(el) || el
     const r = target.getBoundingClientRect()
-    if (r.top < 0 || r.bottom > window.innerHeight) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    }
-    const p = 6 + extraPad
-    return { top: r.top - p, left: r.left - p, width: r.width + p * 2, height: r.height + p * 2 }
+    return clampRectToViewport(r, p, getTargetRadius(target))
   }
 
-  const r = el.getBoundingClientRect()
-  const p = 6 + extraPad
-  // Mặc định clampHeight=false → highlight bao trọn vẹn 100% element (full), không cắt ngắn 160px
-  const h = clampHeight ? Math.min(r.height + p * 2, 160) : r.height + p * 2
-  return { top: r.top - p, left: r.left - p, width: r.width + p * 2, height: h }
+  if (clampHeight) {
+    const h = Math.min(elRect.height + p * 2, 180)
+    return {
+      top: Math.max(10, elRect.top - p),
+      left: Math.max(10, elRect.left - p),
+      width: elRect.width + p * 2,
+      height: h,
+      radius: getTargetRadius(el),
+    }
+  }
+
+  return clampRectToViewport(elRect, p, getTargetRadius(el))
 }
 
 function calcTooltipPos(rect: Rect): React.CSSProperties {
   const vw = window.innerWidth
   const vh = window.innerHeight
+  const tooltipW = getTooltipWidth()
   const centerY = rect.top + rect.height / 2
 
   // 1. Phía bên phải của element (nếu đủ chỗ)
-  if (rect.left + rect.width + GAP + TOOLTIP_W <= vw - 12) {
+  if (rect.left + rect.width + GAP + tooltipW <= vw - 12) {
     const top = Math.min(Math.max(centerY - TOOLTIP_H / 2, 12), vh - TOOLTIP_H - 12)
     return { top, left: rect.left + rect.width + GAP }
   }
   // 2. Phía bên trái của element (nếu đủ chỗ)
-  if (rect.left - GAP - TOOLTIP_W >= 12) {
+  if (rect.left - GAP - tooltipW >= 12) {
     const top = Math.min(Math.max(centerY - TOOLTIP_H / 2, 12), vh - TOOLTIP_H - 12)
-    return { top, left: rect.left - GAP - TOOLTIP_W }
+    return { top, left: rect.left - GAP - tooltipW }
   }
   // 3. Phía bên dưới của element
   const centerX = rect.left + rect.width / 2
-  const left = Math.min(Math.max(centerX - TOOLTIP_W / 2, 12), vw - TOOLTIP_W - 12)
+  const left = Math.min(Math.max(centerX - tooltipW / 2, 12), vw - tooltipW - 12)
   if (rect.top + rect.height + GAP + TOOLTIP_H <= vh - 12) {
     return { top: rect.top + rect.height + GAP, left }
   }
@@ -349,16 +515,16 @@ function calcTooltipPos(rect: Rect): React.CSSProperties {
   if (rect.top - GAP - TOOLTIP_H >= 12) {
     return { top: rect.top - GAP - TOOLTIP_H, left }
   }
-  // 5. Nếu cả 4 hướng đều chật (element rất to), chọn phía trên hoặc dưới có nhiều không gian hơn
+  // 5. Nếu khối chiếm phần lớn màn hình (như Tin nhắn / Hồ sơ / Ví tiền) -> neo gọn góc dưới-phải để không che giữa nội dung
   const spaceAbove = rect.top
   const spaceBelow = vh - (rect.top + rect.height)
-  if (spaceAbove >= spaceBelow && spaceAbove >= 80) {
+  if (spaceAbove >= TOOLTIP_H * 0.85 && spaceAbove >= spaceBelow) {
     return { top: Math.max(12, rect.top - GAP - TOOLTIP_H), left }
   }
-  if (spaceBelow >= 80) {
+  if (spaceBelow >= TOOLTIP_H * 0.85) {
     return { top: Math.min(vh - TOOLTIP_H - 12, rect.top + rect.height + GAP), left }
   }
-  return { top: Math.max(16, vh - TOOLTIP_H - 24), left: Math.max(16, vw - TOOLTIP_W - 24) }
+  return { top: Math.max(16, vh - TOOLTIP_H - 24), left: Math.max(16, vw - tooltipW - 24) }
 }
 
 function waitForElement(id: string, maxMs = 1500): Promise<HTMLElement | null> {
@@ -409,9 +575,11 @@ interface Props {
   onNavigate: (path: string) => void
   isOpen?: boolean
   onClose?: () => void
+  /** Tab hiện tại để mở hướng dẫn đúng vị trí người dùng đang đứng */
+  initialTab?: string
 }
 
-const OnboardingTour: React.FC<Props> = ({ onNavigate, isOpen, onClose }) => {
+const OnboardingTour: React.FC<Props> = ({ onNavigate, isOpen, onClose, initialTab }) => {
   const [visible, setVisible] = useState(false)
   const [sidebarIdx, setSidebarIdx] = useState(0)
   const [detailIdx, setDetailIdx] = useState(0)
@@ -423,9 +591,11 @@ const OnboardingTour: React.FC<Props> = ({ onNavigate, isOpen, onClose }) => {
   const sIdx = useRef(0)
   const dIdx = useRef(0)
   const phaseRef = useRef<Phase>('sidebar')
+  const initialTabRef = useRef(initialTab)
   sIdx.current = sidebarIdx
   dIdx.current = detailIdx
   phaseRef.current = phase
+  initialTabRef.current = initialTab
 
   const dismiss = useCallback(() => {
     localStorage.setItem(STORAGE_KEY, 'true')
@@ -436,10 +606,11 @@ const OnboardingTour: React.FC<Props> = ({ onNavigate, isOpen, onClose }) => {
 
   const applyRect = useCallback((rect: Rect | null) => {
     if (!rect) {
+      const tooltipW = getTooltipWidth()
       setHighlight(null)
       setTooltipStyle({
-        top: window.innerHeight / 2 - TOOLTIP_H / 2,
-        left: window.innerWidth / 2 - TOOLTIP_W / 2,
+        top: Math.max(16, window.innerHeight / 2 - TOOLTIP_H / 2),
+        left: Math.max(12, window.innerWidth / 2 - tooltipW / 2),
       })
     } else {
       setHighlight(rect)
@@ -459,6 +630,25 @@ const OnboardingTour: React.FC<Props> = ({ onNavigate, isOpen, onClose }) => {
     async (idx: number) => {
       const rect = await scrollAndGetRect(TOUR_STEPS[idx].sidebarItemId)
       applyRect(rect)
+    },
+    [applyRect],
+  )
+
+  const focusDetail = useCallback(
+    async (stepIdx: number, detIdx: number) => {
+      const d = TOUR_STEPS[stepIdx]?.details[detIdx]
+      if (d?.targetId) {
+        const rect = await scrollAndGetRect(
+          d.targetId,
+          d.firstChildOnly,
+          d.headerOnly,
+          d.clampHeight,
+          d.extraPad,
+        )
+        applyRect(rect)
+      } else {
+        applyRect(null)
+      }
     },
     [applyRect],
   )
@@ -483,7 +673,7 @@ const OnboardingTour: React.FC<Props> = ({ onNavigate, isOpen, onClose }) => {
         )
         applyRect(rect)
       } else {
-        await new Promise((r) => setTimeout(r, 450))
+        await new Promise((r) => setTimeout(r, 320))
         applyRect(null)
       }
     },
@@ -492,13 +682,17 @@ const OnboardingTour: React.FC<Props> = ({ onNavigate, isOpen, onClose }) => {
 
   useEffect(() => {
     if (isOpen === true) {
+      const matchedIdx = initialTabRef.current
+        ? TOUR_STEPS.findIndex((s) => s.routePath === initialTabRef.current)
+        : -1
+      const startIdx = matchedIdx >= 0 ? matchedIdx : 0
       setVisible(true)
-      setSidebarIdx(0)
+      setSidebarIdx(startIdx)
       setDetailIdx(0)
       setPhase('sidebar')
       const t = setTimeout(() => {
-        focusSidebar(0)
-      }, 300)
+        void focusSidebar(startIdx)
+      }, 240)
       return () => clearTimeout(t)
     } else {
       setVisible(false)
@@ -525,9 +719,38 @@ const OnboardingTour: React.FC<Props> = ({ onNavigate, isOpen, onClose }) => {
         }
       }
     }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        dismiss()
+      }
+    }
     window.addEventListener('resize', handleResize)
-    return () => window.removeEventListener('resize', handleResize)
-  }, [visible, applyRect])
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('resize', handleResize)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [visible, applyRect, dismiss])
+
+  const jumpToSidebarStep = useCallback(
+    (targetIdx: number) => {
+      if (targetIdx < 0 || targetIdx >= TOUR_STEPS.length) return
+      withFade(async () => {
+        setSidebarIdx(targetIdx)
+        setDetailIdx(0)
+        setPhase('sidebar')
+        await navigateAndFocus(TOUR_STEPS[targetIdx].routePath)
+        await focusSidebar(targetIdx)
+      })
+    },
+    [withFade, navigateAndFocus, focusSidebar],
+  )
+
+  const handleSidebarPrev = useCallback(() => {
+    const cur = sIdx.current
+    if (cur <= 0) return
+    jumpToSidebarStep(cur - 1)
+  }, [jumpToSidebarStep])
 
   const handleSidebarNext = useCallback(() => {
     const cur = sIdx.current
@@ -535,14 +758,8 @@ const OnboardingTour: React.FC<Props> = ({ onNavigate, isOpen, onClose }) => {
       dismiss()
       return
     }
-    withFade(async () => {
-      const next = cur + 1
-      setSidebarIdx(next)
-      setPhase('sidebar')
-      await navigateAndFocus(TOUR_STEPS[next].routePath)
-      await focusSidebar(next)
-    })
-  }, [dismiss, withFade, navigateAndFocus, focusSidebar])
+    jumpToSidebarStep(cur + 1)
+  }, [dismiss, jumpToSidebarStep])
 
   const handleSidebarDetail = useCallback(() => {
     const cur = sIdx.current
@@ -562,6 +779,32 @@ const OnboardingTour: React.FC<Props> = ({ onNavigate, isOpen, onClose }) => {
     })
   }, [withFade, navigateAndFocus])
 
+  const handleDetailSkip = useCallback(() => {
+    const cur = sIdx.current
+    if (cur >= TOUR_STEPS.length - 1) {
+      dismiss()
+      return
+    }
+    jumpToSidebarStep(cur + 1)
+  }, [dismiss, jumpToSidebarStep])
+
+  const handleDetailPrev = useCallback(() => {
+    const si = sIdx.current
+    const di = dIdx.current
+    if (di > 0) {
+      withFade(async () => {
+        const prev = di - 1
+        setDetailIdx(prev)
+        await focusDetail(si, prev)
+      })
+    } else {
+      withFade(async () => {
+        setPhase('sidebar')
+        await focusSidebar(si)
+      })
+    }
+  }, [withFade, focusDetail, focusSidebar])
+
   const handleDetailNext = useCallback(() => {
     const si = sIdx.current
     const di = dIdx.current
@@ -570,47 +813,21 @@ const OnboardingTour: React.FC<Props> = ({ onNavigate, isOpen, onClose }) => {
       withFade(async () => {
         const next = di + 1
         setDetailIdx(next)
-        const d = TOUR_STEPS[si].details[next]
-        if (d.targetId) {
-          const rect = await scrollAndGetRect(
-            d.targetId,
-            d.firstChildOnly,
-            d.headerOnly,
-            d.clampHeight,
-            d.extraPad,
-          )
-          applyRect(rect)
-        } else {
-          applyRect(null)
-        }
+        await focusDetail(si, next)
       })
     } else {
       handleDetailSkip()
     }
-  }, [withFade, applyRect]) // eslint-disable-line
-
-  const handleDetailSkip = useCallback(() => {
-    const cur = sIdx.current
-    if (cur >= TOUR_STEPS.length - 1) {
-      dismiss()
-      return
-    }
-    withFade(async () => {
-      const next = cur + 1
-      setSidebarIdx(next)
-      setDetailIdx(0)
-      setPhase('sidebar')
-      await navigateAndFocus(TOUR_STEPS[next].routePath)
-      await focusSidebar(next)
-    })
-  }, [dismiss, withFade, navigateAndFocus, focusSidebar])
+  }, [withFade, focusDetail, handleDetailSkip])
 
   if (!visible) return null
 
   const currentSidebar = TOUR_STEPS[sidebarIdx]
   const currentDetail = currentSidebar.details[detailIdx]
+  const isFirstSidebar = sidebarIdx === 0
   const isLastSidebar = sidebarIdx === TOUR_STEPS.length - 1
   const isLastDetail = detailIdx === currentSidebar.details.length - 1
+  const tooltipW = getTooltipWidth()
 
   return createPortal(
     <>
@@ -626,26 +843,28 @@ const OnboardingTour: React.FC<Props> = ({ onNavigate, isOpen, onClose }) => {
                   y={highlight.top}
                   width={highlight.width}
                   height={highlight.height}
-                  rx="16"
+                  rx={highlight.radius}
                   fill="black"
                   style={{ transition: 'all 0.28s cubic-bezier(0.4,0,0.2,1)' }}
                 />
               )}
             </mask>
           </defs>
-          <rect width="100%" height="100%" fill="rgba(0,0,0,0.52)" mask="url(#tour-mask)" />
+          <rect width="100%" height="100%" fill="rgba(15,23,42,0.48)" mask="url(#tour-mask)" />
         </svg>
       </div>
 
       {/* Highlight border */}
       {highlight && (
         <div
-          className="fixed z-[9999] pointer-events-none rounded-[16px] border-2 border-primary"
+          className="fixed z-[9999] pointer-events-none border-2 border-primary/90"
           style={{
             top: highlight.top,
             left: highlight.left,
             width: highlight.width,
             height: highlight.height,
+            borderRadius: highlight.radius,
+            boxShadow: '0 0 0 4px rgba(50, 99, 24, 0.14)',
             transition: 'all 0.28s cubic-bezier(0.4,0,0.2,1)',
             animation: 'tour-pulse 1.8s ease-in-out infinite',
           }}
@@ -654,10 +873,13 @@ const OnboardingTour: React.FC<Props> = ({ onNavigate, isOpen, onClose }) => {
 
       {/* Tooltip */}
       <div
+        role="dialog"
+        aria-modal="false"
+        aria-label="Hướng dẫn sử dụng Kênh Nhà Vườn"
         className="fixed z-[10000] pointer-events-auto"
         style={{
           ...tooltipStyle,
-          width: TOOLTIP_W,
+          width: tooltipW,
           transition:
             'top 0.28s cubic-bezier(0.4,0,0.2,1), left 0.28s cubic-bezier(0.4,0,0.2,1), opacity 0.18s ease',
           opacity,
@@ -675,13 +897,15 @@ const OnboardingTour: React.FC<Props> = ({ onNavigate, isOpen, onClose }) => {
               <p className="text-[10px] font-black text-primary uppercase tracking-widest truncate">
                 {phase === 'sidebar'
                   ? `Mục ${sidebarIdx + 1}/${TOUR_STEPS.length} — ${currentSidebar.title}`
-                  : `Chi tiết ${detailIdx + 1}/${currentSidebar.details.length}`}
+                  : `Chi tiết ${detailIdx + 1}/${currentSidebar.details.length} · ${currentSidebar.title}`}
               </p>
             </div>
             <button
+              type="button"
               onClick={dismiss}
-              className="text-gray-400 hover:text-gray-600 transition-colors shrink-0"
-              title="Thoát hướng dẫn"
+              className="text-gray-400 hover:text-gray-600 transition-colors shrink-0 cursor-pointer"
+              title="Thoát hướng dẫn (Esc)"
+              aria-label="Thoát hướng dẫn"
             >
               <X className="size-4" />
             </button>
@@ -692,68 +916,115 @@ const OnboardingTour: React.FC<Props> = ({ onNavigate, isOpen, onClose }) => {
             <h3 className="text-sm font-black text-gray-900 mb-2">
               {phase === 'sidebar' ? currentSidebar.title : currentDetail.label}
             </h3>
-            <p className="text-xs text-gray-500 leading-relaxed">
+            <p className="text-xs text-gray-600 leading-relaxed">
               {phase === 'sidebar' ? currentSidebar.description : currentDetail.description}
             </p>
           </div>
 
-          {/* Progress dots */}
-          <div className="px-5 pb-2 flex gap-1.5">
-            {(phase === 'sidebar' ? TOUR_STEPS : currentSidebar.details).map((_, i) => {
-              const active = phase === 'sidebar' ? sidebarIdx : detailIdx
-              return (
-                <div
-                  key={i}
-                  className={`h-1 rounded-full transition-all duration-300 ${
-                    i === active
-                      ? 'bg-primary w-5'
-                      : i < active
-                        ? 'bg-primary/40 w-2'
-                        : 'bg-gray-200 w-2'
-                  }`}
-                />
-              )
-            })}
+          {/* Interactive Progress Segments */}
+          <div className="px-5 pb-2 flex items-center gap-1">
+            {phase === 'sidebar'
+              ? TOUR_STEPS.map((step, i) => (
+                  <button
+                    key={step.routePath}
+                    type="button"
+                    title={`Mục ${i + 1}: ${step.title}`}
+                    aria-label={`Chuyển đến mục ${i + 1}: ${step.title}`}
+                    onClick={() => jumpToSidebarStep(i)}
+                    className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                      i === sidebarIdx
+                        ? 'bg-primary flex-[2.2]'
+                        : i < sidebarIdx
+                          ? 'bg-primary/40 flex-1 hover:bg-primary/65'
+                          : 'bg-gray-200 flex-1 hover:bg-gray-300'
+                    }`}
+                  />
+                ))
+              : currentSidebar.details.map((det, i) => (
+                  <button
+                    key={det.label}
+                    type="button"
+                    title={det.label}
+                    aria-label={`Chi tiết ${i + 1}: ${det.label}`}
+                    onClick={() =>
+                      withFade(async () => {
+                        setDetailIdx(i)
+                        await focusDetail(sidebarIdx, i)
+                      })
+                    }
+                    className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                      i === detailIdx
+                        ? 'bg-primary flex-[2.2]'
+                        : i < detailIdx
+                          ? 'bg-primary/40 flex-1 hover:bg-primary/65'
+                          : 'bg-gray-200 flex-1 hover:bg-gray-300'
+                    }`}
+                  />
+                ))}
           </div>
 
           {/* Actions */}
-          <div className="px-5 pb-5 pt-2 flex gap-2">
+          <div className="px-5 pb-4 pt-2 flex gap-2">
             {phase === 'sidebar' ? (
               <>
+                {isFirstSidebar ? (
+                  <button
+                    type="button"
+                    onClick={dismiss}
+                    className="flex-1 px-3 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-500 hover:bg-gray-50 transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    Bỏ qua
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleSidebarPrev}
+                    className="px-3 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-600 hover:bg-gray-50 transition-colors flex items-center justify-center gap-0.5 whitespace-nowrap cursor-pointer"
+                    title="Mục trước"
+                  >
+                    <ChevronLeft className="size-3.5" /> Trước
+                  </button>
+                )}
                 <button
-                  onClick={dismiss}
-                  className="flex-1 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-400 hover:bg-gray-50 transition-colors"
-                >
-                  Bỏ qua
-                </button>
-                <button
+                  type="button"
                   onClick={handleSidebarDetail}
-                  className="flex-1 py-2.5 rounded-xl border border-primary/30 text-xs font-bold text-primary hover:bg-primary/5 transition-colors flex items-center justify-center gap-1"
+                  className="flex-1 px-3 py-2.5 rounded-xl border border-primary/30 text-xs font-bold text-primary hover:bg-primary/5 transition-colors flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer"
                 >
                   <BookOpen className="size-3.5" /> Chi tiết
                 </button>
                 <button
+                  type="button"
                   onClick={handleSidebarNext}
-                  className="flex-1 py-2.5 rounded-xl bg-primary text-white text-xs font-black flex items-center justify-center gap-1 hover:bg-primary/90 transition-colors shadow-sm shadow-primary/30"
+                  className="flex-1 px-3 py-2.5 rounded-xl bg-primary text-white text-xs font-black flex items-center justify-center gap-1 hover:bg-primary/90 transition-colors shadow-sm shadow-primary/30 whitespace-nowrap cursor-pointer"
                 >
-                  {isLastSidebar ? 'Xong' : 'Tiếp'}
+                  {isLastSidebar ? 'Hoàn tất' : 'Tiếp'}
                   {!isLastSidebar && <ChevronRight className="size-3.5" />}
                 </button>
               </>
             ) : (
               <>
                 <button
-                  onClick={handleDetailSkip}
-                  className="flex-1 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-400 hover:bg-gray-50 transition-colors"
+                  type="button"
+                  onClick={handleDetailPrev}
+                  className="px-3 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-600 hover:bg-gray-50 transition-colors flex items-center justify-center gap-0.5 whitespace-nowrap cursor-pointer"
                 >
-                  Bỏ qua mục này
+                  <ChevronLeft className="size-3.5" /> Trước
                 </button>
                 <button
-                  onClick={handleDetailNext}
-                  className="flex-[2] py-2.5 rounded-xl bg-primary text-white text-xs font-black flex items-center justify-center gap-1.5 hover:bg-primary/90 transition-colors shadow-sm shadow-primary/30"
+                  type="button"
+                  onClick={handleDetailSkip}
+                  title="Chuyển sang mục tiếp theo"
+                  className="px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-500 hover:bg-gray-50 transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  {isLastDetail ? '✓ Xong mục này' : 'Tiếp tục'}
-                  <ChevronRight className="size-3.5" />
+                  Bỏ qua
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDetailNext}
+                  className="flex-1 px-3.5 py-2.5 rounded-xl bg-primary text-white text-xs font-black flex items-center justify-center gap-1 hover:bg-primary/90 transition-colors shadow-sm shadow-primary/30 whitespace-nowrap cursor-pointer"
+                >
+                  {isLastDetail ? '✓ Xong mục' : 'Tiếp tục'}
+                  {!isLastDetail && <ChevronRight className="size-3.5" />}
                 </button>
               </>
             )}

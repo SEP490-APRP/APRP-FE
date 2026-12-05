@@ -10,7 +10,7 @@ import {
   RefreshCw,
   Package,
   Star,
-  Sparkles,
+  ScanEye,
   ShieldCheck,
   Search,
 } from 'lucide-react'
@@ -72,6 +72,7 @@ const ProductApproval: React.FC = () => {
   const [aiFilter, setAiFilter] = useState<'all' | 'flagged' | 'clean'>('all')
   const [sortBy, setSortBy] = useState<ProductSortOption>('newest')
   const [zoomImageUrl, setZoomImageUrl] = useState<string | null>(null)
+  const [expandedLabelsForId, setExpandedLabelsForId] = useState<number | null>(null)
   // Ảnh đang xem gắn với sản phẩm: đổi sản phẩm thì tự quay về ảnh đầu.
   const [preview, setPreview] = useState<{ productId?: number; idx: number }>({ idx: 0 })
 
@@ -458,9 +459,9 @@ const ProductApproval: React.FC = () => {
             <div className="bg-white rounded-2xl border border-gray-200/80 shadow-xs p-6">
               <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="size-4 text-primary" />
+                  <ScanEye className="size-[18px] text-primary" />
                   <h3 className="text-base font-extrabold text-slate-900">
-                    Thẩm Định AI (Google Cloud Vision)
+                    Thẩm Định Hình Ảnh AI
                   </h3>
                 </div>
                 {selectedProduct.moderationResult == null ? (
@@ -469,7 +470,7 @@ const ProductApproval: React.FC = () => {
                   </span>
                 ) : isAiFlagged ? (
                   <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 flex items-center gap-1.5">
-                    <AlertTriangle size={12} /> Cần Admin soi mắt
+                    <AlertTriangle size={12} /> Cần kiểm tra
                   </span>
                 ) : (
                   <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 flex items-center gap-1.5">
@@ -485,9 +486,11 @@ const ProductApproval: React.FC = () => {
                     <span>Cảnh Báo Từ Hệ Thống AI:</span>
                   </div>
                   <p className="font-semibold text-amber-800 pl-6">
-                    {selectedProduct.moderationResult?.flagReason ||
+                    {(
+                      selectedProduct.moderationResult?.flagReason ||
                       galleryImages.find((img) => img.isFlagged || img.flagReason)?.flagReason ||
-                      'Ảnh sản phẩm có dấu hiệu bất thường hoặc nghi ngờ lệch loại nông sản. Đề nghị Admin kiểm tra kỹ trước khi duyệt.'}
+                      'Ảnh có dấu hiệu lệch loại nông sản so với tên sản phẩm.'
+                    ).replace(/\s*Đề nghị Admin kiểm tra mắt thường\.?/gi, '')}
                   </p>
                 </div>
               )}
@@ -496,7 +499,7 @@ const ProductApproval: React.FC = () => {
                 <div className="space-y-4">
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
-                      <span>Độ tin cậy tổng thể</span>
+                      <span>{isAiFlagged ? 'Độ tự tin nhận diện AI' : 'Độ tin cậy tổng thể'}</span>
                       <span className="text-slate-900 font-extrabold">
                         {confidenceVal.toFixed(2).replace(/\.00$/, '')}%
                       </span>
@@ -511,33 +514,47 @@ const ProductApproval: React.FC = () => {
                     </div>
                   </div>
                   {selectedProduct.moderationResult.moderationLabels &&
-                    selectedProduct.moderationResult.moderationLabels.length > 0 && (
-                      <div>
-                        <p className="text-[11px] font-semibold text-slate-500 mb-2">
-                          Nhãn AI nhận diện được (
-                          {selectedProduct.moderationResult.moderationLabels.length} nhãn)
-                        </p>
-                        <div className="flex flex-wrap gap-2">
-                          {selectedProduct.moderationResult.moderationLabels.map((lbl) => (
-                            <span
-                              key={lbl.id}
-                              title={`${lbl.labelNameVi || lbl.labelName} (${lbl.labelName}): ${lbl.confidence}%`}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700"
-                            >
-                              <span>{lbl.labelNameVi || lbl.labelName}</span>
-                              <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded">
-                                {lbl.confidence}%
+                    selectedProduct.moderationResult.moderationLabels.length > 0 && (() => {
+                      const allLabels = selectedProduct.moderationResult!.moderationLabels!
+                      const showAll = expandedLabelsForId === selectedProduct.id
+                      const visibleLabels = showAll ? allLabels : allLabels.slice(0, 5)
+                      const hiddenCount = allLabels.length - visibleLabels.length
+                      return (
+                        <div>
+                          <p className="text-[11px] font-semibold text-slate-500 mb-2">
+                            Nhãn AI chính ({allLabels.length} nhãn)
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {visibleLabels.map((lbl) => (
+                              <span
+                                key={lbl.id}
+                                title={`${lbl.labelNameVi || lbl.labelName} (${lbl.labelName}): ${lbl.confidence}%`}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700"
+                              >
+                                <span>{lbl.labelNameVi || lbl.labelName}</span>
+                                <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded">
+                                  {lbl.confidence}%
+                                </span>
                               </span>
-                            </span>
-                          ))}
+                            ))}
+                            {allLabels.length > 5 && (
+                              <button
+                                type="button"
+                                onClick={() => setExpandedLabelsForId(showAll ? null : selectedProduct.id)}
+                                className="inline-flex items-center px-2.5 py-1 rounded-lg bg-white border border-dashed border-slate-300 hover:border-slate-400 text-xs font-bold text-slate-600 cursor-pointer transition-colors"
+                              >
+                                {showAll ? 'Thu gọn' : `+${hiddenCount} nhãn khác`}
+                              </button>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      )
+                    })()}
                 </div>
               ) : (
                 <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/70 text-xs text-slate-600">
                   <p className="font-bold text-slate-800">
-                    Chưa có kết quả thẩm định tự động từ Google Cloud Vision.
+                    Chưa có kết quả thẩm định tự động từ hệ thống AI.
                   </p>
                   <p className="mt-1 text-slate-500">
                     Sản phẩm này chưa có bản ghi cờ cảnh báo. Vui lòng kiểm tra kỹ hình ảnh và
@@ -778,7 +795,7 @@ const ProductApproval: React.FC = () => {
                 {(
                   [
                     { id: 'all', label: 'Tất cả', count: products.length },
-                    { id: 'flagged', label: 'Cần soi mắt', count: flaggedCount },
+                    { id: 'flagged', label: 'Cần kiểm tra', count: flaggedCount },
                     { id: 'clean', label: 'AI đạt chuẩn', count: cleanCount },
                   ] as const
                 ).map((tab) => {
@@ -947,7 +964,7 @@ const ProductApproval: React.FC = () => {
                           {aiStatus === 'flagged' ? (
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200/80 whitespace-nowrap">
                               <span className="size-1.5 rounded-full bg-amber-500" />
-                              Cần soi mắt
+                              Cần kiểm tra
                             </span>
                           ) : aiStatus === 'clean' ? (
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80 whitespace-nowrap">

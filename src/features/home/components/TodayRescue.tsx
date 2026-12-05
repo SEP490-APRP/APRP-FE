@@ -21,10 +21,14 @@ export default function TodayRescue({ onAdd, cart }: { onAdd: (id: string) => vo
   const displayProducts = useMemo<StorefrontProduct[]>(() => {
     if (apiProducts && apiProducts.length > 0) {
       return apiProducts.map((p) => {
-        const price = p.sellingPrice ?? p.price ?? 0
-        const original = p.discountPercent
-          ? Math.round(price / (1 - p.discountPercent / 100))
-          : price
+        const original = p.sellingPrice ?? p.price ?? 0
+        const discount = p.discountPercent ?? 0
+        const price =
+          p.salePrice != null && p.salePrice > 0
+            ? p.salePrice
+            : discount > 0
+              ? Math.round(original * (1 - discount / 100))
+              : original
         const image = p.primaryImageUrl || p.imageUrl || p.image || ''
         const rawAddress = p.shop?.address || p.origin || ''
         const region = rawAddress ? rawAddress.split(',').pop()?.trim() || rawAddress : ''

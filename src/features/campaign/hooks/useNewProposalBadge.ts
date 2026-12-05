@@ -23,21 +23,22 @@ function readSeen(): Set<string> {
   }
 }
 
-export function useNewProposalBadge() {
+export function useNewProposalBadge(enabled = true) {
   const q = useQuery({
     queryKey: ['admin-campaign-proposals', 'SUBMITTED', 'badge'],
     queryFn: () => campaignProposalService.adminList('SUBMITTED'),
+    enabled,
     refetchInterval: 15_000,
     refetchOnWindowFocus: true,
     retry: 1,
   })
   const latestNotifId = useNotificationStore((s) => s.notifications[0]?.id)
   useEffect(() => {
-    if (latestNotifId != null) {
+    if (enabled && latestNotifId != null) {
       void q.refetch()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [latestNotifId])
+  }, [enabled, latestNotifId])
   const [seen, setSeen] = useState(readSeen)
 
   // Đồng bộ giữa menu bên trái và tab "Đề xuất từ shop" (và giữa các tab trình duyệt)

@@ -19,6 +19,7 @@ import {
   type PreOrderResponse,
 } from '@/services'
 import { formatKg, formatVnd } from '@/features/campaign/utils'
+import { CustomSelect } from '@/components/common/CustomSelect'
 
 const TRIP_STATUS: Record<string, { label: string; cls: string }> = {
   OPEN: { label: 'Chờ tài xế', cls: 'bg-amber-100 text-amber-800' },
@@ -134,18 +135,20 @@ export default function CampaignDeliveryMonitor() {
           {campaigns.length === 0 && !campaignsQ.isPending ? (
             <p className="text-sm font-semibold text-gray-500">Chưa có chiến dịch nào đang ở giai đoạn vận chuyển.</p>
           ) : (
-            <select
-              id="campaign-delivery-select"
-              value={cid ?? ''}
-              onChange={(e) => setSelectedId(Number(e.target.value))}
-              className="w-full max-w-xl rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm font-bold text-gray-900 outline-none focus:border-[#326318] focus:bg-white"
-            >
-              {campaigns.map((c) => (
-                <option key={c.campaignId} value={c.campaignId}>
-                  [{c.code}] {c.title} ({c.status === 'COMPLETED' ? 'Hoàn tất' : c.status === 'FULFILLING' ? 'Đang vận chuyển' : 'Đủ ngưỡng'})
-                </option>
-              ))}
-            </select>
+            <div className="w-full max-w-xl">
+              <CustomSelect<number>
+                id="campaign-delivery-select"
+                ariaLabel="Chọn chiến dịch giải cứu đang vận chuyển"
+                value={cid ?? 0}
+                onChange={(v) => v > 0 && setSelectedId(v)}
+                placeholder="Chọn chiến dịch..."
+                options={campaigns.map((c) => ({
+                  value: c.campaignId,
+                  label: c.title,
+                  sublabel: `${c.code} · ${c.status === 'COMPLETED' ? 'Hoàn tất' : c.status === 'FULFILLING' ? 'Đang vận chuyển' : 'Đủ ngưỡng'}`,
+                }))}
+              />
+            </div>
           )}
         </div>
 

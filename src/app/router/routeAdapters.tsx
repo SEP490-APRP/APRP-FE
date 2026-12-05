@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { useLocation, useNavigate, useParams, Navigate } from 'react-router-dom'
 import { useStorefront } from '@/app/layouts/StorefrontLayout'
 import RequireRole from './RequireRole'
@@ -47,6 +47,70 @@ const ReferralRedirectPage = lazy(() => import('@/pages/ReferralRedirectPage'))
 const DEFAULT_PRODUCT_ID = '701'
 const DEFAULT_SHOP_ID = '101'
 
+function preloadPortalChunk(target: string) {
+  if (target.startsWith('/shop')) {
+    void import('@/pages/farmer/FarmerPortal')
+  } else if (target.startsWith('/admin')) {
+    void import('@/pages/admin/AdminPortal')
+  } else if (target.startsWith('/shipper')) {
+    void import('@/pages/shipper/Dashboard')
+  }
+}
+
+/**
+ * Điều hướng sang Portal riêng (Shop / Admin / Shipper) với màn hình loading toàn trang
+ * thay vì render null của <Navigate />, tránh lộ khung Header/Footer Buyer trống rỗng
+ * trong lúc React 19 startTransition tải lazy chunk của Portal.
+ */
+function PortalRedirect({ to }: { to: string }) {
+  const navigate = useNavigate()
+  const { pathname, search } = useLocation()
+
+  useEffect(() => {
+    preloadPortalChunk(to)
+    if (`${pathname}${search}` !== to) {
+      navigate(to, { replace: true })
+    }
+  }, [navigate, pathname, search, to])
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-paper-warm">
+      <PageLoading />
+    </div>
+  )
+}
+
+function resolvePostLoginTarget(user: AuthUser, state: unknown): string {
+  const role = user.role?.toLowerCase()
+  const defaultTarget =
+    role === 'admin'
+      ? '/admin'
+      : role === 'shop'
+        ? '/shop'
+        : role === 'shipper'
+          ? '/shipper'
+          : '/'
+
+  const fromLocation = (state as { from?: { pathname?: string; search?: string } } | null)?.from
+  const fromPath = fromLocation?.pathname
+  if (!fromPath || fromPath === '/dang-nhap' || fromPath === '/dang-ky' || fromPath === '/') {
+    return defaultTarget
+  }
+
+  const isTargetingAdmin = fromPath.startsWith('/admin')
+  const isTargetingShop = fromPath.startsWith('/shop')
+  const isTargetingShipper = fromPath.startsWith('/shipper')
+
+  if (role === 'shop' && !isTargetingShop) return '/shop'
+  if (role === 'admin' && !isTargetingAdmin) return '/admin'
+  if (role === 'shipper' && !isTargetingShipper) return '/shipper'
+  if ((isTargetingAdmin && role !== 'admin') || (isTargetingShop && role !== 'shop') || (isTargetingShipper && role !== 'shipper')) {
+    return defaultTarget
+  }
+
+  return `${fromPath}${fromLocation?.search ?? ''}`
+}
+
 // ---- Storefront Route Adapters (Truyền state/handlers từ StorefrontLayout xuống pages) ----
 
 export function HomeRoute() {
@@ -54,13 +118,13 @@ export function HomeRoute() {
   const { onAdd, onInfo, cart } = useStorefront()
 
   if (user?.role === 'shop') {
-    return <Navigate to="/shop" replace />
+    return <PortalRedirect to="/shop" />
   }
   if (user?.role === 'admin') {
-    return <Navigate to="/admin" replace />
+    return <PortalRedirect to="/admin" />
   }
   if (user?.role === 'shipper') {
-    return <Navigate to="/shipper" replace />
+    return <PortalRedirect to="/shipper" />
   }
   return <Home onAdd={onAdd} onInfo={onInfo} cart={cart} />
 }
@@ -121,13 +185,13 @@ export function ShopVouchersRoute() {
 export function MyVouchersRoute() {
   const { user } = useAuth()
   if (user?.role === 'shop') {
-    return <Navigate to="/shop?tab=vouchers" replace />
+    return <PortalRedirect to="/shop?tab=vouchers" />
   }
   if (user?.role === 'admin') {
-    return <Navigate to="/admin" replace />
+    return <PortalRedirect to="/admin" />
   }
   if (user?.role === 'shipper') {
-    return <Navigate to="/shipper" replace />
+    return <PortalRedirect to="/shipper" />
   }
   return (
     <RequireRole roles={['buyer']} audience="khách mua hàng">
@@ -141,9 +205,9 @@ export function MyVouchersRoute() {
 /** Ví giới thiệu của Khách Mua. Shop / Shipper / Admin có trang ví riêng. */
 export function MyWalletRoute() {
   const { user } = useAuth()
-  if (user?.role === 'shop') return <Navigate to="/shop?tab=wallet" replace />
-  if (user?.role === 'admin') return <Navigate to="/admin/wallet" replace />
-  if (user?.role === 'shipper') return <Navigate to="/shipper" replace />
+  if (user?.role === 'shop') return <PortalRedirect to="/shop?tab=wallet" />
+  if (user?.role === 'admin') return <PortalRedirect to="/admin/wallet" />
+  if (user?.role === 'shipper') return <PortalRedirect to="/shipper" />
   return (
     <RequireRole roles={['buyer']} audience="khách mua hàng">
       <div className="pt-6">
@@ -167,17 +231,12 @@ export function AuthRoute({ mode }: { mode: 'login' | 'register' }) {
   const { pathname, search, state } = useLocation()
   const navigate = useNavigate()
 
-  // Nếu người dùng đã đăng nhập, tự động chuyển về portal tương ứng (tránh trường hợp bấm back rơi lại vào form đăng nhập)
+  // Nếu người dùng đã đăng nhập, tự động chuyển về portal tương ứng (kèm overlay loading toàn màn hình để không lộ Header/Footer trống)
   if (user) {
-    const role = user.role?.toLowerCase()
-    const target =
-      role === 'admin'
-        ? '/admin'
-        : role === 'shop'
-          ? '/shop'
-          : role === 'shipper'
-            ? '/shipper'
-            : '/'
+    const target = resolvePostLoginTarget(user, state)
+    if (target.startsWith('/shop') || target.startsWith('/admin') || target.startsWith('/shipper')) {
+      return <PortalRedirect to={target} />
+    }
     return <Navigate to={target} replace />
   }
 
@@ -193,59 +252,10 @@ export function AuthRoute({ mode }: { mode: 'login' | 'register' }) {
       key={pathname + search}
       initialMode={mode}
       initialRole={initialRole}
-      onLoginSuccess={(user: AuthUser) => {
-        const fromLocation = (state as { from?: { pathname: string } })?.from?.pathname
-        if (
-          fromLocation &&
-          fromLocation !== '/dang-nhap' &&
-          fromLocation !== '/dang-ky' &&
-          fromLocation !== '/'
-        ) {
-          const isTargetingAdmin = fromLocation.startsWith('/admin')
-          const isTargetingShop = fromLocation.startsWith('/shop')
-          const isTargetingShipper = fromLocation.startsWith('/shipper')
-
-          // Nếu user là shop, admin hoặc shipper mà đích đến trước đó là storefront/buyer page, chuyển thẳng về portal
-          if (user.role === 'shop' && !isTargetingShop) {
-            navigate('/shop', { replace: true })
-            return
-          }
-          if (user.role === 'admin' && !isTargetingAdmin) {
-            navigate('/admin', { replace: true })
-            return
-          }
-          if (user.role === 'shipper' && !isTargetingShipper) {
-            navigate('/shipper', { replace: true })
-            return
-          }
-
-          // Nếu route trước đó không phù hợp với quyền của tài khoản vừa đăng nhập, chuyển về trang chủ của role đó
-          if (isTargetingAdmin && user.role !== 'admin') {
-            navigate(user.role === 'shop' ? '/shop' : user.role === 'shipper' ? '/shipper' : '/', { replace: true })
-            return
-          }
-          if (isTargetingShop && user.role !== 'shop') {
-            navigate(user.role === 'admin' ? '/admin' : user.role === 'shipper' ? '/shipper' : '/', { replace: true })
-            return
-          }
-          if (isTargetingShipper && user.role !== 'shipper') {
-            navigate(user.role === 'admin' ? '/admin' : user.role === 'shop' ? '/shop' : '/', { replace: true })
-            return
-          }
-
-          navigate(fromLocation, { replace: true })
-        } else {
-          navigate(
-            user.role === 'admin'
-              ? '/admin'
-              : user.role === 'shop'
-                ? '/shop'
-                : user.role === 'shipper'
-                  ? '/shipper'
-                  : '/',
-            { replace: true },
-          )
-        }
+      onLoginSuccess={(loggedInUser: AuthUser) => {
+        const target = resolvePostLoginTarget(loggedInUser, state)
+        preloadPortalChunk(target)
+        navigate(target, { replace: true })
       }}
     />
   )
@@ -256,6 +266,7 @@ export function ForgotPasswordRoute() {
   if (user) {
     const role = user.role?.toLowerCase()
     const target = role === 'admin' ? '/admin' : role === 'shop' ? '/shop' : role === 'shipper' ? '/shipper' : '/'
+    if (target !== '/') return <PortalRedirect to={target} />
     return <Navigate to={target} replace />
   }
   return <ForgotPasswordPage />
@@ -302,7 +313,9 @@ function usePortalProps() {
 export function AdminRoute() {
   return (
     <RequireRole roles={['admin']} audience="tài khoản Admin" loginHref="/dang-nhap?role=admin">
-      <AdminPortal {...usePortalProps()} />
+      <Suspense fallback={<PageLoading />}>
+        <AdminPortal {...usePortalProps()} />
+      </Suspense>
     </RequireRole>
   )
 }
@@ -310,7 +323,9 @@ export function AdminRoute() {
 export function SellerRoute() {
   return (
     <RequireRole roles={['shop']} audience="tài khoản Nhà vườn" loginHref="/dang-nhap?role=shop">
-      <FarmerPortal {...usePortalProps()} />
+      <Suspense fallback={<PageLoading />}>
+        <FarmerPortal {...usePortalProps()} />
+      </Suspense>
     </RequireRole>
   )
 }
@@ -318,7 +333,9 @@ export function SellerRoute() {
 export function ShopOrdersRoute() {
   return (
     <RequireRole roles={['shop']} audience="tài khoản Nhà vườn" loginHref="/dang-nhap?role=shop">
-      <ShopOrdersPage />
+      <Suspense fallback={<PageLoading />}>
+        <ShopOrdersPage />
+      </Suspense>
     </RequireRole>
   )
 }
@@ -346,13 +363,13 @@ export function PaymentResultRoute() {
 export function BuyerOrdersRoute() {
   const { user } = useAuth()
   if (user?.role === 'shop') {
-    return <Navigate to="/shop/orders" replace />
+    return <PortalRedirect to="/shop/orders" />
   }
   if (user?.role === 'admin') {
-    return <Navigate to="/admin" replace />
+    return <PortalRedirect to="/admin" />
   }
   if (user?.role === 'shipper') {
-    return <Navigate to="/shipper" replace />
+    return <PortalRedirect to="/shipper" />
   }
   return (
     <RequireRole
@@ -368,13 +385,13 @@ export function BuyerOrdersRoute() {
 export function ProfileRoute() {
   const { user } = useAuth()
   if (user?.role === 'shop') {
-    return <Navigate to="/shop?tab=profile" replace />
+    return <PortalRedirect to="/shop?tab=profile" />
   }
   if (user?.role === 'admin') {
-    return <Navigate to="/admin" replace />
+    return <PortalRedirect to="/admin" />
   }
   if (user?.role === 'shipper') {
-    return <Navigate to="/shipper" replace />
+    return <PortalRedirect to="/shipper" />
   }
   return (
     <RequireRole
@@ -394,7 +411,9 @@ export function ShipperRoute() {
       audience="tài khoản Tài xế (Shipper)"
       loginHref="/dang-nhap?role=shipper"
     >
-      <ShipperDashboard {...usePortalProps()} />
+      <Suspense fallback={<PageLoading />}>
+        <ShipperDashboard {...usePortalProps()} />
+      </Suspense>
     </RequireRole>
   )
 }
@@ -402,13 +421,13 @@ export function ShipperRoute() {
 export function MealPlanRoute() {
   const { user } = useAuth()
   if (user?.role === 'shop') {
-    return <Navigate to="/shop" replace />
+    return <PortalRedirect to="/shop" />
   }
   if (user?.role === 'admin') {
-    return <Navigate to="/admin" replace />
+    return <PortalRedirect to="/admin" />
   }
   if (user?.role === 'shipper') {
-    return <Navigate to="/shipper" replace />
+    return <PortalRedirect to="/shipper" />
   }
   return (
     <Suspense fallback={<PageLoading />}>
@@ -422,13 +441,13 @@ export function BuyerMessagesRoute() {
 
   // Nếu tài khoản là Shop hoặc Admin thì tự động chuyển đến trang tin nhắn chuyên dụng tương ứng
   if (user?.role === 'shop') {
-    return <Navigate to="/shop?tab=messages" replace />
+    return <PortalRedirect to="/shop?tab=messages" />
   }
   if (user?.role === 'admin') {
-    return <Navigate to="/admin/messages" replace />
+    return <PortalRedirect to="/admin/messages" />
   }
   if (user?.role === 'shipper') {
-    return <Navigate to="/shipper" replace />
+    return <PortalRedirect to="/shipper" />
   }
 
   return (

@@ -29,12 +29,15 @@ export default function CampaignBannerEditor({
   onNotice,
   guide = false,
   onGuideDone,
+  readOnlyHomeToggle = false,
 }: {
   c: CampaignResponse
   onNotice: (n: { ok: boolean; text: string }) => void
   /** Đang theo chỉ dẫn sau khi mở bán: chỉ vào công tắc hiện ở trang chủ */
   guide?: boolean
   onGuideDone?: () => void
+  /** Quản lý Chiến dịch chỉ chỉnh nội dung/ảnh banner, không được tự bật/tắt hiển thị trên trang chủ */
+  readOnlyHomeToggle?: boolean
 }) {
   const qc = useQueryClient()
   const [b, setB] = useState<BannerConfig>(() => bannerOf(c))
@@ -44,6 +47,8 @@ export default function CampaignBannerEditor({
   const countdown = useCountdown(c.cutoffAt)
   const locked = c.status === 'CANCELLED' || c.status === 'COMPLETED'
   const set = <K extends keyof BannerConfig>(k: K, v: BannerConfig[K]) => setB((x) => ({ ...x, [k]: v }))
+
+  const effectiveShowOnHome = readOnlyHomeToggle ? (c.bannerOnHome ?? false) : b.showOnHome
 
   const save = useMutation({
     mutationFn: () =>
@@ -55,13 +60,20 @@ export default function CampaignBannerEditor({
         badge: b.badge,
         ctaText: b.ctaText,
         imageUrl: b.imageUrl || undefined,
-        showOnHome: b.showOnHome,
+        showOnHome: effectiveShowOnHome,
       }),
     onSuccess: (r) => {
       qc.setQueryData(['admin-campaign', c.campaignId], r)
       qc.invalidateQueries({ queryKey: ['admin-campaigns'] })
       qc.invalidateQueries({ queryKey: ['campaigns'] })
-      onNotice({ ok: true, text: b.showOnHome ? 'Đã lưu banner. Người xem trang chủ sẽ thấy popup mới một lần.' : 'Đã lưu banner (đang tắt hiện ở trang chủ).' })
+      onNotice({
+        ok: true,
+        text: readOnlyHomeToggle
+          ? 'Đã lưu thiết kế banner. Việc bật/tắt hiển thị trên trang chủ do Admin tổng quyết định.'
+          : b.showOnHome
+            ? 'Đã lưu banner. Người xem trang chủ sẽ thấy popup mới một lần.'
+            : 'Đã lưu banner (đang tắt hiện ở trang chủ).',
+      })
     },
     onError: (e) => onNotice({ ok: false, text: getErrorMessage(e, 'Không lưu được banner.') }),
   })
@@ -98,19 +110,27 @@ export default function CampaignBannerEditor({
       <div className="flex min-w-0 flex-col gap-5 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h3 className="text-lg font-black text-gray-900">Banner trang chủ</h3>
+            <h3 className="text-lg font-black text-gray-900">
+              {readOnlyHomeToggle ? 'Thiết kế banner chiến dịch' : 'Banner trang chủ'}
+            </h3>
             <p className="mt-0.5 max-w-prose text-sm text-gray-500">
               Hiện thành popup khi khách mở trang chủ, đóng lại thì thu về góc phải. Chỉ hiện khi chiến dịch đang nhận đặt trước.
             </p>
           </div>
-          <label id="banner-show-on-home" className="relative inline-flex cursor-pointer items-center gap-2 text-sm font-bold text-gray-800">
-            <input type="checkbox" className="peer sr-only" checked={b.showOnHome} onChange={(e) => set('showOnHome', e.target.checked)} disabled={locked} />
-            <span className="relative h-6 w-11 rounded-full bg-gray-300 transition peer-checked:bg-[#326318] peer-focus-visible:ring-2 peer-focus-visible:ring-amber-400 after:absolute after:left-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" />
-            Hiện ở trang chủ
-          </label>
+          {readOnlyHomeToggle ? (
+            <span className="inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">
+              {effectiveShowOnHome ? 'Đang bật trên trang chủ (Admin tổng duyệt)' : 'Đang tắt trên trang chủ (Admin tổng duyệt)'}
+            </span>
+          ) : (
+            <label id="banner-show-on-home" className="relative inline-flex cursor-pointer items-center gap-2 text-sm font-bold text-gray-800">
+              <input type="checkbox" className="peer sr-only" checked={b.showOnHome} onChange={(e) => set('showOnHome', e.target.checked)} disabled={locked} />
+              <span className="relative h-6 w-11 rounded-full bg-gray-300 transition peer-checked:bg-[#326318] peer-focus-visible:ring-2 peer-focus-visible:ring-amber-400 after:absolute after:left-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" />
+              Hiện ở trang chủ
+            </label>
+          )}
         </div>
 
-        {guide && !locked && !b.showOnHome && (
+        {!readOnlyHomeToggle && guide && !locked && !b.showOnHome && (
           <SpotlightTip
             targetId="banner-show-on-home"
             eyebrow="Bước cuối"

@@ -184,7 +184,7 @@ export default function Campaigns({ onInfo, initialView }: { onInfo?: (msg: stri
       />
 
       {/* 3 việc khác nhau: mỗi thẻ có biểu tượng, tên và một dòng giải thích để shop phân biệt */}
-      <div role="tablist" aria-label="Chiến dịch giải cứu" className="grid gap-3 sm:grid-cols-3">
+      <div id="tour-campaigns-tabs" role="tablist" aria-label="Chiến dịch giải cứu" className="grid gap-3 sm:grid-cols-3">
         {(
           [
             { id: 'calls', icon: Megaphone, title: 'Đang kêu gọi', desc: 'Chiến dịch CapNong đang cần hàng, đăng ký góp lô', n: calls.data?.length ?? 0, alert: 0 },
@@ -281,6 +281,7 @@ export default function Campaigns({ onInfo, initialView }: { onInfo?: (msg: stri
         </button>
       )}
 
+      <div id="tour-campaigns-content">
       {view === 'propose' ? (
         <CampaignProposals onInfo={onInfo} initialEditing={editProposal} />
       ) : view === 'calls' ? (
@@ -346,6 +347,7 @@ export default function Campaigns({ onInfo, initialView }: { onInfo?: (msg: stri
           )}
         </div>
       )}
+      </div>
 
       {invitePopup && pendingAdminInvites.length > 0 && (
         <AdminInvitePopup

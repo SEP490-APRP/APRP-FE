@@ -328,6 +328,12 @@ export interface PreOrderResponse {
   shipperId?: number | null
   shipperName?: string | null
   shipperPhone?: string | null
+  /** Tài xế xe tải chở đơn từ điểm tập kết ra hub */
+  tripNo?: number | null
+  tripDriverName?: string | null
+  tripDriverPhone?: string | null
+  tripDriverVehicle?: string | null
+  tripStatus?: string | null
   /** Xem hàng tại hub: xe tải chưa chở đơn tới nơi */
   onTheWay?: boolean | null
   /** Hub xác nhận đã nhận đơn (ai, lúc nào) hoặc báo thiếu / hư */
@@ -371,6 +377,8 @@ export interface DeliveryHub {
   waitingOrders: number
   /** Đơn xe tải đã giao tới mà hub chưa xác nhận nhận hàng */
   unconfirmedOrders?: number | null
+  /** Đơn tại hub đang được báo thiếu / hư, chờ đối chất hoặc chốt nhận thực tế */
+  issueOrders?: number | null
   createdAt?: string | null
 }
 
@@ -383,6 +391,42 @@ export interface DeliveryHubRequest {
   openHours?: string
   note?: string
   active?: boolean
+}
+
+export type SubAdminScopeType = 'HUB' | 'CAMPAIGN'
+
+export interface HubManager {
+  userId: number
+  email: string
+  fullName: string
+  phoneNumber?: string | null
+  status: 'ACTIVE' | 'LOCKED' | 'INACTIVE' | 'PENDING'
+  scopeType?: SubAdminScopeType
+  hubId?: number | null
+  hubName?: string | null
+  campaignId?: number | null
+  campaignCode?: string | null
+  campaignTitle?: string | null
+  createdAt?: string | null
+}
+
+export interface HubManagerCreateRequest {
+  email: string
+  password: string
+  fullName: string
+  phoneNumber?: string
+  scopeType?: SubAdminScopeType
+  hubId?: number
+  campaignId?: number
+}
+
+export interface HubManagerUpdateRequest {
+  fullName?: string
+  phoneNumber?: string
+  scopeType?: SubAdminScopeType
+  hubId?: number
+  campaignId?: number
+  status?: 'ACTIVE' | 'LOCKED'
 }
 
 /* ─────────────── Xe chở hàng từ điểm tập kết ra hub ─────────────── */

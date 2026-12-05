@@ -132,7 +132,7 @@ export default function Profile({ user, shopProfile, onInfo }: ProfileProps) {
       />
 
       {/* 1. Profile Hero Card */}
-      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#e8ece3] shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div id="tour-profile-hero" className="bg-white rounded-3xl p-6 sm:p-8 border border-[#e8ece3] shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="flex items-center gap-5">
           {/* Avatar with Camera Overlay */}
           <div className="relative group shrink-0">
@@ -205,7 +205,7 @@ export default function Profile({ user, shopProfile, onInfo }: ProfileProps) {
       </div>
 
       {/* 2. Structured Information Grid - 3 Cột Ngang Hàng */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div id="tour-profile-info" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {/* Card 1: Thông tin liên hệ & Đại diện */}
         <div className="bg-white rounded-3xl p-6 border border-[#e8ece3] shadow-xs space-y-4 flex flex-col justify-between">
           <div className="space-y-4">

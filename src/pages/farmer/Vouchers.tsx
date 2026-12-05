@@ -235,6 +235,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
         subtitle="Tạo và quản lý các mã giảm giá dành cho khách mua nông sản tại shop của bạn"
         actions={
           <button
+            id="tour-vouchers-create-btn"
             type="button"
             onClick={() => setShowCreateModal(true)}
             className="px-4 py-2 rounded-lg bg-[#2b5619] hover:bg-[#1f3f12] text-white font-bold text-xs shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-98 transition-all shrink-0"
@@ -246,7 +247,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
       />
 
       {/* Thống kê nhanh chỉ số Voucher */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      <div id="tour-vouchers-stats" className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <div className="bg-white p-3.5 rounded-lg border border-[#e8ece3] shadow-xs flex items-center justify-between">
           <div>
             <span className="text-[11px] font-bold text-[#717a6c] uppercase block">Tổng mã voucher</span>
@@ -351,7 +352,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
       </div>
 
       {/* Danh sách Voucher */}
-      <div>
+      <div id="tour-vouchers-list">
         <div className="w-full">
           {loading ? (
             <CapNongLoading
