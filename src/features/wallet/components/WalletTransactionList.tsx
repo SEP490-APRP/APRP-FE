@@ -1,25 +1,32 @@
-import { useState, useMemo } from 'react'
+import { useEffect, useState, useMemo } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  CheckCircle2,
   ChevronDown,
   Clock,
   Gift,
   History,
+  RotateCcw,
+  ShieldCheck,
   X,
 } from 'lucide-react'
 import {
   formatBackendDate,
   formatVnd,
+  parseBackendDate,
   WALLET_TX_LABEL,
   type WalletTransactionResponse,
+  type WithdrawResponse,
 } from '@/services/wallet.service'
 
-export type TransactionCategory = 'MAIN' | 'HOLD' | 'COMMISSION'
+export type TransactionCategory = 'MAIN' | 'HOLD' | 'RESERVE' | 'COMMISSION' | 'WITHDRAW'
 
 interface WalletTransactionListProps {
   items: WalletTransactionResponse[]
+  withdrawals?: WithdrawResponse[]
   isLoading?: boolean
   emptyText?: string
   mainBalance?: number
@@ -27,11 +34,90 @@ interface WalletTransactionListProps {
   commissionBalance?: number
   showCommissionTab?: boolean
   showHoldTab?: boolean
+  showReserveTab?: boolean
 }
+
+function buildWithdrawalLookup(
+  items: WalletTransactionResponse[],
+  withdrawals?: WithdrawResponse[],
+): {
+  byTxId: Map<number, WithdrawResponse>
+  requestedTxByWithdrawId: Map<number, WalletTransactionResponse>
+} {
+  const byTxId = new Map<number, WithdrawResponse>()
+  const requestedTxByWithdrawId = new Map<number, WalletTransactionResponse>()
+  if (!withdrawals || withdrawals.length === 0) {
+    return { byTxId, requestedTxByWithdrawId }
+  }
+
+  const byId = new Map<number, WithdrawResponse>()
+  for (const w of withdrawals) byId.set(Number(w.id), w)
+
+  const usedRequested = new Set<number>()
+
+  for (const tx of items) {
+    if (tx.type !== 'WITHDRAW_REQUESTED' && tx.type !== 'WITHDRAW_REFUNDED') continue
+    const match = (tx.description ?? '').match(/#(\d+)/)
+    if (match) {
+      const w = byId.get(Number(match[1]))
+      if (w) {
+        byTxId.set(tx.id, w)
+        if (tx.type === 'WITHDRAW_REQUESTED') {
+          usedRequested.add(Number(w.id))
+          requestedTxByWithdrawId.set(Number(w.id), tx)
+        }
+      }
+    }
+  }
+
+  for (const tx of items) {
+    if (tx.type !== 'WITHDRAW_REQUESTED' || byTxId.has(tx.id)) continue
+    const absAmt = Math.abs(Number(tx.amount || 0))
+    const txTime = parseBackendDate(tx.createdAt)?.getTime() ?? null
+    let best: WithdrawResponse | null = null
+    let bestDiff = Number.MAX_SAFE_INTEGER
+    for (const w of withdrawals) {
+      if (usedRequested.has(Number(w.id))) continue
+      if (Math.abs(Number(w.amount || 0) - absAmt) > 1) continue
+      const wTime = parseBackendDate(w.createdAt)?.getTime() ?? null
+      const diff = txTime != null && wTime != null ? Math.abs(txTime - wTime) : 0
+      if (diff <= 10 * 60 * 1000 && diff < bestDiff) {
+        best = w
+        bestDiff = diff
+      }
+    }
+    if (best) {
+      byTxId.set(tx.id, best)
+      usedRequested.add(Number(best.id))
+      requestedTxByWithdrawId.set(Number(best.id), tx)
+    }
+  }
+  return { byTxId, requestedTxByWithdrawId }
+}
+
+type WebLedgerEntry =
+  | {
+      kind: 'TX'
+      key: string
+      sortTime: number
+      orderIdx: number
+      category: TransactionCategory
+      tx: WalletTransactionResponse
+      linkedWithdraw?: WithdrawResponse
+    }
+  | {
+      kind: 'WITHDRAW_APPROVED'
+      key: string
+      sortTime: number
+      orderIdx: number
+      category: 'WITHDRAW'
+      withdraw: WithdrawResponse
+      requestedTx?: WalletTransactionResponse
+    }
 
 /** Phân loại giao dịch theo màu và loại ví */
 export function getTransactionCategory(tx: WalletTransactionResponse): TransactionCategory {
-  const typeStr = tx.type as string
+  const typeStr = String(tx.type || '')
   if (
     typeStr === 'REFERRAL_COMMISSION' ||
     (tx.walletType as string) === 'REFERRAL' ||
@@ -40,16 +126,23 @@ export function getTransactionCategory(tx: WalletTransactionResponse): Transacti
   ) {
     return 'COMMISSION'
   }
-  if (tx.hold === true || tx.reserve === true) {
+  if (tx.reserve === true || typeStr.includes('RESERVE')) {
+    return 'RESERVE'
+  }
+  if (tx.hold === true || typeStr.includes('HOLD')) {
     return 'HOLD'
+  }
+  if (typeStr.includes('WITHDRAW')) {
+    return 'WITHDRAW'
   }
   return 'MAIN'
 }
 
-/** Tên hiển thị thân thiện khớp mẫu ảnh */
+/** Tên hiển thị thân thiện, đồng bộ cho cả Buyer, Shop, Shipper và Ví Sàn (Admin) */
 export function getTransactionTitle(tx: WalletTransactionResponse): string {
-  const typeStr = tx.type as string
-  if (typeStr === 'REFERRAL_COMMISSION' || tx.description?.toLowerCase().includes('hoa hồng')) {
+  const typeStr = String(tx.type || '')
+  const descLower = (tx.description ?? '').toLowerCase()
+  if (typeStr === 'REFERRAL_COMMISSION' || descLower.includes('hoa hồng')) {
     return 'Hoa hồng tiếp thị liên kết'
   }
   if (tx.type === 'BUYER_REFUND' || tx.type === 'ORDER_WALLET_REFUND') {
@@ -59,46 +152,61 @@ export function getTransactionTitle(tx: WalletTransactionResponse): string {
     return 'Nạp tiền vào ví'
   }
   if (tx.type === 'ORDER_WALLET_PAYMENT') {
-    return 'Thanh toán đơn hàng'
+    return 'Thanh toán đơn hàng bằng ví'
   }
   if (tx.type === 'WITHDRAW_REQUESTED') {
-    return 'Rút tiền về ngân hàng'
+    return 'Yêu cầu rút tiền'
   }
   if (tx.type === 'WITHDRAW_REFUNDED') {
-    return 'Hoàn tiền lệnh rút bị từ chối'
+    return 'Hoàn tiền lệnh rút'
   }
   if (tx.type === 'SHOP_INCOME_HOLD') {
-    return 'Tạm giữ tiền hàng (24h)'
+    return 'Tạm giữ tiền hàng (chờ hoàn tất)'
   }
   if (tx.type === 'SHIPPER_INCOME_HOLD') {
     return 'Tạm giữ cước giao hàng'
   }
   if (tx.type === 'PLATFORM_INCOME_HOLD') {
-    return 'Tạm giữ phí sàn (24h)'
+    return 'Tạm giữ phí dịch vụ sàn'
   }
   if (tx.type === 'HOLD_RELEASED') {
     return 'Giải ngân tiền tạm giữ'
   }
   if (tx.type === 'HOLD_CANCELLED') {
-    return 'Hủy tạm giữ tiền'
+    return 'Hủy tiền tạm giữ'
   }
   if (tx.type === 'SHOP_INCOME') {
-    return 'Tiền hàng về ví'
+    return 'Tiền hàng về ví chính'
   }
   if (tx.type === 'SHIPPER_INCOME') {
-    return 'Cước giao hàng về ví'
+    return 'Cước giao hàng về ví chính'
+  }
+  if (tx.type === 'COD_CASH_COLLECTED') {
+    return 'Đối soát COD đã thu'
+  }
+  if (tx.type === 'COD_CASH_REMITTED') {
+    return 'Nộp COD về sàn'
   }
   if (tx.type === 'SHOP_RETURN_SHIPPING_DEDUCT') {
-    return 'Thanh toán cước ship hoàn'
+    return 'Trừ cước ship hoàn'
   }
   if (tx.type === 'SHOP_RETURN_SHIPPING_REFUND') {
     return 'Hoàn cước ship hoàn'
   }
   if (tx.type === 'COD_RESERVED') {
-    return 'Ký quỹ nhận đơn COD'
+    if (descLower.includes('chuyến') || descLower.startsWith('xe ')) {
+      return 'Ký quỹ chở ra hub'
+    }
+    return 'Ký quỹ đơn COD'
   }
   if (tx.type === 'COD_RESERVE_RELEASED') {
-    return 'Hoàn trả ký quỹ đơn COD'
+    if (descLower.includes('chuyến') || descLower.startsWith('xe ')) {
+      return 'Mở ký quỹ ra hub'
+    }
+    if (descLower.includes('thành công') || descLower.includes('đối soát')) {
+      return 'Mở ký quỹ đối soát'
+    }
+    return 'Hoàn ký quỹ COD'
   }
   if (tx.type === 'PLATFORM_FARMER_FEE') {
     return 'Phí dịch vụ nông dân'
@@ -112,47 +220,167 @@ export function getTransactionTitle(tx: WalletTransactionResponse): string {
   if (tx.type === 'PLATFORM_FREESHIP_SUBSIDY') {
     return 'Sàn bù voucher freeship'
   }
+  if (tx.type === 'PLATFORM_REFUND_DEDUCT') {
+    return 'Điều chỉnh phí sàn do hoàn tiền'
+  }
+  if (tx.type === 'SHOP_REFUND_DEDUCT') {
+    return 'Khấu trừ hoàn tiền cho khách'
+  }
+  if (typeStr === 'CAMPAIGN_DEPOSIT_HOLD') {
+    return 'Tạm giữ tiền cọc chiến dịch (Escrow)'
+  }
+  if (typeStr === 'CAMPAIGN_DEPOSIT_RELEASED') {
+    return 'Giải ngân tiền cọc chiến dịch'
+  }
+  if (typeStr === 'CAMPAIGN_DEPOSIT_REFUNDED' || typeStr === 'CAMPAIGN_DEPOSIT_WALLET_REFUND') {
+    return 'Hoàn tiền cọc chiến dịch'
+  }
+  if (typeStr === 'CAMPAIGN_DEPOSIT_WALLET_PAID') {
+    return 'Đặt cọc chiến dịch bằng ví'
+  }
+  if (typeStr === 'CAMPAIGN_REMAINING_COLLECTED') {
+    return 'Thu phần tiền còn lại đơn chiến dịch'
+  }
+  if (typeStr === 'CAMPAIGN_FARM_INCOME') {
+    return 'Tiền hàng chiến dịch về ví'
+  }
+  if (typeStr === 'CAMPAIGN_FARM_PAYOUT') {
+    return 'Chi trả tiền hàng chiến dịch cho vườn'
+  }
+  if (typeStr === 'CAMPAIGN_SHIPPER_PAYOUT') {
+    return 'Chi trả cước giao đơn chiến dịch'
+  }
+  if (typeStr === 'CAMPAIGN_DAMAGE_COMPENSATION') {
+    return 'Chi bồi thường hàng hư chiến dịch'
+  }
+  if (typeStr === 'CAMPAIGN_DAMAGE_REFUND') {
+    return 'Nhận bồi thường hàng hư chiến dịch'
+  }
+  if (typeStr === 'HUB_TRIP_DAMAGE_DEDUCT') {
+    return 'Trừ bồi thường thiếu/hư hàng'
+  }
+  if (typeStr === 'HUB_TRIP_DAMAGE_COMPENSATION') {
+    return 'Thu hồi bồi thường hàng thiếu/hư'
+  }
   if (WALLET_TX_LABEL[tx.type]) {
     return WALLET_TX_LABEL[tx.type]
   }
   if (tx.hold) {
-    return tx.amount < 0 ? 'Điều chỉnh tạm giữ' : 'Tạm giữ tiền'
+    return tx.amount < 0 ? 'Gỡ tiền tạm giữ' : 'Ghi nhận tiền tạm giữ'
   }
   if (tx.amount >= 0) {
-    return 'Tiền được cộng vào ví'
+    return 'Cộng tiền vào ví'
   }
   return 'Giao dịch ví'
 }
 
 export function WalletTransactionList({
   items,
+  withdrawals,
   isLoading,
   emptyText = 'Chưa có giao dịch biến động nào.',
   showCommissionTab = false,
   showHoldTab = false,
+  showReserveTab = false,
 }: WalletTransactionListProps) {
-  const [selectedTx, setSelectedTx] = useState<WalletTransactionResponse | null>(null)
+  const [selectedEntry, setSelectedEntry] = useState<WebLedgerEntry | null>(null)
   const [filterCategory, setFilterCategory] = useState<'ALL' | TransactionCategory>('ALL')
 
+  useEffect(() => {
+    if (!selectedEntry) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedEntry(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [selectedEntry])
+
+  // Hợp nhất sổ cái BE với mốc kế toán duyệt lệnh rút theo đúng dòng thời gian
+  const entries = useMemo<WebLedgerEntry[]>(() => {
+    const { byTxId, requestedTxByWithdrawId } = buildWithdrawalLookup(items, withdrawals)
+    const list: WebLedgerEntry[] = []
+    let oldestTxTime: number | null = null
+
+    for (let idx = 0; idx < items.length; idx++) {
+      const tx = items[idx]
+      const ts = parseBackendDate(tx.createdAt)?.getTime() ?? 0
+      if (ts > 0 && (oldestTxTime == null || ts < oldestTxTime)) {
+        oldestTxTime = ts
+      }
+      list.push({
+        kind: 'TX',
+        key: `tx-${tx.id}`,
+        sortTime: ts,
+        orderIdx: idx,
+        category: getTransactionCategory(tx),
+        tx,
+        linkedWithdraw: byTxId.get(tx.id),
+      })
+    }
+
+    if (withdrawals && withdrawals.length > 0 && items.length > 0) {
+      let extraIdx = items.length
+      for (const w of withdrawals) {
+        if (w.status !== 'COMPLETED') continue
+        const reqTx = requestedTxByWithdrawId.get(Number(w.id))
+        const wCreatedTs = parseBackendDate(w.createdAt)?.getTime()
+        const reqCreatedTs = reqTx ? parseBackendDate(reqTx.createdAt)?.getTime() : undefined
+        const createdTs = wCreatedTs ?? reqCreatedTs ?? 0
+        const rawProcessedTs = parseBackendDate(w.processedAt)?.getTime() ?? null
+        const processedTs =
+          rawProcessedTs != null && rawProcessedTs > createdTs ? rawProcessedTs : createdTs + 1000
+
+        const inWindow = reqTx != null || (oldestTxTime != null && processedTs >= oldestTxTime)
+        if (!inWindow) continue
+
+        list.push({
+          kind: 'WITHDRAW_APPROVED',
+          key: `withdraw-approved-${w.id}`,
+          sortTime: processedTs,
+          orderIdx: extraIdx++,
+          category: 'WITHDRAW',
+          withdraw: w,
+          requestedTx: reqTx,
+        })
+      }
+    }
+
+    list.sort((a, b) => {
+      if (b.sortTime !== a.sortTime) return b.sortTime - a.sortTime
+      return a.orderIdx - b.orderIdx
+    })
+
+    return list
+  }, [items, withdrawals])
+
   // Đếm số lượng theo từng loại ví
-  const { mainCount, holdCount, commissionCount } = useMemo(() => {
+  const { mainCount, holdCount, reserveCount, commissionCount, withdrawCount } = useMemo(() => {
     let main = 0
     let hold = 0
+    let reserve = 0
     let commission = 0
-    for (const item of items) {
-      const cat = getTransactionCategory(item)
-      if (cat === 'HOLD') hold++
-      else if (cat === 'COMMISSION') commission++
+    let withdraw = 0
+    for (const entry of entries) {
+      if (entry.category === 'HOLD') hold++
+      else if (entry.category === 'RESERVE') reserve++
+      else if (entry.category === 'COMMISSION') commission++
+      else if (entry.category === 'WITHDRAW') withdraw++
       else main++
     }
-    return { mainCount: main, holdCount: hold, commissionCount: commission }
-  }, [items])
+    return {
+      mainCount: main,
+      holdCount: hold,
+      reserveCount: reserve,
+      commissionCount: commission,
+      withdrawCount: withdraw,
+    }
+  }, [entries])
 
   // Lọc theo tab được chọn
-  const filteredItems = useMemo(() => {
-    if (filterCategory === 'ALL') return items
-    return items.filter((tx) => getTransactionCategory(tx) === filterCategory)
-  }, [items, filterCategory])
+  const filteredEntries = useMemo(() => {
+    if (filterCategory === 'ALL') return entries
+    return entries.filter((entry) => entry.category === filterCategory)
+  }, [entries, filterCategory])
 
   if (isLoading) {
     return (
@@ -192,7 +420,7 @@ export function WalletTransactionList({
               : 'bg-gray-100 text-gray-600 hover:bg-gray-200 border border-transparent'
           }`}
         >
-          Tất cả ({items.length})
+          Tất cả ({entries.length})
         </button>
 
         {/* Ví chính (Xanh lá) */}
@@ -219,7 +447,22 @@ export function WalletTransactionList({
                 : 'bg-[#fef3e6]/60 text-[#b06000] hover:bg-[#fef3e6] border border-transparent'
             }`}
           >
-            Ví tạm giữ ({holdCount})
+            Tạm giữ ({holdCount})
+          </button>
+        )}
+
+        {/* Ký quỹ COD (Màu Tím / Indigo) */}
+        {(showReserveTab || reserveCount > 0) && (
+          <button
+            type="button"
+            onClick={() => setFilterCategory('RESERVE')}
+            className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${
+              filterCategory === 'RESERVE'
+                ? 'bg-indigo-100 text-indigo-900 border border-indigo-300 shadow-2xs'
+                : 'bg-indigo-50 text-indigo-800 hover:bg-indigo-100 border border-transparent'
+            }`}
+          >
+            Ký quỹ COD ({reserveCount})
           </button>
         )}
 
@@ -234,13 +477,28 @@ export function WalletTransactionList({
                 : 'bg-[#e8f0fe]/60 text-[#1a73e8] hover:bg-[#e8f0fe] border border-transparent'
             }`}
           >
-            Ví hoa hồng ({commissionCount})
+            Hoa hồng ({commissionCount})
+          </button>
+        )}
+
+        {/* Rút tiền (Màu Đỏ hồng) */}
+        {withdrawCount > 0 && (
+          <button
+            type="button"
+            onClick={() => setFilterCategory('WITHDRAW')}
+            className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${
+              filterCategory === 'WITHDRAW'
+                ? 'bg-rose-100 text-rose-900 border border-rose-300 shadow-2xs'
+                : 'bg-rose-50 text-rose-800 hover:bg-rose-100 border border-transparent'
+            }`}
+          >
+            Rút tiền ({withdrawCount})
           </button>
         )}
       </div>
 
       {/* DANH SÁCH GIAO DỊCH */}
-      {filteredItems.length === 0 ? (
+      {filteredEntries.length === 0 ? (
         <div className="py-10 px-4 text-center rounded-2xl bg-[#fafbfa] border border-dashed border-[#e3e8dd]">
           <div className="w-10 h-10 rounded-full bg-[#f0f4ec] text-[#6b7b64] flex items-center justify-center mx-auto mb-2">
             <History size={20} />
@@ -251,37 +509,158 @@ export function WalletTransactionList({
         </div>
       ) : (
         <div className="divide-y divide-gray-100">
-          {filteredItems.map((tx) => {
-            const cat = getTransactionCategory(tx)
+          {filteredEntries.map((entry) => {
+            if (entry.kind === 'WITHDRAW_APPROVED') {
+              const w = entry.withdraw
+              const processedStr = formatBackendDate(w.processedAt ?? w.createdAt)
+              return (
+                <div key={entry.key} className="transition-colors">
+                  <div
+                    onClick={() => setSelectedEntry(entry)}
+                    className="flex items-center justify-between py-3.5 hover:bg-gray-50/80 transition-colors cursor-pointer rounded-xl px-2 -mx-2"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center shadow-2xs bg-[#e6f4ea] text-[#137333]">
+                        <CheckCircle2 size={18} />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs sm:text-sm font-bold text-gray-900 truncate">
+                          Đã duyệt chuyển khoản
+                        </p>
+                        <p className="text-[11px] sm:text-xs text-gray-400 mt-0.5 truncate">
+                          Lệnh rút #{w.id} · {processedStr}
+                        </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">
+                            Rút tiền
+                          </span>
+                          <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#e6f4ea] text-[#137333]">
+                            Đã chuyển
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 pl-3 shrink-0">
+                      <div className="text-right">
+                        <div className="text-sm sm:text-base font-bold whitespace-nowrap text-[#137333]">
+                          {formatVnd(w.amount)}
+                        </div>
+                        <div className="text-[10px] text-gray-400 font-medium mt-0.5">
+                          Không đổi số dư
+                        </div>
+                      </div>
+                      <ChevronDown size={16} className="text-gray-400" />
+                    </div>
+                  </div>
+                </div>
+              )
+            }
+
+            const tx = entry.tx
+            const cat = entry.category
             const isIn = tx.amount >= 0
             const isHold = cat === 'HOLD'
+            const isReserve = cat === 'RESERVE'
+            const isWithdraw = cat === 'WITHDRAW'
+            const linkedWithdraw = entry.linkedWithdraw
+            const isWithdrawRequested = tx.type === 'WITHDRAW_REQUESTED'
+            const isWithdrawPending = isWithdrawRequested && linkedWithdraw?.status === 'PENDING'
+
+            // Giữ nguyên tên sự kiện tại thời điểm phát sinh (không đổi thành kết quả xử lý sau đó)
             const title = getTransactionTitle(tx)
             const dateStr = formatBackendDate(tx.createdAt)
 
             // Số dư sau của ví bị tác động
             const balanceAfter = isHold ? tx.frozenAfter ?? 0 : tx.balanceAfter
 
+            const iconClass =
+              cat === 'HOLD'
+                ? 'bg-[#fef3e6] text-[#b06000]'
+                : cat === 'RESERVE'
+                  ? 'bg-indigo-100 text-indigo-700'
+                  : cat === 'COMMISSION'
+                    ? 'bg-[#e8f0fe] text-[#1a73e8]'
+                    : cat === 'WITHDRAW'
+                      ? isIn
+                        ? 'bg-[#e6f4ea] text-[#137333]'
+                        : isWithdrawPending
+                          ? 'bg-[#fef3e6] text-[#b06000]'
+                          : 'bg-slate-100 text-slate-600'
+                      : 'bg-[#e6f4ea] text-[#137333]'
+
+            const badgeClass =
+              cat === 'HOLD'
+                ? 'bg-[#fef3e6] text-[#b06000]'
+                : cat === 'RESERVE'
+                  ? 'bg-indigo-100 text-indigo-800'
+                  : cat === 'COMMISSION'
+                    ? 'bg-[#e8f0fe] text-[#1a73e8]'
+                    : cat === 'WITHDRAW'
+                      ? 'bg-rose-100 text-rose-800'
+                      : 'bg-[#e6f4ea] text-[#137333]'
+
+            const badgeLabel =
+              cat === 'HOLD'
+                ? 'Tạm giữ'
+                : cat === 'RESERVE'
+                  ? 'Ký quỹ COD'
+                  : cat === 'COMMISSION'
+                    ? 'Hoa hồng'
+                    : cat === 'WITHDRAW'
+                      ? 'Rút tiền'
+                      : 'Ví chính'
+
+            const withdrawStatusBadge = isWithdraw
+              ? isIn
+                ? { label: 'Bị từ chối', cls: 'bg-rose-100 text-rose-800' }
+                : isWithdrawPending
+                  ? { label: 'Chờ duyệt', cls: 'bg-[#fef3e6] text-[#b06000]' }
+                  : { label: 'Đã trừ ví', cls: 'bg-slate-100 text-slate-600' }
+              : null
+
+            const amountClass =
+              cat === 'HOLD'
+                ? 'text-[#b06000]'
+                : cat === 'RESERVE'
+                  ? 'text-indigo-700'
+                  : cat === 'COMMISSION'
+                    ? 'text-[#1a73e8]'
+                    : cat === 'WITHDRAW'
+                      ? isIn
+                        ? 'text-[#137333]'
+                        : isWithdrawPending
+                          ? 'text-[#b06000]'
+                          : 'text-gray-900'
+                      : isIn
+                        ? 'text-[#137333]'
+                        : 'text-gray-900'
+
             return (
-              <div key={tx.id} className="transition-colors">
+              <div key={entry.key} className="transition-colors">
                 <div
-                  onClick={() => setSelectedTx(tx)}
+                  onClick={() => setSelectedEntry(entry)}
                   className="flex items-center justify-between py-3.5 hover:bg-gray-50/80 transition-colors cursor-pointer rounded-xl px-2 -mx-2"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     {/* Icon Circle phân biệt màu */}
                     <div
-                      className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center shadow-2xs ${
-                        cat === 'HOLD'
-                          ? 'bg-[#fef3e6] text-[#b06000]'
-                          : cat === 'COMMISSION'
-                            ? 'bg-[#e8f0fe] text-[#1a73e8]'
-                            : 'bg-[#e6f4ea] text-[#137333]'
-                      }`}
+                      className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center shadow-2xs ${iconClass}`}
                     >
                       {cat === 'HOLD' ? (
                         <Clock size={18} />
+                      ) : cat === 'RESERVE' ? (
+                        <ShieldCheck size={18} />
                       ) : cat === 'COMMISSION' ? (
                         <Gift size={18} />
+                      ) : isWithdraw ? (
+                        isIn ? (
+                          <RotateCcw size={18} />
+                        ) : isWithdrawPending ? (
+                          <Clock size={18} />
+                        ) : (
+                          <ArrowUpRight size={18} />
+                        )
                       ) : isIn ? (
                         <ArrowDownLeft size={18} />
                       ) : (
@@ -293,23 +672,22 @@ export function WalletTransactionList({
                     <div className="min-w-0">
                       <p className="text-xs sm:text-sm font-bold text-gray-900 truncate">{title}</p>
                       <p className="text-[11px] sm:text-xs text-gray-400 mt-0.5 truncate">
-                        {tx.orderId ? `Đơn hàng #${tx.orderId} · ` : ''}
+                        {linkedWithdraw
+                          ? `Lệnh rút #${linkedWithdraw.id} · `
+                          : tx.orderId
+                            ? `Đơn hàng #${tx.orderId} · `
+                            : ''}
                         {dateStr}
                       </p>
 
                       {/* Tag pill dưới tiêu đề */}
-                      <div className="mt-1">
-                        {cat === 'HOLD' ? (
-                          <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#fef3e6] text-[#b06000]">
-                            Ví tạm giữ
-                          </span>
-                        ) : cat === 'COMMISSION' ? (
-                          <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#e8f0fe] text-[#1a73e8]">
-                            Ví hoa hồng
-                          </span>
-                        ) : (
-                          <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#e6f4ea] text-[#137333]">
-                            Ví chính
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeClass}`}>
+                          {badgeLabel}
+                        </span>
+                        {withdrawStatusBadge && (
+                          <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${withdrawStatusBadge.cls}`}>
+                            {withdrawStatusBadge.label}
                           </span>
                         )}
                       </div>
@@ -319,23 +697,19 @@ export function WalletTransactionList({
                   {/* Cột số tiền & icon mở modal */}
                   <div className="flex items-center gap-2 pl-3 shrink-0">
                     <div className="text-right">
-                      <div
-                        className={`text-sm sm:text-base font-bold whitespace-nowrap ${
-                          cat === 'HOLD'
-                            ? 'text-[#b06000]'
-                            : cat === 'COMMISSION'
-                              ? 'text-[#1a73e8]'
-                              : isIn
-                                ? 'text-[#137333]'
-                                : 'text-gray-900'
-                        }`}
-                      >
-                        {formatVnd(tx.amount, true)}
+                      <div className={`text-sm sm:text-base font-bold whitespace-nowrap ${amountClass}`}>
+                        {isReserve
+                          ? formatVnd(Math.abs(tx.amount))
+                          : formatVnd(tx.amount, true)}
                       </div>
                       <div className="text-[10px] text-gray-400 font-medium mt-0.5">
-                        {cat === 'HOLD'
-                          ? `Tạm giữ: ${formatVnd(balanceAfter)}`
-                          : `Số dư: ${formatVnd(balanceAfter)}`}
+                        {isReserve
+                          ? isIn
+                            ? 'Đã mở khóa'
+                            : 'Đang giữ chỗ'
+                          : isHold
+                            ? `Giữ: ${formatVnd(balanceAfter)}`
+                            : `Dư: ${formatVnd(balanceAfter)}`}
                       </div>
                     </div>
 
@@ -351,36 +725,227 @@ export function WalletTransactionList({
         </div>
       )}
 
-      {/* MODAL CHI TIẾT GIAO DỊCH (CHUẨN 100% THEO MẪU ẢNH) */}
-      {selectedTx && (() => {
-        const selCat = getTransactionCategory(selectedTx)
+      {/* MODAL CHI TIẾT GIAO DỊCH (Portal ra document.body để không bao giờ bị cắt dưới header/overflow) */}
+      {selectedEntry && typeof document !== 'undefined' && createPortal((() => {
+        if (selectedEntry.kind === 'WITHDRAW_APPROVED') {
+          const w = selectedEntry.withdraw
+          const createdStr = formatBackendDate(w.createdAt)
+          const processedStr = formatBackendDate(w.processedAt ?? w.createdAt)
+          const last4 = w.bankAccountNumber.slice(-4)
+          return (
+            <div
+              className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/45 backdrop-blur-xs"
+              onClick={() => setSelectedEntry(null)}
+            >
+              <div
+                className="bg-white rounded-3xl w-full max-w-sm sm:max-w-md shadow-2xl border border-gray-100 flex flex-col max-h-[85vh] overflow-hidden"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 shrink-0">
+                  <h3 className="text-base font-bold text-gray-900">Chi tiết giao dịch</h3>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#e6f4ea] text-[#137333]">
+                      Đã chuyển
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedEntry(null)}
+                      className="w-7 h-7 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
+                    >
+                      <X size={18} />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="overflow-y-auto scrollbar-modal px-5 py-4 space-y-4">
+                  <div className="text-center py-1 space-y-1">
+                    <div className="w-11 h-11 mx-auto rounded-full flex items-center justify-center shadow-2xs mb-1.5 bg-[#e6f4ea] text-[#137333]">
+                      <CheckCircle2 size={20} />
+                    </div>
+                    <p className="text-xs text-gray-400 font-medium">Số tiền lệnh rút</p>
+                    <div className="text-3xl font-extrabold text-[#137333]">
+                      {formatVnd(w.amount)}
+                    </div>
+                    <p className="text-sm font-bold text-gray-900">Đã duyệt chuyển khoản</p>
+                    <div className="pt-1">
+                      <span className="inline-block px-3 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800">
+                        Rút tiền
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-gray-100 space-y-2 text-xs">
+                    <h4 className="text-sm font-bold text-gray-900">Thông tin bút toán</h4>
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-gray-400">Mã lệnh rút</span>
+                      <span className="text-gray-900 font-bold">#{w.id}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-gray-400">Ngân hàng nhận</span>
+                      <span className="text-gray-900 font-bold">
+                        {w.bankName} · •••• {last4}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-gray-400">Thời gian duyệt</span>
+                      <span className="text-gray-900 font-medium">{processedStr}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-gray-400">Hành động</span>
+                      <span className="text-gray-900 font-bold">Kế toán duyệt chuyển khoản</span>
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-gray-100 space-y-2 text-xs">
+                    <h4 className="text-sm font-bold text-gray-900">Biến động theo ngăn tiền</h4>
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-gray-400">Số tiền lệnh rút</span>
+                      <span className="text-gray-900 font-bold">{formatVnd(w.amount)}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 pt-1 border-t border-gray-100">
+                      <span className="text-gray-900 font-bold text-sm">Ảnh hưởng Ví chính</span>
+                      <span className="text-[#137333] font-extrabold text-sm">Không đổi (0đ)</span>
+                    </div>
+                    {selectedEntry.requestedTx?.balanceAfter != null && (
+                      <div className="flex items-center justify-between gap-4 text-[11px]">
+                        <span className="text-gray-400">Số dư lúc tạo lệnh</span>
+                        <span className="text-gray-500 font-medium">
+                          {formatVnd(selectedEntry.requestedTx.balanceAfter)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="pt-3 border-t border-gray-100 space-y-2 text-xs">
+                    <h4 className="text-sm font-bold text-gray-900">Tiến trình lệnh rút #{w.id}</h4>
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-gray-400">1. Gửi yêu cầu & trừ ví</span>
+                      <span className="text-gray-900 font-medium">{createdStr}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-[#137333] font-medium">2. Kế toán duyệt chuyển</span>
+                      <span className="text-[#137333] font-bold">{processedStr}</span>
+                    </div>
+                    {w.adminNote && (
+                      <div className="rounded-xl px-3 py-2 font-semibold bg-[#e6f4ea] text-[#137333]">
+                        Phản hồi kế toán: {w.adminNote}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="pt-3 border-t border-gray-100 space-y-1.5">
+                    <h4 className="text-sm font-bold text-gray-900">Giải thích</h4>
+                    <p className="text-xs text-gray-500 leading-relaxed">
+                      Kế toán đã xử lý chuyển khoản cho lệnh rút #{w.id}. Ví chính không trừ thêm vì số tiền {formatVnd(w.amount)} đã được trừ ngay ở bước Yêu cầu rút tiền lúc {createdStr}. Tiền thường vào tài khoản ngân hàng trong 5–15 phút.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )
+        }
+
+        const selectedTx = selectedEntry.tx
+        const selCat = selectedEntry.category
         const selIsIn = selectedTx.amount >= 0
         const selIsHold = selCat === 'HOLD'
+        const selIsReserve = selCat === 'RESERVE'
         const selIsCommission = selCat === 'COMMISSION'
+        const selIsWithdraw = selCat === 'WITHDRAW'
+        const selWithdraw = selectedEntry.linkedWithdraw
+        const selWithdrawRequested = selectedTx.type === 'WITHDRAW_REQUESTED'
+        const selWithdrawPending = selWithdrawRequested && selWithdraw?.status === 'PENDING'
+
         const selTitle = getTransactionTitle(selectedTx)
+        const selDescLower = (selectedTx.description ?? '').toLowerCase()
+        const selIsCodDeliveredRelease =
+          selIsReserve && selIsIn && (selDescLower.includes('thành công') || selDescLower.includes('đối soát'))
+        const selAbs = Math.abs(Number(selectedTx.amount || 0))
         const selBalanceAfter = selIsHold ? selectedTx.frozenAfter ?? 0 : selectedTx.balanceAfter
-        const selBalanceBefore = selBalanceAfter - selectedTx.amount
+        const selBalanceBefore = selIsReserve
+          ? selectedTx.balanceAfter
+          : selIsHold
+            ? Math.max(0, selBalanceAfter - selectedTx.amount)
+            : selBalanceAfter - selectedTx.amount
         const selDateStr = formatBackendDate(selectedTx.createdAt)
+
+        const selIconClass = selIsHold
+          ? 'bg-[#fef3e6] text-[#b06000]'
+          : selIsReserve
+            ? 'bg-indigo-100 text-indigo-700'
+            : selIsCommission
+              ? 'bg-[#e8f0fe] text-[#1a73e8]'
+              : selIsWithdraw
+                ? selIsIn
+                  ? 'bg-[#e6f4ea] text-[#137333]'
+                  : selWithdrawPending
+                    ? 'bg-[#fef3e6] text-[#b06000]'
+                    : 'bg-slate-100 text-slate-600'
+                : 'bg-[#e6f4ea] text-[#137333]'
+
+        const selAmountClass = selIsHold
+          ? 'text-[#b06000]'
+          : selIsReserve
+            ? 'text-indigo-700'
+            : selIsCommission
+              ? 'text-[#1a73e8]'
+              : selIsWithdraw
+                ? selIsIn
+                  ? 'text-[#137333]'
+                  : selWithdrawPending
+                    ? 'text-[#b06000]'
+                    : 'text-gray-900'
+                : selIsIn
+                  ? 'text-[#137333]'
+                  : 'text-gray-900'
+
+        const selHeaderStatus = selIsWithdraw
+          ? selIsIn
+            ? { label: 'Bị từ chối · Hoàn ví', cls: 'bg-rose-100 text-rose-800' }
+            : selWithdrawPending
+              ? { label: 'Đang chờ duyệt', cls: 'bg-[#fef3e6] text-[#b06000]' }
+              : { label: 'Đã trừ ví', cls: 'bg-slate-100 text-slate-700' }
+          : { label: 'Đã ghi nhận', cls: 'bg-[#e6f4ea] text-[#137333]' }
+
+        const selBadgeClass = selIsHold
+          ? 'bg-[#fef3e6] text-[#b06000]'
+          : selIsReserve
+            ? 'bg-indigo-100 text-indigo-800'
+            : selIsCommission
+              ? 'bg-[#e8f0fe] text-[#1a73e8]'
+              : selIsWithdraw
+                ? 'bg-rose-100 text-rose-800'
+                : 'bg-[#e6f4ea] text-[#137333]'
+
+        const selBadgeLabel = selIsHold
+          ? 'Tạm giữ'
+          : selIsReserve
+            ? 'Ký quỹ COD'
+            : selIsCommission
+              ? 'Hoa hồng'
+              : selIsWithdraw
+                ? 'Rút tiền'
+                : 'Ví chính'
 
         return (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in"
-            onClick={() => setSelectedTx(null)}
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/45 backdrop-blur-xs"
+            onClick={() => setSelectedEntry(null)}
           >
             <div
-              className="bg-white rounded-3xl w-full max-w-sm sm:max-w-md shadow-2xl relative overflow-hidden border border-gray-100 p-6 space-y-5 max-h-[90vh] overflow-y-auto"
+              className="bg-white rounded-3xl w-full max-w-sm sm:max-w-md shadow-2xl border border-gray-100 flex flex-col max-h-[85vh] overflow-hidden"
               onClick={(e) => e.stopPropagation()}
             >
-              {/* Header: Chi tiết giao dịch + Badge Thành công + Nút X */}
-              <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-                <h3 className="text-base sm:text-lg font-bold text-gray-900">Chi tiết giao dịch</h3>
+              {/* Header cố định: Chi tiết giao dịch + Badge trạng thái + Nút X */}
+              <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 shrink-0">
+                <h3 className="text-base font-bold text-gray-900">Chi tiết giao dịch</h3>
                 <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#e6f4ea] text-[#137333]">
-                    Thành công
+                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${selHeaderStatus.cls}`}>
+                    {selHeaderStatus.label}
                   </span>
                   <button
                     type="button"
-                    onClick={() => setSelectedTx(null)}
+                    onClick={() => setSelectedEntry(null)}
                     className="w-7 h-7 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
                   >
                     <X size={18} />
@@ -388,57 +953,45 @@ export function WalletTransactionList({
                 </div>
               </div>
 
+              <div className="overflow-y-auto scrollbar-modal px-5 py-4 space-y-4">
               {/* Khối Hero Amount */}
-              <div className="text-center py-2 space-y-1.5">
-                {/* Icon tròn đồng bộ với danh sách */}
-                <div
-                  className={`w-12 h-12 mx-auto rounded-full flex items-center justify-center shadow-2xs mb-2 ${
-                    selCat === 'HOLD'
-                      ? 'bg-[#fef3e6] text-[#b06000]'
-                      : selCat === 'COMMISSION'
-                        ? 'bg-[#e8f0fe] text-[#1a73e8]'
-                        : 'bg-[#e6f4ea] text-[#137333]'
-                  }`}
-                >
-                  {selCat === 'HOLD' ? (
-                    <Clock size={22} />
-                  ) : selCat === 'COMMISSION' ? (
-                    <Gift size={22} />
+              <div className="text-center py-1 space-y-1">
+                <div className={`w-11 h-11 mx-auto rounded-full flex items-center justify-center shadow-2xs mb-1.5 ${selIconClass}`}>
+                  {selIsHold ? (
+                    <Clock size={20} />
+                  ) : selIsReserve ? (
+                    <ShieldCheck size={20} />
+                  ) : selIsCommission ? (
+                    <Gift size={20} />
+                  ) : selIsWithdraw ? (
+                    selIsIn ? (
+                      <RotateCcw size={20} />
+                    ) : selWithdrawPending ? (
+                      <Clock size={20} />
+                    ) : (
+                      <ArrowUpRight size={20} />
+                    )
                   ) : selIsIn ? (
-                    <ArrowDownLeft size={22} />
+                    <ArrowDownLeft size={20} />
                   ) : (
-                    <ArrowUpRight size={22} />
+                    <ArrowUpRight size={20} />
                   )}
                 </div>
-                <p className="text-xs text-gray-400 font-medium">Số tiền giao dịch</p>
-                <div
-                  className={`text-3xl sm:text-4xl font-extrabold ${
-                    selIsHold
-                      ? 'text-[#b06000]'
-                      : selIsCommission
-                        ? 'text-[#1a73e8]'
-                        : selIsIn
-                          ? 'text-[#137333]'
-                          : 'text-gray-900'
-                  }`}
-                >
-                  {formatVnd(selectedTx.amount, true)}
+                <p className="text-xs text-gray-400 font-medium">
+                  {selIsReserve ? 'Số tiền giữ chỗ / mở khóa' : 'Số tiền giao dịch'}
+                </p>
+                <div className={`text-3xl sm:text-4xl font-extrabold ${selAmountClass}`}>
+                  {selIsReserve
+                    ? selIsIn
+                      ? `Mở khóa ${formatVnd(selAbs)}`
+                      : `Giữ chỗ ${formatVnd(selAbs)}`
+                    : formatVnd(selectedTx.amount, true)}
                 </div>
                 <p className="text-sm sm:text-base font-bold text-gray-900">{selTitle}</p>
                 <div className="mt-2">
-                  {selCat === 'HOLD' ? (
-                    <span className="inline-block px-3 py-1 rounded-full text-xs font-bold bg-[#fef3e6] text-[#b06000]">
-                      Ví tạm giữ
-                    </span>
-                  ) : selCat === 'COMMISSION' ? (
-                    <span className="inline-block px-3 py-1 rounded-full text-xs font-bold bg-[#e8f0fe] text-[#1a73e8]">
-                      Ví hoa hồng
-                    </span>
-                  ) : (
-                    <span className="inline-block px-3 py-1 rounded-full text-xs font-bold bg-[#e6f4ea] text-[#137333]">
-                      Ví chính
-                    </span>
-                  )}
+                  <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${selBadgeClass}`}>
+                    {selBadgeLabel}
+                  </span>
                 </div>
               </div>
 
@@ -465,7 +1018,7 @@ export function WalletTransactionList({
                             ? `/shop?tab=orders&search=${selectedTx.orderId}`
                             : `/orders?search=${selectedTx.orderId}`
                         }
-                        onClick={() => setSelectedTx(null)}
+                        onClick={() => setSelectedEntry(null)}
                         className="inline-flex items-center gap-1 font-bold text-[#137333] hover:underline"
                         title="Bấm để xem chi tiết đơn hàng này"
                       >
@@ -481,48 +1034,155 @@ export function WalletTransactionList({
                     <span className="text-gray-900 font-medium">{selDateStr}</span>
                   </div>
                   <div className="flex items-center justify-between gap-4">
-                    <span className="text-gray-400">Loại giao dịch</span>
+                    <span className="text-gray-400">Hành động</span>
                     <span className="text-gray-900 font-bold">
-                      {selIsHold ? 'Tạm giữ' : selIsIn ? 'Cộng tiền' : 'Trừ tiền'}
+                      {selIsReserve
+                        ? selIsIn
+                          ? selIsCodDeliveredRelease
+                            ? 'Mở khóa ký quỹ (đối soát COD)'
+                            : 'Hoàn lại hạn mức ký quỹ COD'
+                          : 'Giữ chỗ hạn mức ký quỹ COD'
+                        : selIsHold
+                          ? selIsIn
+                            ? 'Cộng tiền tạm giữ'
+                            : 'Gỡ tiền tạm giữ'
+                          : selIsWithdraw
+                            ? selIsIn
+                              ? 'Hoàn tiền lệnh rút bị từ chối'
+                              : selWithdrawPending
+                                ? 'Trừ ví chờ kế toán duyệt'
+                                : 'Trừ ví khi tạo lệnh rút'
+                            : selIsIn
+                              ? 'Cộng vào ví chính'
+                              : 'Trừ từ ví chính'}
                     </span>
                   </div>
                 </div>
               </div>
 
-              {/* Biến động số dư */}
+              {/* Thông tin lệnh rút: Bước 1 chỉ hiện thông tin lúc tạo lệnh; Bước 2 (hoàn ví) mới hiện kết quả & phản hồi kế toán */}
+              {selWithdraw && (
+                selWithdrawRequested ? (
+                  <div className="pt-3 border-t border-gray-100 space-y-2 text-xs">
+                    <h4 className="text-sm font-bold text-gray-900">Thông tin lệnh rút #{selWithdraw.id}</h4>
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-gray-400">Ngân hàng nhận</span>
+                      <span className="text-gray-900 font-bold">
+                        {selWithdraw.bankName} · •••• {selWithdraw.bankAccountNumber.slice(-4)}
+                      </span>
+                    </div>
+                    {selWithdraw.bankAccountHolder && (
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="text-gray-400">Chủ tài khoản</span>
+                        <span className="text-gray-900 font-medium">{selWithdraw.bankAccountHolder}</span>
+                      </div>
+                    )}
+                    {selWithdraw.note && (
+                      <div className="flex items-start justify-between gap-4">
+                        <span className="text-gray-400 shrink-0">Ghi chú của bạn</span>
+                        <span className="text-gray-900 font-medium text-right break-words max-w-[230px]">
+                          {selWithdraw.note}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="pt-3 border-t border-gray-100 space-y-2 text-xs">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-sm font-bold text-gray-900">Tiến trình lệnh rút #{selWithdraw.id}</h4>
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">
+                        Bị từ chối
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-gray-400">1. Gửi yêu cầu & trừ ví</span>
+                      <span className="text-gray-900 font-medium">{formatBackendDate(selWithdraw.createdAt)}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-gray-400">2. Từ chối & hoàn ví</span>
+                      <span className="font-semibold text-rose-700">
+                        {formatBackendDate(selWithdraw.processedAt ?? selWithdraw.createdAt)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 pt-1 border-t border-gray-100">
+                      <span className="text-gray-400">Ngân hàng nhận</span>
+                      <span className="text-gray-900 font-bold">
+                        {selWithdraw.bankName} · •••• {selWithdraw.bankAccountNumber.slice(-4)}
+                      </span>
+                    </div>
+                    {selWithdraw.adminNote && (
+                      <div className="rounded-xl px-3 py-2 font-semibold bg-rose-50 text-rose-700">
+                        Phản hồi kế toán: {selWithdraw.adminNote}
+                      </div>
+                    )}
+                  </div>
+                )
+              )}
+
+              {/* Biến động số dư theo đúng ngăn tiền */}
               <div className="pt-3 border-t border-gray-100 space-y-2.5">
-                <h4 className="text-sm font-bold text-gray-900">Biến động số dư</h4>
+                <h4 className="text-sm font-bold text-gray-900">Biến động theo ngăn tiền</h4>
                 <div className="space-y-2.5 text-xs">
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="text-gray-400">
-                      {selIsHold ? 'Tạm giữ trước' : 'Số dư trước'}
-                    </span>
-                    <span className="text-gray-900 font-bold">{formatVnd(selBalanceBefore)}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="text-gray-400">Thay đổi</span>
-                    <span
-                      className={`font-bold ${
-                        selIsHold
-                          ? 'text-[#b06000]'
-                          : selIsCommission
-                            ? 'text-[#1a73e8]'
-                            : selIsIn
-                              ? 'text-[#137333]'
-                              : 'text-gray-900'
-                      }`}
-                    >
-                      {formatVnd(selectedTx.amount, true)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-4 pt-1">
-                    <span className="text-gray-900 font-bold text-sm">
-                      {selIsHold ? 'Tạm giữ sau' : 'Số dư sau'}
-                    </span>
-                    <span className="text-gray-900 font-extrabold text-base">
-                      {formatVnd(selBalanceAfter)}
-                    </span>
-                  </div>
+                  {selIsReserve ? (
+                    <>
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="text-gray-400">Ảnh hưởng số dư khả dụng</span>
+                        <span className="font-bold text-indigo-700">
+                          {selIsIn ? `+${formatVnd(selAbs)} (mở khóa)` : `Giữ chỗ ${formatVnd(selAbs)}`}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-4 pt-1 border-t border-gray-100">
+                        <span className="text-gray-900 font-bold text-sm">Ví chính (tổng số dư)</span>
+                        <span className="text-gray-900 font-extrabold text-sm">
+                          Không đổi · {formatVnd(selectedTx.balanceAfter)}
+                        </span>
+                      </div>
+                    </>
+                  ) : selIsHold ? (
+                    <>
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="text-gray-400">Tiền tạm giữ trước</span>
+                        <span className="text-gray-900 font-bold">{formatVnd(selBalanceBefore)}</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="text-gray-400">Thay đổi ngăn tạm giữ</span>
+                        <span className={`font-bold ${selAmountClass}`}>
+                          {formatVnd(selectedTx.amount, true)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-4 pt-1 border-t border-gray-100">
+                        <span className="text-gray-900 font-bold text-sm">Tiền tạm giữ sau</span>
+                        <span className="text-[#b06000] font-extrabold text-base">
+                          {formatVnd(selBalanceAfter)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-4 text-[11px]">
+                        <span className="text-gray-400">Ví chính</span>
+                        <span className="text-gray-500 font-medium">
+                          Không đổi ({formatVnd(selectedTx.balanceAfter)})
+                        </span>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="text-gray-400">Ví chính trước</span>
+                        <span className="text-gray-900 font-bold">{formatVnd(selBalanceBefore)}</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="text-gray-400">Thay đổi</span>
+                        <span className={`font-bold ${selAmountClass}`}>
+                          {formatVnd(selectedTx.amount, true)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-4 pt-1 border-t border-gray-100">
+                        <span className="text-gray-900 font-bold text-sm">Ví chính sau</span>
+                        <span className="text-gray-900 font-extrabold text-base">
+                          {formatVnd(selBalanceAfter)}
+                        </span>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -530,17 +1190,34 @@ export function WalletTransactionList({
               <div className="pt-3 border-t border-gray-100 space-y-1.5">
                 <h4 className="text-sm font-bold text-gray-900">Giải thích</h4>
                 <p className="text-xs text-gray-500 leading-relaxed">
-                  {selCat === 'HOLD'
-                    ? 'Khoản tiền được tạm giữ để bảo đảm đơn hàng (trong 24 giờ sau khi giao hàng thành công). Sau thời hạn này hoặc khi đơn hoàn tất, tiền sẽ tự động chuyển sang ví số dư chính để bạn rút về tài khoản ngân hàng.'
-                    : selCat === 'COMMISSION'
-                      ? 'Khoản hoa hồng tiếp thị liên kết được ghi nhận vào ví hoa hồng khi người mua hoàn tất đơn hàng.'
-                      : 'Khoản tiền được ghi nhận vào ví chính sau khi giao dịch hoàn thành.'}
+                  {selIsReserve
+                    ? selIsIn
+                      ? selIsCodDeliveredRelease
+                        ? `Đơn COD đã giao thành công: hệ thống mở khóa giữ chỗ ${formatVnd(selAbs)} và đối soát trừ tương ứng ${formatVnd(selAbs)} ở bút toán tiền mặt COD đã thu.`
+                        : `Đơn không giao thành công nên bạn không thu tiền mặt. Hạn mức giữ chỗ ${formatVnd(selAbs)} đã được mở lại vào số dư khả dụng, ví chính không bị trừ.`
+                      : `Giữ chỗ ${formatVnd(selAbs)} trong hạn mức khả dụng để nhận đơn COD. Tổng số dư ví chính chưa bị trừ; chỉ trừ khi giao thành công và thu tiền mặt của khách.`
+                    : selIsHold
+                      ? selIsIn
+                        ? 'Khoản tiền đang nằm ở ngăn Tạm giữ (chưa cộng vào Ví chính). Khi đơn hàng hoặc chiến dịch hoàn tất, tiền sẽ tự động chuyển sang Ví chính.'
+                        : 'Khoản tạm giữ đã được gỡ để chuyển sang Ví chính (hoặc hủy nếu đơn bị hủy/thất bại).'
+                      : selectedTx.type === 'COD_CASH_COLLECTED'
+                        ? `Bạn đã thu ${formatVnd(selAbs)} tiền mặt trực tiếp từ khách nên hệ thống đối soát trừ tương ứng vào Ví chính (thay cho khoản giữ chỗ trước đó).`
+                        : selIsCommission
+                          ? 'Khoản hoa hồng tiếp thị liên kết đã được cộng trực tiếp vào Ví chính khi người mua hoàn tất đơn hàng.'
+                          : selIsWithdraw
+                            ? selIsIn
+                              ? 'Yêu cầu rút tiền bị từ chối nên hệ thống đã hoàn trả đủ số tiền về Ví chính.'
+                              : selWithdrawPending
+                                ? 'Số tiền đã được trừ tạm thời khỏi Ví chính khi bạn gửi yêu cầu. Kế toán đang kiểm tra và sẽ chuyển khoản sớm.'
+                                : 'Số tiền đã được trừ khỏi Ví chính ngay tại thời điểm bạn gửi yêu cầu rút tiền. Kết quả xử lý được ghi nhận ở giao dịch tiếp theo trong sổ biến động hoặc mục Lệnh rút tiền.'
+                            : 'Khoản tiền tác động trực tiếp vào Ví chính sau khi giao dịch hoàn thành.'}
                 </p>
+              </div>
               </div>
             </div>
           </div>
         )
-      })()}
+      })(), document.body)}
     </div>
   )
 }

@@ -11,7 +11,7 @@ import {
   ChevronRight,
   AlertCircle,
 } from 'lucide-react'
-import { MyWithdrawalList, useMyWallet, useMyWalletTransactions, WalletTransactionList } from '@/features/wallet'
+import { MyWithdrawalList, useMyWallet, useMyWalletTransactions, useMyWithdrawals, WalletTransactionList } from '@/features/wallet'
 import { ShopPageHeader, useShopProfile } from '@/features/shop'
 import { formatVnd } from '@/services/wallet.service'
 
@@ -26,9 +26,14 @@ export default function Wallet({ onOpenWithdraw }: WalletProps) {
   const [page, setPage] = useState(0)
   const walletQuery = useMyWallet()
   const txQuery = useMyWalletTransactions(page, PAGE_SIZE)
+  const withdrawalsQuery = useMyWithdrawals()
   const { data: profile } = useShopProfile()
 
   const wallet = walletQuery.data
+  const availableBalance = Number(wallet?.availableBalance ?? wallet?.balance ?? 0)
+  const pendingWithdrawTotal = (withdrawalsQuery.data ?? [])
+    .filter((item) => item.status === 'PENDING')
+    .reduce((sum, item) => sum + Number(item.amount || 0), 0)
   const txPage = txQuery.data
   const bankName = profile?.bankName
   const bankNumber = profile?.bankAccountNumber || profile?.bankAccount
@@ -37,6 +42,7 @@ export default function Wallet({ onOpenWithdraw }: WalletProps) {
   const refresh = () => {
     void walletQuery.refetch()
     void txQuery.refetch()
+    void withdrawalsQuery.refetch()
   }
 
   return (
@@ -88,20 +94,25 @@ export default function Wallet({ onOpenWithdraw }: WalletProps) {
 
           <div>
             <div className="text-3xl lg:text-4xl font-black tracking-tight text-white my-1">
-              {walletQuery.isLoading ? '...' : formatVnd(wallet?.balance)}
+              {walletQuery.isLoading ? '...' : formatVnd(availableBalance)}
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 bg-black/20 backdrop-blur-sm rounded-2xl p-3 border border-white/10 text-xs">
-            <div>
-              <div className="text-[10px] text-emerald-200/80 font-medium">Đang tạm giữ:</div>
+          <div className="grid grid-cols-3 gap-2 bg-black/20 backdrop-blur-sm rounded-2xl p-3 border border-white/10 text-xs">
+            <div className="min-w-0">
+              <div className="text-[10px] text-emerald-200/80 font-medium">Đang tạm giữ</div>
               <div className="font-bold text-white mt-0.5 truncate">{formatVnd(wallet?.frozenBalance)}</div>
-              <div className="text-[9px] text-emerald-200/60 mt-0.5">Chờ khách nhận hàng</div>
+              <div className="text-[9px] text-emerald-200/60 mt-0.5">Chờ đơn hoàn tất</div>
             </div>
-            <div className="border-l border-white/10 pl-2">
-              <div className="text-[10px] text-emerald-200/80 font-medium">Đã rút thành công:</div>
+            <div className="min-w-0 border-l border-white/10 pl-2">
+              <div className="text-[10px] text-amber-200/90 font-medium">Đang chờ rút</div>
+              <div className="font-bold text-amber-200 mt-0.5 truncate">{formatVnd(pendingWithdrawTotal)}</div>
+              <div className="text-[9px] text-emerald-200/60 mt-0.5">Chờ kế toán duyệt</div>
+            </div>
+            <div className="min-w-0 border-l border-white/10 pl-2">
+              <div className="text-[10px] text-emerald-200/80 font-medium">Đã rút về NH</div>
               <div className="font-bold text-white mt-0.5 truncate">{formatVnd(wallet?.totalWithdrawn)}</div>
-              <div className="text-[9px] text-emerald-200/60 mt-0.5">Về tài khoản ngân hàng</div>
+              <div className="text-[9px] text-emerald-200/60 mt-0.5">Đã chuyển khoản</div>
             </div>
           </div>
         </div>
@@ -180,9 +191,11 @@ export default function Wallet({ onOpenWithdraw }: WalletProps) {
         >
           <WalletTransactionList
             items={txPage?.content ?? []}
+            withdrawals={withdrawalsQuery.data}
             isLoading={txQuery.isLoading}
             mainBalance={wallet?.balance ?? 0}
             frozenBalance={wallet?.frozenBalance ?? 0}
+            showHoldTab={true}
           />
 
           {txPage && txPage.totalPages > 1 && (

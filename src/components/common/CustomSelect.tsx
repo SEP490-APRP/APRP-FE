@@ -82,7 +82,8 @@ export function CustomSelect<T extends string | number>({
       </button>
 
       {isOpen && (
-        <div className="absolute top-full left-0 mt-1.5 w-full bg-white rounded-2xl shadow-2xl border border-[#e2dcce] p-1.5 z-50 max-h-60 overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+        <div className="absolute top-full left-0 mt-1.5 w-full bg-white rounded-2xl shadow-2xl border border-[#e2dcce] z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+          <div className="p-1.5 max-h-60 overflow-y-auto scrollbar-modal">
           {options.length === 0 ? (
             <div className="p-3 text-center text-xs text-[#7e8779]">Không có lựa chọn nào</div>
           ) : (
@@ -111,6 +112,7 @@ export function CustomSelect<T extends string | number>({
               )
             })
           )}
+          </div>
         </div>
       )}
     </div>

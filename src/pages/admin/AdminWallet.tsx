@@ -184,15 +184,14 @@ const AdminWallet: React.FC = () => {
   }
 
   // Calculate statistics from real data
+  const completedCount = history.filter((h) => h.status === 'SUCCESS').length
+  const rejectedCount = history.filter((h) => h.status === 'REJECTED').length
   const totalWithdrawn = history
     .filter((h) => h.status === 'SUCCESS')
     .reduce((sum, h) => sum + h.amount, 0)
   const totalPending = pendingRequests.reduce((sum, req) => sum + req.amount, 0)
   const totalRejected = history
     .filter((h) => h.status === 'REJECTED')
-    .reduce((sum, h) => sum + h.amount, 0)
-  const totalProcessing = history
-    .filter((h) => h.status === 'PENDING')
     .reduce((sum, h) => sum + h.amount, 0)
 
   const filteredHistory = useMemo(() => {
@@ -248,10 +247,10 @@ const AdminWallet: React.FC = () => {
       <AdminPlatformLedger />
 
       {/* Withdraw & Processing Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 mb-8">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
           <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">
-            Tổng đã giải ngân
+            Tổng đã chuyển khoản
           </p>
           <h3 className="text-2xl font-bold text-gray-900 mb-1">
             {totalWithdrawn.toLocaleString('vi-VN')}{' '}
@@ -259,8 +258,19 @@ const AdminWallet: React.FC = () => {
           </h3>
           <p className="text-xs text-green-600 font-semibold flex items-center gap-1">
             <TrendingUp className="size-3" />
-            Đã thanh toán thành công
+            {completedCount} lệnh đã xử lý thành công
           </p>
+        </div>
+
+        <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+          <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">
+            Đang chờ duyệt
+          </p>
+          <h3 className="text-2xl font-bold text-amber-600 mb-1">
+            {totalPending.toLocaleString('vi-VN')}{' '}
+            <span className="text-sm font-normal text-gray-400">đ</span>
+          </h3>
+          <p className="text-xs text-amber-600 font-semibold">{pendingRequests.length} yêu cầu cần xử lý</p>
         </div>
 
         <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
@@ -271,29 +281,7 @@ const AdminWallet: React.FC = () => {
             {totalRejected.toLocaleString('vi-VN')}{' '}
             <span className="text-sm font-normal text-gray-400">đ</span>
           </h3>
-          <p className="text-xs text-red-600 font-semibold">Tổng tiền từ chối giải ngân</p>
-        </div>
-
-        <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-          <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">
-            Đang xử lý
-          </p>
-          <h3 className="text-2xl font-bold text-gray-900 mb-1">
-            {totalProcessing.toLocaleString('vi-VN')}{' '}
-            <span className="text-sm font-normal text-gray-400">đ</span>
-          </h3>
-          <p className="text-xs text-amber-600 font-semibold">Trong lịch sử giải ngân</p>
-        </div>
-
-        <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-          <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">
-            Đang chờ xử lý
-          </p>
-          <h3 className="text-2xl font-bold text-gray-900 mb-1">
-            {totalPending.toLocaleString('vi-VN')}{' '}
-            <span className="text-sm font-normal text-gray-400">đ</span>
-          </h3>
-          <p className="text-xs text-purple-600 font-semibold">{pendingRequests.length} yêu cầu</p>
+          <p className="text-xs text-red-600 font-semibold">{rejectedCount} lệnh đã từ chối · hoàn về ví</p>
         </div>
       </div>
 
@@ -670,7 +658,8 @@ const AdminWallet: React.FC = () => {
       {/* Confirm Transfer Modal */}
       {isConfirmTransferModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white rounded-3xl w-full max-w-md p-8 shadow-2xl max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-3xl w-full max-w-md shadow-2xl max-h-[90vh] overflow-hidden flex flex-col">
+            <div className="overflow-y-auto scrollbar-modal p-8">
             <h3 className="text-2xl font-black text-gray-900 mb-2">
               Xác Nhận Chuyển Khoản Thành Công
             </h3>
@@ -730,6 +719,7 @@ const AdminWallet: React.FC = () => {
                 Hủy
               </button>
             </div>
+            </div>
           </div>
         </div>
       )}
@@ -737,7 +727,8 @@ const AdminWallet: React.FC = () => {
       {/* Reject Modal */}
       {isRejectModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white rounded-3xl w-full max-w-md p-8 shadow-2xl max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-3xl w-full max-w-md shadow-2xl max-h-[90vh] overflow-hidden flex flex-col">
+            <div className="overflow-y-auto scrollbar-modal p-8">
             <h3 className="text-2xl font-black text-gray-900 mb-2">Từ chối Yêu Cầu #{rejectId}</h3>
             <p className="text-sm text-gray-500 mb-6">
               Xin vui lòng nhập lý do từ chối để thông báo cho người dùng.
@@ -804,6 +795,7 @@ const AdminWallet: React.FC = () => {
               >
                 Hủy
               </button>
+            </div>
             </div>
           </div>
         </div>
