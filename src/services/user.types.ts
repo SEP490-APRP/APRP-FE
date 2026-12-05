@@ -19,6 +19,9 @@ export interface UserResponse {
   role: RoleResponse
   managedHubId?: number | null
   managedHubName?: string | null
+  managedCampaignId?: number | null
+  managedCampaignCode?: string | null
+  managedCampaignTitle?: string | null
   shopName?: string
   address?: string
   createdAt?: string

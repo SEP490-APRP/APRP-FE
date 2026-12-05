@@ -60,35 +60,35 @@ export default function ShipperCallDialog({
         aria-modal="true"
         aria-labelledby="shipper-call-title"
         onClick={(e) => e.stopPropagation()}
-        className="flex h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-t-3xl bg-[#f6f8f3] shadow-2xl sm:rounded-3xl"
+        className="flex h-[100dvh] w-full max-w-6xl flex-col overflow-hidden rounded-none bg-[#f6f8f3] shadow-2xl sm:h-[94dvh] sm:rounded-3xl"
       >
-        <header className="relative overflow-hidden bg-gradient-to-br from-[#254d12] via-[#326318] to-[#4a7c2f] px-6 pb-5 pt-5 text-white sm:px-8">
+        <header className="relative shrink-0 overflow-hidden bg-gradient-to-br from-[#254d12] via-[#326318] to-[#4a7c2f] px-4 pb-3.5 pt-3.5 text-white sm:px-8 sm:pb-5 sm:pt-5">
           <div className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-white/10" aria-hidden />
-          <div className="relative flex items-start justify-between gap-4">
+          <div className="relative flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#ffea79]">
-                <Truck size={13} /> Dự toán và gọi xe chở hàng ra hub
+              <p className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#ffea79] sm:px-3 sm:py-1">
+                <Truck size={13} /> Dự toán &amp; gọi xe ra hub
               </p>
-              <h2 id="shipper-call-title" className="mt-2 truncate text-xl font-black sm:text-2xl">{c.title}</h2>
-              <p className="text-xs text-white/75">
+              <h2 id="shipper-call-title" className="mt-1.5 truncate text-lg font-extrabold sm:mt-2 sm:text-2xl">{c.title}</h2>
+              <p className="truncate text-xs text-white/75">
                 Điểm tập kết: {c.collectionSiteName || '—'}
                 {c.deliveryDate ? ` · Giao dự kiến ${new Date(c.deliveryDate).toLocaleDateString('vi-VN')}` : ''}
               </p>
             </div>
-            <button type="button" aria-label="Đóng" onClick={onClose} className="rounded-full bg-white/10 p-2 hover:bg-white/20">
+            <button type="button" aria-label="Đóng" onClick={onClose} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 hover:bg-white/20">
               <X size={20} />
             </button>
           </div>
-          <ol className="relative mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <ol className="relative mt-3 flex snap-x gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mt-4 sm:grid sm:grid-cols-4 sm:overflow-visible sm:pb-0">
             {steps.map((s, i) => {
               const now = !s.done && (('open' in s && !!s.open) || steps.slice(0, i).every((x) => x.done))
               return (
-                <li key={s.label} className={`flex items-center gap-2.5 rounded-2xl px-3 py-2 ${s.done ? 'bg-white/20' : now ? 'bg-white text-[#254d12]' : 'bg-white/5 text-white/60'}`}>
-                  <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-black ${s.done ? 'bg-[#ffea79] text-[#254d12]' : now ? 'bg-[#326318] text-white' : 'border border-white/30'}`}>
-                    {s.done ? <Check size={14} /> : <s.icon size={14} />}
+                <li key={s.label} className={`flex min-w-[168px] shrink-0 snap-start items-center gap-2 rounded-2xl px-2.5 py-2 sm:min-w-0 sm:gap-2.5 sm:px-3 ${s.done ? 'bg-white/20' : now ? 'bg-white text-[#254d12]' : 'bg-white/5 text-white/60'}`}>
+                  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-extrabold sm:h-7 sm:w-7 ${s.done ? 'bg-[#ffea79] text-[#254d12]' : now ? 'bg-[#326318] text-white' : 'border border-white/30'}`}>
+                    {s.done ? <Check size={13} /> : <s.icon size={13} />}
                   </span>
                   <span className="min-w-0">
-                    <span className="block truncate text-xs font-black sm:text-sm">{s.label}</span>
+                    <span className="block truncate text-xs font-extrabold sm:text-sm">{s.label}</span>
                     <span className={`block truncate text-[11px] ${now ? 'text-gray-500' : 'opacity-80'}`}>{s.hint}</span>
                   </span>
                 </li>
@@ -96,7 +96,7 @@ export default function ShipperCallDialog({
             })}
           </ol>
         </header>
-        <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-8">
+        <div className="flex-1 overflow-y-auto px-3.5 py-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-8 sm:py-5">
           <CampaignDeliveryPlanner c={c} allOrders={orders} onNotice={onNotice} confirmBlockedReason={blocked} onDone={onClose} onPack={onPack} />
         </div>
       </div>

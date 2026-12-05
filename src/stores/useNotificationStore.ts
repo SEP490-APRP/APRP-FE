@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { notificationService, type NotificationItem } from '@/services/notification.service'
-import { notificationSocketService } from '@/services/websocket/notificationSocket.service'
+import { notificationSocketService, type NotificationSocketOptions } from '@/services/websocket/notificationSocket.service'
 import { playNotificationChime } from '@/utils/audio'
 
 export interface ActiveNotificationToast {
@@ -29,7 +29,7 @@ interface NotificationStore {
   deleteNotification: (id: number) => Promise<void>
   addIncomingNotification: (item: NotificationItem) => void
   dismissToast: (id: number | string) => void
-  connectRealtime: (userId: string | number, token?: string) => void
+  connectRealtime: (userId: string | number, token?: string, options?: NotificationSocketOptions) => void
   disconnectRealtime: () => void
   reset: () => void
 }
@@ -182,7 +182,7 @@ export const useNotificationStore = create<NotificationStore>((set, get) => ({
     }))
   },
 
-  connectRealtime: (userId: string | number, token?: string) => {
+  connectRealtime: (userId: string | number, token?: string, options?: NotificationSocketOptions) => {
     if (unbindSocketNotification) {
       unbindSocketNotification()
       unbindSocketNotification = null
@@ -192,7 +192,7 @@ export const useNotificationStore = create<NotificationStore>((set, get) => ({
       get().addIncomingNotification(notif)
     })
 
-    notificationSocketService.connect(userId, token)
+    notificationSocketService.connect(userId, token, undefined, undefined, options)
   },
 
   disconnectRealtime: () => {

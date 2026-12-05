@@ -364,17 +364,22 @@ export const adminHubService = {
   async deactivate(id: number): Promise<DeliveryHub> {
     return unwrap(await axiosInstance.delete(`/admin/hubs/${id}`))
   },
-  /** Danh sách tài khoản Admin khu vực / trực hub (Admin tổng) */
-  async listManagers(hubId?: number): Promise<HubManager[]> {
-    return unwrap(await axiosInstance.get('/admin/hubs/managers', { params: hubId != null ? { hubId } : undefined }))
+  /** Danh sách tài khoản Admin con (Hub & Chiến dịch) (Admin tổng) */
+  async listManagers(params?: number | { hubId?: number; campaignId?: number; scopeType?: 'HUB' | 'CAMPAIGN' }): Promise<HubManager[]> {
+    const query = typeof params === 'number' ? { hubId: params } : params
+    return unwrap(await axiosInstance.get('/admin/hubs/managers', { params: query }))
   },
-  /** Tạo tài khoản Admin khu vực / trực hub (Admin tổng) */
+  /** Tạo tài khoản Admin con (Hub hoặc Chiến dịch) (Admin tổng) */
   async createManager(body: HubManagerCreateRequest): Promise<HubManager> {
     return unwrap(await axiosInstance.post('/admin/hubs/managers', body))
   },
-  /** Đổi hub phụ trách hoặc khoá/mở tài khoản Admin hub (Admin tổng) */
+  /** Cập nhật phạm vi phụ trách hoặc khoá/mở tài khoản Admin con (Admin tổng) */
   async updateManager(userId: number, body: HubManagerUpdateRequest): Promise<HubManager> {
     return unwrap(await axiosInstance.put(`/admin/hubs/managers/${userId}`, body))
+  },
+  /** Xoá hẳn tài khoản nhân sự vận hành khi đã khoá hoặc chiến dịch/hub đã đóng (Admin tổng) */
+  async deleteManager(userId: number): Promise<void> {
+    await axiosInstance.delete(`/admin/hubs/managers/${userId}`)
   },
 }
 

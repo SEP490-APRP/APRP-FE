@@ -7,6 +7,11 @@ import { queryClient } from '@/app/providers/queryClient'
 
 export type NotificationReceivedCallback = (notification: NotificationItem) => void
 
+export interface NotificationSocketOptions {
+  role?: string
+  isSubAdmin?: boolean
+}
+
 /**
  * Tin nhắn điều phối gửi riêng cho Shipper qua /user/queue/shipper-offers.
  * NEW_ORDER: có đơn mới gần bạn. ORDER_TAKEN: đơn đã có người nhận, gỡ khỏi danh sách.
@@ -33,6 +38,7 @@ class NotificationSocketService {
   private client: Client | null = null
   private isConnected: boolean = false
   private currentUserId: string | number | null = null
+  private currentOptions: NotificationSocketOptions = {}
   private subscriptions: StompSubscription[] = []
   private listeners = new Set<NotificationReceivedCallback>()
   private offerListeners = new Set<ShipperOfferCallback>()
@@ -54,19 +60,30 @@ class NotificationSocketService {
     token?: string,
     onConnected?: () => void,
     onError?: (err: unknown) => void,
+    options?: NotificationSocketOptions,
   ): void {
     const authToken = token || this.getAuthToken()
+    const nextOptions: NotificationSocketOptions = {
+      role: options?.role,
+      isSubAdmin: options?.isSubAdmin,
+    }
 
-    if (this.isConnected && this.currentUserId === userId) {
+    if (
+      this.isConnected &&
+      this.currentUserId === userId &&
+      this.currentOptions.role === nextOptions.role &&
+      Boolean(this.currentOptions.isSubAdmin) === Boolean(nextOptions.isSubAdmin)
+    ) {
       onConnected?.()
       return
     }
 
-    if (this.isConnected) {
+    if (this.client) {
       this.disconnect()
     }
 
     this.currentUserId = userId
+    this.currentOptions = nextOptions
     const wsUrl = getWebSocketUrl()
 
     const stompClient = new Client({
@@ -79,7 +96,7 @@ class NotificationSocketService {
       onConnect: () => {
         this.isConnected = true
         console.log('[WS Notification] Connected successfully for user ID:', userId)
-        this.subscribeToNotifications(userId)
+        this.subscribeToNotifications(userId, nextOptions)
         onConnected?.()
       },
 
@@ -116,7 +133,7 @@ class NotificationSocketService {
     this.subscriptions = []
   }
 
-  private subscribeToNotifications(userId: string | number): void {
+  private subscribeToNotifications(userId: string | number, options: NotificationSocketOptions = {}): void {
     if (!this.client || !this.isConnected) return
 
     this.cleanupSubscriptions()
@@ -143,27 +160,31 @@ class NotificationSocketService {
       }
     }
 
-    // Kênh điều phối đơn cho Shipper (user khác không nhận được gì trên kênh này)
-    try {
-      const subOffers = this.client.subscribe('/user/queue/shipper-offers', (message: IMessage) => {
-        try {
-          const offer = JSON.parse(message.body) as ShipperOfferMessage
-          if (offer?.orderId) this.offerListeners.forEach((listener) => listener(offer))
-        } catch (err) {
-          console.error('[WS Notification] Error parsing shipper offer:', err)
-        }
-      })
-      this.subscriptions.push(subOffers)
-    } catch (e) {
-      console.warn('[WS Notification] Failed to subscribe to shipper offers:', e)
+    // Kênh điều phối đơn cho Shipper: chỉ đăng ký khi đúng vai trò shipper
+    if (options.role === 'shipper') {
+      try {
+        const subOffers = this.client.subscribe('/user/queue/shipper-offers', (message: IMessage) => {
+          try {
+            const offer = JSON.parse(message.body) as ShipperOfferMessage
+            if (offer?.orderId) this.offerListeners.forEach((listener) => listener(offer))
+          } catch (err) {
+            console.error('[WS Notification] Error parsing shipper offer:', err)
+          }
+        })
+        this.subscriptions.push(subOffers)
+      } catch (e) {
+        console.warn('[WS Notification] Failed to subscribe to shipper offers:', e)
+      }
     }
 
-    // 1. Kênh public queue theo userId: /queue/notifications.{userId}
-    try {
-      const subDirect = this.client.subscribe(`/queue/notifications.${userId}`, handleMessage)
-      this.subscriptions.push(subDirect)
-    } catch (e) {
-      console.warn('[WS Notification] Failed to subscribe to direct user queue:', e)
+    // 1. Kênh public queue theo userId (bỏ qua với sub-admin vì interceptor chỉ mở /user/queue/notifications)
+    if (!options.isSubAdmin) {
+      try {
+        const subDirect = this.client.subscribe(`/queue/notifications.${userId}`, handleMessage)
+        this.subscriptions.push(subDirect)
+      } catch (e) {
+        console.warn('[WS Notification] Failed to subscribe to direct user queue:', e)
+      }
     }
 
     // 2. Kênh private STOMP user queue: /user/queue/notifications
@@ -202,6 +223,7 @@ class NotificationSocketService {
     }
     this.isConnected = false
     this.currentUserId = null
+    this.currentOptions = {}
   }
 }
 

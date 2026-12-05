@@ -91,7 +91,7 @@ const TABS = {
     page: lazy(() => import('./BadBuyers')),
   },
   'hub-managers': {
-    name: 'Nhân sự Admin Hub',
+    name: 'Nhân sự vận hành',
     icon: UserCog,
     page: lazy(() => import('./AdminHubManagers')),
   },
@@ -170,21 +170,23 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
   const { user: storeUser, token, setUser, logout } = useAuth()
   const activeUser = user ?? storeUser
   const isHubAdmin = activeUser?.role === 'admin' && activeUser.managedHubId != null
+  const isCampaignAdmin = activeUser?.role === 'admin' && activeUser.managedCampaignId != null
+  const isSubAdmin = isHubAdmin || isCampaignAdmin
   const { unreadTotal, loadConversations, loadUnreadCount, initRealtime } = useChatStore()
   // Số đề xuất chiến dịch mới từ shop, admin mở tab xem rồi thì mất
-  const { count: newProposals } = useNewProposalBadge(!isHubAdmin)
+  const { count: newProposals } = useNewProposalBadge(!isSubAdmin)
   // Số đơn xe tải đã giao tới hub đang chờ xác nhận
-  const { count: newArrivals } = useHubArrivalBadge()
+  const { count: newArrivals } = useHubArrivalBadge(!isCampaignAdmin)
   // Số khiếu nại sàn + báo hàng hư chiến dịch chờ xử lý
-  const { count: disputeCount, pendingDamageClaims } = useDisputeBadge(!isHubAdmin)
+  const { count: disputeCount, pendingDamageClaims } = useDisputeBadge(!isSubAdmin)
   // Số thông báo chưa đọc thuộc từng chiến dịch (báo thiếu, lỗi tại hub, xe từ chối...)
   const { totalUnread: unreadCampaignNotis } = useCampaignAlertBadges()
-  const campaignAlertCount = newProposals + pendingDamageClaims + unreadCampaignNotis
+  const campaignAlertCount = (isSubAdmin ? 0 : newProposals + pendingDamageClaims) + unreadCampaignNotis
   const { unreadCount, isOpen: notifOpen, setIsOpen: setNotifOpen } = useNotificationStore()
   const routerNavigate = useNavigate()
   const routerLocation = useLocation()
   const urlTab = tabFromUrl(routerLocation.pathname, routerLocation.hash)
-  const tab: AdminTabId = isHubAdmin ? 'hubs' : urlTab
+  const tab: AdminTabId = isHubAdmin ? 'hubs' : isCampaignAdmin ? 'campaigns' : urlTab
   const [navOpen, setNavOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>(() => {
@@ -247,18 +249,20 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
   }, [token, setUser, logout])
 
   useEffect(() => {
-    if (token && !isHubAdmin) {
+    if (token && !isSubAdmin) {
       initRealtime(token)
       loadConversations()
       loadUnreadCount()
     }
-  }, [token, isHubAdmin, initRealtime, loadConversations, loadUnreadCount])
+  }, [token, isSubAdmin, initRealtime, loadConversations, loadUnreadCount])
 
   useEffect(() => {
     if (isHubAdmin && urlTab !== 'hubs') {
       routerNavigate('/admin/hubs', { replace: true })
+    } else if (isCampaignAdmin && urlTab !== 'campaigns') {
+      routerNavigate('/admin/campaigns', { replace: true })
     }
-  }, [isHubAdmin, urlTab, routerNavigate])
+  }, [isHubAdmin, isCampaignAdmin, urlTab, routerNavigate])
 
   // Chặn ở UI. Server vẫn phải kiểm tra quyền ở từng API, đây chỉ là lớp hiển thị.
   if (!activeUser || activeUser.role !== 'admin') {
@@ -289,7 +293,9 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
 
   const visibleSections = isHubAdmin
     ? [{ title: 'Điểm trung chuyển', items: ['hubs'] as AdminTabId[] }]
-    : SECTIONS
+    : isCampaignAdmin
+      ? [{ title: 'Chiến dịch phụ trách', items: ['campaigns'] as AdminTabId[] }]
+      : SECTIONS
 
   const nav = (
     <nav aria-label="Menu quản trị" className="flex flex-col gap-3">
@@ -395,6 +401,41 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
         .map((w) => w[0]?.toUpperCase())
         .join('')
 
+  const accountSubtitle = isHubAdmin
+    ? `Quản lý Hub · ${activeUser.managedHubName || `#${activeUser.managedHubId}`}`
+    : isCampaignAdmin
+      ? `Quản lý Chiến dịch · ${activeUser.managedCampaignCode || activeUser.managedCampaignTitle || `#${activeUser.managedCampaignId}`}`
+      : 'Toàn quyền hệ thống'
+
+  const handleLogout = onLogout ?? logout
+
+  const drawerFooter = (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-3">
+        <span
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-leaf-800 text-caption font-bold text-white shadow-xs"
+          aria-hidden
+        >
+          {initials || 'QTV'}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-bold text-ink">{displayName}</p>
+          <p className="truncate text-xs text-ink-muted">{accountSubtitle}</p>
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={() => {
+          setNavOpen(false)
+          handleLogout()
+        }}
+        className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50/70 px-4 py-2.5 text-sm font-bold text-red-700 transition-colors hover:bg-red-100"
+      >
+        <LogOut size={16} aria-hidden /> Đăng xuất
+      </button>
+    </div>
+  )
+
   return (
     <div className="fixed inset-0 flex overflow-hidden bg-paper text-ink">
       {/* Sidebar cố định chỉ từ lg; dưới lg là Drawer để nội dung có đủ bề ngang */}
@@ -418,54 +459,57 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-bold">{displayName}</p>
-            <p className="truncate text-caption text-ink-muted">
-              {isHubAdmin
-                ? `Admin Hub · ${activeUser.managedHubName || `#${activeUser.managedHubId}`}`
-                : 'Toàn quyền hệ thống'}
-            </p>
+            <p className="truncate text-caption text-ink-muted">{accountSubtitle}</p>
           </div>
-          {onLogout && (
-            <Button variant="ghost" size="icon" onClick={onLogout} aria-label="Đăng xuất">
-              <LogOut size={18} aria-hidden />
-            </Button>
-          )}
+          <Button variant="ghost" size="icon" onClick={handleLogout} aria-label="Đăng xuất">
+            <LogOut size={18} aria-hidden />
+          </Button>
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line bg-white px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-line bg-white px-3 sm:h-16 sm:gap-3 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <Button
               variant="ghost"
               size="icon"
-              className="lg:hidden"
+              className="shrink-0 lg:hidden"
               onClick={() => setNavOpen(true)}
               aria-label="Mở menu quản trị"
               aria-expanded={navOpen}
             >
               <Menu size={20} aria-hidden />
             </Button>
-            <h1 className="truncate text-base font-extrabold sm:text-lg text-ink">
-              {current.name}
-            </h1>
+            <div className="min-w-0">
+              <h1 className="truncate text-sm font-extrabold text-ink sm:text-lg">
+                {current.name}
+              </h1>
+              {isSubAdmin && (
+                <p className="truncate text-[11px] font-medium text-leaf-700 sm:hidden">
+                  {accountSubtitle}
+                </p>
+              )}
+            </div>
           </div>
 
-          <div className="flex items-center gap-3 sm:gap-4 flex-1 justify-end max-w-2xl">
-            {/* Thanh tìm kiếm nhanh */}
-            <div className="relative flex-1 max-w-xs sm:max-w-sm md:max-w-md">
-              <Search
-                size={16}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted"
-                aria-hidden
-              />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm kiếm nhanh đơn hàng, tài khoản..."
-                className="w-full rounded-full bg-[#f4f7f1] py-2 pl-9 pr-4 text-xs font-medium text-ink placeholder:text-ink-muted outline-none transition-all focus:bg-white focus:ring-2 focus:ring-leaf-600 focus:border-transparent"
-              />
-            </div>
+          <div className="flex shrink-0 items-center justify-end gap-2 sm:gap-4">
+            {/* Thanh tìm kiếm nhanh: chỉ hiện cho Admin tổng (2 vai trò vận hành có ô tìm riêng trong trang) */}
+            {!isSubAdmin && (
+              <div className="relative hidden sm:block sm:w-56 md:w-72">
+                <Search
+                  size={16}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted"
+                  aria-hidden
+                />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Tìm kiếm nhanh đơn hàng, tài khoản..."
+                  className="w-full rounded-full bg-[#f4f7f1] py-2 pl-9 pr-4 text-xs font-medium text-ink placeholder:text-ink-muted outline-none transition-all focus:bg-white focus:ring-2 focus:ring-leaf-600 focus:border-transparent"
+                />
+              </div>
+            )}
 
             {/* Chuông thông báo Admin */}
             <div className="relative">
@@ -492,10 +536,16 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
             </div>
 
             {/* Profile Admin tóm tắt */}
-            <div className="hidden sm:flex items-center gap-2.5 pl-1 border-l border-line">
+            <div className="hidden sm:flex items-center gap-2.5 pl-2 border-l border-line">
               <div className="text-right">
                 <p className="text-xs font-bold text-ink leading-tight">{displayName}</p>
-                <p className="text-[10px] font-semibold text-leaf-700 leading-tight">Quản trị viên tối cao</p>
+                <p className="text-[11px] font-semibold text-leaf-700 leading-tight">
+                  {isHubAdmin
+                    ? 'Quản lý điểm trung chuyển'
+                    : isCampaignAdmin
+                      ? 'Quản lý chiến dịch'
+                      : 'Toàn quyền hệ thống'}
+                </p>
               </div>
               <span
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-leaf-800 text-caption font-bold text-white shadow-xs"
@@ -504,13 +554,23 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
                 {initials || 'QTV'}
               </span>
             </div>
+
+            {/* Nút avatar nhanh trên mobile để mở Drawer / đăng xuất */}
+            <button
+              type="button"
+              onClick={() => setNavOpen(true)}
+              aria-label="Tài khoản và đăng xuất"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-leaf-800 text-caption font-bold text-white shadow-xs sm:hidden"
+            >
+              {initials || 'QTV'}
+            </button>
           </div>
         </header>
 
         <main
           className={cn(
-            'flex-1 min-h-0',
-            tab === 'messages' ? 'overflow-hidden flex flex-col' : 'overflow-y-auto',
+            'flex-1 min-h-0 min-w-0',
+            tab === 'messages' ? 'overflow-hidden flex flex-col' : 'overflow-y-auto overflow-x-hidden',
           )}
         >
           {/* key={tab}: mỗi tab mount mới, không giữ state lỗi của tab trước */}
@@ -520,10 +580,16 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
         </main>
       </div>
 
-      <Drawer open={navOpen} side="left" title="Menu quản trị" onClose={() => setNavOpen(false)}>
+      <Drawer
+        open={navOpen}
+        side="left"
+        title="Menu quản trị"
+        footer={drawerFooter}
+        onClose={() => setNavOpen(false)}
+      >
         {nav}
       </Drawer>
-      <AdminCampaignCongratsModal />
+      {!isHubAdmin && <AdminCampaignCongratsModal />}
     </div>
   )
 }

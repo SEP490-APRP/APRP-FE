@@ -17,6 +17,7 @@ import {
 } from '@/features/campaign/deliveryPlan'
 import { formatKg, formatVnd } from '@/features/campaign/utils'
 import { getErrorMessage } from '@/utils'
+import { CustomSelect } from '@/components/common/CustomSelect'
 
 /** Màu theo hub để nhìn ngay đơn nào về hub nào */
 const PALETTE = ['#2563eb', '#db2777', '#7c3aed', '#ea580c', '#0d9488', '#ca8a04', '#dc2626', '#4f46e5']
@@ -374,15 +375,21 @@ export default function HubMapPanel({
                         Đặt hub
                       </button>
                     )}
-                    <select
-                      value=""
-                      onChange={(e) => e.target.value && onMove(o.preOrderId, Number(e.target.value))}
-                      className="rounded-lg border border-gray-200 bg-white px-1.5 py-1 text-[11px]"
-                      aria-label={`Vẫn gán hub cho đơn ${o.code}`}
-                    >
-                      <option value="">Chọn hub khác…</option>
-                      {hubs.map((h) => <option key={h.hubId} value={h.hubId}>{h.name}</option>)}
-                    </select>
+                    <div className="w-40">
+                      <CustomSelect<number>
+                        size="sm"
+                        ariaLabel={`Vẫn gán hub cho đơn ${o.code}`}
+                        value={0}
+                        placeholder="Chọn hub khác…"
+                        menuMinWidth={220}
+                        onChange={(v) => v > 0 && onMove(o.preOrderId, v)}
+                        options={hubs.map((h) => ({
+                          value: h.hubId,
+                          label: h.name,
+                          sublabel: h.address || undefined,
+                        }))}
+                      />
+                    </div>
                   </div>
                 </li>
               )
@@ -394,7 +401,7 @@ export default function HubMapPanel({
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         {/* Bản đồ */}
         <div className="relative overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-          <div ref={elRef} className="h-[540px] w-full" aria-label="Bản đồ đơn và hub" />
+          <div ref={elRef} className="h-[320px] w-full sm:h-[420px] lg:h-[540px]" aria-label="Bản đồ đơn và hub" />
           {withCoords.length === 0 && (
             <div className="pointer-events-none absolute inset-x-0 top-3 mx-auto w-fit rounded-full bg-white/95 px-4 py-1.5 text-xs font-bold text-gray-600 shadow">Chưa có đơn nào có toạ độ giao hàng</div>
           )}
@@ -475,14 +482,20 @@ export default function HubMapPanel({
                                   <span className="block truncate"><b className="text-gray-900">{o.recipientName}</b> · {formatKg(o.totalKg)}</span>
                                   <span className="block truncate text-gray-500">{o.shippingAddress}</span>
                                 </button>
-                                <select
-                                  value={h.hubId}
-                                  onChange={(e) => onMove(o.preOrderId, Number(e.target.value))}
-                                  className="max-w-[110px] shrink-0 rounded-md border border-gray-200 bg-white px-1 py-0.5"
-                                  aria-label={`Đổi hub đơn ${o.code}`}
-                                >
-                                  {hubs.map((x) => <option key={x.hubId} value={x.hubId}>{x.name}</option>)}
-                                </select>
+                                <div className="w-[125px] shrink-0">
+                                  <CustomSelect<number>
+                                    size="sm"
+                                    ariaLabel={`Đổi hub đơn ${o.code}`}
+                                    value={h.hubId}
+                                    menuMinWidth={220}
+                                    onChange={(v) => onMove(o.preOrderId, v)}
+                                    options={hubs.map((x) => ({
+                                      value: x.hubId,
+                                      label: x.name,
+                                      sublabel: x.address || undefined,
+                                    }))}
+                                  />
+                                </div>
                               </li>
                             ))}
                             {own.length === 0 && <li className="text-[11px] text-gray-500">Chưa có đơn nào gần hub này nhất.</li>}

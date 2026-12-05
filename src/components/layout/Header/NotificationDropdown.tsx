@@ -13,7 +13,7 @@ import {
   Tag,
   Wallet,
 } from 'lucide-react'
-import { useNotificationStore, useChatStore } from '@/stores'
+import { useAuth, useNotificationStore, useChatStore } from '@/stores'
 import type { NotificationItem } from '@/services/notification.types'
 
 interface NotificationDropdownProps {
@@ -103,6 +103,9 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
     fetchNotifications,
   } = useNotificationStore()
   const unreadTotal = useChatStore((s) => s.unreadTotal)
+  const { user } = useAuth()
+  const isSubAdmin =
+    user?.role === 'admin' && (user.managedHubId != null || user.managedCampaignId != null)
 
   useEffect(() => {
     if (isOpen) {
@@ -200,7 +203,7 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
       </div>
 
       {/* Quick Chat Alert Banner if there are unread messages */}
-      {unreadTotal > 0 && (
+      {!isSubAdmin && unreadTotal > 0 && (
         <div
           onClick={() => {
             onClose()

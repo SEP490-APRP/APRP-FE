@@ -18,7 +18,15 @@ export const damageClaimsKey = (id: number) => ['admin-campaign', id, 'damage-cl
  * Báo hàng hư (thay cho hoàn hàng): người mua cân phần hư + chụp ảnh.
  * Admin xem ảnh, chốt số kg chấp nhận; sàn lấy tiền từ ví sàn hoàn vào ví người mua (kg x giá/kg).
  */
-export default function CampaignDamageClaims({ campaignId, onNotice }: { campaignId: number; onNotice: (n: { ok: boolean; text: string }) => void }) {
+export default function CampaignDamageClaims({
+  campaignId,
+  onNotice,
+  readOnly = false,
+}: {
+  campaignId: number
+  onNotice: (n: { ok: boolean; text: string }) => void
+  readOnly?: boolean
+}) {
   const claims = useQuery({ queryKey: damageClaimsKey(campaignId), queryFn: () => adminCampaignService.damageClaims(campaignId) })
   const rows = claims.data ?? []
   useEffect(() => {
@@ -46,14 +54,24 @@ export default function CampaignDamageClaims({ campaignId, onNotice }: { campaig
         <p className="rounded-2xl border border-dashed border-gray-300 p-8 text-center text-sm text-gray-500">Chưa có báo hàng hư nào.</p>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
-          {rows.map((c) => <ClaimCard key={c.claimId} c={c} campaignId={campaignId} onNotice={onNotice} />)}
+          {rows.map((c) => <ClaimCard key={c.claimId} c={c} campaignId={campaignId} onNotice={onNotice} readOnly={readOnly} />)}
         </div>
       )}
     </div>
   )
 }
 
-export function ClaimCard({ c, campaignId, onNotice }: { c: DamageClaim; campaignId?: number; onNotice: (n: { ok: boolean; text: string }) => void }) {
+export function ClaimCard({
+  c,
+  campaignId,
+  onNotice,
+  readOnly = false,
+}: {
+  c: DamageClaim
+  campaignId?: number
+  onNotice: (n: { ok: boolean; text: string }) => void
+  readOnly?: boolean
+}) {
   const qc = useQueryClient()
   const cid = campaignId ?? c.campaignId
   const [kg, setKg] = useState(String(c.claimedKg))
@@ -110,6 +128,11 @@ export function ClaimCard({ c, campaignId, onNotice }: { c: DamageClaim; campaig
       </div>
 
       {c.status === 'PENDING' ? (
+        readOnly ? (
+          <p className="border-t border-gray-100 pt-3 text-xs font-medium text-amber-800">
+            Đang chờ Admin tổng kiểm tra bằng chứng và duyệt hoàn tiền từ ví sàn.
+          </p>
+        ) : (
         <div className="flex flex-col gap-2 border-t border-gray-100 pt-3">
           <div className="grid gap-2 sm:grid-cols-[140px_1fr]">
             <label className="text-xs font-bold text-gray-700">
@@ -140,6 +163,7 @@ export function ClaimCard({ c, campaignId, onNotice }: { c: DamageClaim; campaig
             </div>
           </div>
         </div>
+        )
       ) : (
         <p className="border-t border-gray-100 pt-3 text-sm text-gray-700">
           {c.status === 'APPROVED'
