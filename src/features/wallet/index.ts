@@ -14,6 +14,7 @@ export {
   useRefundsDue,
   useRejectWithdraw,
   useRequestWithdraw,
+  useSettleOrder,
   walletKeys,
 } from './hooks/useWalletQueries'
 export { OrderSettlementCard } from './components/OrderSettlementCard'

@@ -122,9 +122,9 @@ export function AdminWalletKpiStrip({
         <div className="mt-2 text-2xl lg:text-3xl font-black tabular-nums">
           {v(o?.platformBalance)}
         </div>
-        <div className="mt-3 pt-2.5 border-t border-white/15 flex items-center justify-between text-[11px] text-emerald-100/85 gap-2">
-          <span className="truncate">Tạm giữ sàn: <strong className="text-white tabular-nums">{v(o?.platformHeld)}</strong></span>
-          <span className="shrink-0 font-bold text-emerald-200 tabular-nums">+{v(commission)} HH</span>
+        <div className="mt-3 pt-2.5 border-t border-white/15 flex flex-wrap items-center justify-between text-[11px] text-emerald-100/85 gap-x-3 gap-y-1">
+          <span className="whitespace-nowrap">Tạm giữ sàn: <strong className="text-white tabular-nums">{v(o?.platformHeld)}</strong></span>
+          <span className="whitespace-nowrap font-bold text-emerald-200 tabular-nums">Hoa hồng: +{v(commission)}</span>
         </div>
       </button>
 
@@ -141,9 +141,9 @@ export function AdminWalletKpiStrip({
         <div className="mt-2 text-2xl lg:text-3xl font-black text-gray-900 tabular-nums">
           {v(totalHeld)}
         </div>
-        <div className="mt-3 pt-2.5 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-500 gap-2">
-          <span>Nhà vườn: <strong className="text-gray-800 tabular-nums">{v(o?.shopHeld)}</strong></span>
-          <span>Tài xế: <strong className="text-gray-800 tabular-nums">{v(o?.shipperHeld)}</strong></span>
+        <div className="mt-3 pt-2.5 border-t border-gray-100 flex flex-wrap items-center justify-between text-[11px] text-gray-500 gap-x-3 gap-y-1">
+          <span className="whitespace-nowrap">Nhà vườn: <strong className="text-gray-800 tabular-nums">{v(o?.shopHeld)}</strong></span>
+          <span className="whitespace-nowrap">Tài xế: <strong className="text-gray-800 tabular-nums">{v(o?.shipperHeld)}</strong></span>
         </div>
       </button>
 
@@ -173,23 +173,44 @@ export function AdminWalletKpiStrip({
         </div>
       </button>
 
-      {/* 4. COD tài xế chưa nộp */}
+      {/* 4. COD tài xế chưa nộp (chỉ phát sinh ở đơn luồng cũ không ký quỹ) */}
       <Card className="flex flex-col justify-between">
-        <Label right={<Banknote size={15} className="text-amber-600" />}>COD tài xế chưa nộp</Label>
-        <div className="mt-2 text-2xl lg:text-3xl font-black text-amber-600 tabular-nums">
+        <Label right={<Banknote size={15} className={(o?.codPendingAmount ?? 0) > 0 ? 'text-amber-600' : 'text-gray-400'} />}>
+          COD tài xế chưa nộp
+        </Label>
+        <div
+          className={`mt-2 text-2xl lg:text-3xl font-black tabular-nums ${
+            (o?.codPendingAmount ?? 0) > 0 ? 'text-amber-600' : 'text-gray-900'
+          }`}
+        >
           {v(o?.codPendingAmount)}
         </div>
-        <div className="mt-3 pt-2.5 border-t border-gray-100 flex items-center justify-between gap-2 text-[11px] text-gray-500">
-          <span className="truncate">
-            {o?.codPendingOrders ?? 0} đơn · {o?.codPendingShippers ?? 0} tài xế
-            {codDays !== null ? ` · ${codDays} ngày` : ''}
-          </span>
-          <Link
-            to="/admin/cod"
-            className="shrink-0 font-bold text-[#326318] hover:underline whitespace-nowrap"
-          >
-            Đối soát →
-          </Link>
+        <div className="mt-3 pt-2.5 border-t border-gray-100 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] text-gray-500">
+          {(o?.codPendingAmount ?? 0) > 0 || (o?.codPendingOrders ?? 0) > 0 ? (
+            <>
+              <span>
+                {o?.codPendingOrders ?? 0} đơn · {o?.codPendingShippers ?? 0} tài xế
+                {codDays !== null ? ` · ${codDays} ngày` : ''}
+              </span>
+              <Link
+                to="/admin/cod"
+                className="shrink-0 font-bold text-[#326318] hover:underline whitespace-nowrap"
+              >
+                Đối soát →
+              </Link>
+            </>
+          ) : (
+            <>
+              <span className="text-emerald-700 font-medium">Đã đối soát ký quỹ tự động</span>
+              <Link
+                to="/admin/cod"
+                className="shrink-0 font-semibold text-gray-400 hover:text-gray-600 whitespace-nowrap"
+                title="Mở trang kiểm tra COD cũ cần đối soát"
+              >
+                Kiểm tra →
+              </Link>
+            </>
+          )}
         </div>
       </Card>
     </div>
@@ -268,7 +289,7 @@ export function AdminWalletOverview({ data: o, period, isLoading }: AdminWalletO
         </Card>
 
         <Card>
-          <Label right={<TrendingUp size={14} className="text-[#326318]" />}>Tổng GMV quyết toán</Label>
+          <Label right={<TrendingUp size={14} className="text-[#326318]" />}>Tổng giá trị đơn quyết toán</Label>
           <div className="mt-2 text-2xl font-black text-gray-900 tabular-nums">{v(o?.settledGmv)}</div>
           <p className="text-xs text-gray-500 mt-1">
             {o?.settledOrders ?? 0} đơn hoàn tất ({PERIOD_TEXT[period]})

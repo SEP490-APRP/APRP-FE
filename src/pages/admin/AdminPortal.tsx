@@ -137,7 +137,7 @@ const SECTIONS: { title: string; items: AdminTabId[] }[] = [
   { title: 'Kiểm duyệt & Đánh giá', items: ['kyc', 'products', 'disputes', 'reviews'] },
   { title: 'Thành viên', items: ['shops', 'shippers', 'bad-buyers'] },
   { title: 'Chiến dịch', items: ['campaigns', 'hubs'] },
-  { title: 'Tài chính & Đối soát', items: ['cod', 'wallet', 'vouchers'] },
+  { title: 'Tài chính & Khuyến mãi', items: ['wallet', 'vouchers'] },
   { title: 'Truyền thông & CSKH', items: ['news', 'notifications', 'messages'] },
 ]
 

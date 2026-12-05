@@ -25,12 +25,13 @@ const REFUND_PAYMENT_LABEL: Record<string, string> = {
   BANK_TRANSFER: 'Chuyển khoản',
 }
 
-const LEDGER_PAGE_SIZE = 8
+const DEFAULT_LEDGER_PAGE_SIZE = 8
 const REFUND_PAGE_SIZE = 5
 
 /** Admin: sổ cái ví sàn, tra cứu chia tiền theo đơn, lịch sử hoàn tiền (tất cả đều có phân trang gọn) */
 export function AdminPlatformLedger() {
   const [page, setPage] = useState(0)
+  const [pageSize, setPageSize] = useState(DEFAULT_LEDGER_PAGE_SIZE)
   const [refundPage, setRefundPage] = useState(0)
   const [refundSearch, setRefundSearch] = useState('')
   const [lookupInput, setLookupInput] = useState('')
@@ -38,9 +39,13 @@ export function AdminPlatformLedger() {
   const [viewingOrderId, setViewingOrderId] = useState<number | null>(null)
 
   const platform = useMyWallet()
-  const txQuery = usePlatformWalletTransactions(page, LEDGER_PAGE_SIZE)
+  const txQuery = usePlatformWalletTransactions(page, pageSize)
   const refunds = useRefundsDue()
   const txPage = txQuery.data
+
+  useEffect(() => {
+    setPage(0)
+  }, [pageSize])
 
   useEffect(() => {
     setRefundPage(0)
@@ -74,7 +79,9 @@ export function AdminPlatformLedger() {
             <History className="size-4 text-emerald-700" />
             <div>
               <h3 className="text-base font-bold text-gray-900">Sổ cái biến động ví sàn</h3>
-              <p className="text-[11px] text-gray-400">Hiển thị {LEDGER_PAGE_SIZE} bút toán mỗi trang · bấm dòng để xem chi tiết</p>
+              <p className="text-[11px] text-gray-400">
+                Bộ lọc phân loại áp dụng trên {txPage?.content?.length ?? pageSize} bút toán của trang hiện tại
+              </p>
             </div>
           </div>
           <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
@@ -89,6 +96,11 @@ export function AdminPlatformLedger() {
           mainBalance={platform.data?.balance ?? 0}
           frozenBalance={platform.data?.frozenBalance ?? 0}
           showHoldTab={true}
+          onOrderClick={(orderId) => {
+            setViewingOrderId(orderId)
+            setLookupId(orderId)
+            setLookupInput(String(orderId))
+          }}
           emptyText="Chưa có đơn nào được chia tiền."
         />
 
@@ -96,8 +108,9 @@ export function AdminPlatformLedger() {
           <PaginationBar
             page={page}
             totalItems={txPage.totalElements ?? 0}
-            pageSize={txPage.size || LEDGER_PAGE_SIZE}
+            pageSize={pageSize}
             onPageChange={setPage}
+            onPageSizeChange={setPageSize}
             itemLabel="bút toán"
           />
         )}
@@ -191,13 +204,15 @@ export function AdminPlatformLedger() {
                         <span>Đơn #{r.orderId}</span>
                         <ExternalLink size={11} />
                       </button>
-                      <span className="text-xs font-bold text-gray-700 truncate">
+                      <span className="text-xs font-bold text-gray-700 break-words">
                         · {r.buyerName || r.buyerEmail || `Người mua #${r.buyerId}`}
                       </span>
                     </div>
-                    <p className="text-xs text-gray-500 line-clamp-1 mt-0.5" title={r.refundReason}>
-                      {r.refundReason}
-                    </p>
+                    {r.refundReason && (
+                      <p className="text-xs text-gray-500 leading-snug break-words mt-0.5">
+                        {r.refundReason}
+                      </p>
+                    )}
                     <p className="text-[10px] text-gray-400 mt-0.5">
                       {(r.orderStatus && REFUND_ORDER_STATUS_LABEL[r.orderStatus]) || r.orderStatus || '—'} ·{' '}
                       {(r.paymentMethod && REFUND_PAYMENT_LABEL[r.paymentMethod]) || r.paymentMethod || '—'} ·{' '}

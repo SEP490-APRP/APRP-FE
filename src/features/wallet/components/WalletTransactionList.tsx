@@ -35,6 +35,8 @@ interface WalletTransactionListProps {
   showCommissionTab?: boolean
   showHoldTab?: boolean
   showReserveTab?: boolean
+  /** Callback tuỳ chọn khi bấm mã đơn hàng trong chi tiết (VD: Admin mở ReviewOrderDetailModal thay vì sang trang Buyer) */
+  onOrderClick?: (orderId: number) => void
 }
 
 function buildWithdrawalLookup(
@@ -282,6 +284,7 @@ export function WalletTransactionList({
   showCommissionTab = false,
   showHoldTab = false,
   showReserveTab = false,
+  onOrderClick,
 }: WalletTransactionListProps) {
   const [selectedEntry, setSelectedEntry] = useState<WebLedgerEntry | null>(null)
   const [filterCategory, setFilterCategory] = useState<'ALL' | TransactionCategory>('ALL')
@@ -524,10 +527,10 @@ export function WalletTransactionList({
                         <CheckCircle2 size={18} />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs sm:text-sm font-bold text-gray-900 truncate">
+                        <p className="text-xs sm:text-sm font-bold text-gray-900 leading-snug break-words">
                           Đã duyệt chuyển khoản
                         </p>
-                        <p className="text-[11px] sm:text-xs text-gray-400 mt-0.5 truncate">
+                        <p className="text-[11px] sm:text-xs text-gray-400 mt-0.5 leading-snug">
                           Lệnh rút #{w.id} · {processedStr}
                         </p>
                         <div className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -670,8 +673,8 @@ export function WalletTransactionList({
 
                     {/* Tiêu đề, thông tin phụ & Tag phân loại */}
                     <div className="min-w-0">
-                      <p className="text-xs sm:text-sm font-bold text-gray-900 truncate">{title}</p>
-                      <p className="text-[11px] sm:text-xs text-gray-400 mt-0.5 truncate">
+                      <p className="text-xs sm:text-sm font-bold text-gray-900 leading-snug break-words">{title}</p>
+                      <p className="text-[11px] sm:text-xs text-gray-400 mt-0.5 leading-snug">
                         {linkedWithdraw
                           ? `Lệnh rút #${linkedWithdraw.id} · `
                           : tx.orderId
@@ -1012,19 +1015,39 @@ export function WalletTransactionList({
                   <div className="flex items-center justify-between gap-4">
                     <span className="text-gray-400">Đơn hàng</span>
                     {selectedTx.orderId ? (
-                      <Link
-                        to={
-                          typeof window !== 'undefined' && window.location.pathname.startsWith('/shop')
-                            ? `/shop?tab=orders&search=${selectedTx.orderId}`
-                            : `/orders?search=${selectedTx.orderId}`
-                        }
-                        onClick={() => setSelectedEntry(null)}
-                        className="inline-flex items-center gap-1 font-bold text-[#137333] hover:underline"
-                        title="Bấm để xem chi tiết đơn hàng này"
-                      >
-                        #{selectedTx.orderId}
-                        <span className="text-[11px] text-emerald-600 font-medium">(Xem đơn &rarr;)</span>
-                      </Link>
+                      onOrderClick ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const oid = Number(selectedTx.orderId)
+                            setSelectedEntry(null)
+                            onOrderClick(oid)
+                          }}
+                          className="inline-flex items-center gap-1 font-bold text-[#137333] hover:underline cursor-pointer"
+                          title="Bấm để xem chi tiết đơn hàng & bảng chia tiền"
+                        >
+                          #{selectedTx.orderId}
+                          <span className="text-[11px] text-emerald-600 font-medium">(Xem đơn &rarr;)</span>
+                        </button>
+                      ) : typeof window !== 'undefined' &&
+                        (window.location.pathname.startsWith('/shipper') ||
+                          window.location.pathname.startsWith('/admin')) ? (
+                        <span className="text-gray-900 font-bold">#{selectedTx.orderId}</span>
+                      ) : (
+                        <Link
+                          to={
+                            typeof window !== 'undefined' && window.location.pathname.startsWith('/shop')
+                              ? `/shop?tab=orders&search=${selectedTx.orderId}`
+                              : `/orders?search=${selectedTx.orderId}`
+                          }
+                          onClick={() => setSelectedEntry(null)}
+                          className="inline-flex items-center gap-1 font-bold text-[#137333] hover:underline"
+                          title="Bấm để xem chi tiết đơn hàng này"
+                        >
+                          #{selectedTx.orderId}
+                          <span className="text-[11px] text-emerald-600 font-medium">(Xem đơn &rarr;)</span>
+                        </Link>
+                      )
                     ) : (
                       <span className="text-gray-900 font-bold">—</span>
                     )}

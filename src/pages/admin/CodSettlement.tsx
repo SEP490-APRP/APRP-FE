@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { Banknote, Loader2, RefreshCw, AlertCircle, CheckCircle2, Eye, Search, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ArrowLeft, Banknote, Loader2, RefreshCw, AlertCircle, CheckCircle2, Eye, Search, X } from 'lucide-react'
 import {
   CodPendingOrderResponse,
   getCodCollectAmount,
@@ -184,14 +185,23 @@ const CodSettlement: React.FC = () => {
             Danh sách đơn COD shipper đã giao, chờ admin xác nhận đã nhận tiền.
           </p>
         </div>
-        <button
-          onClick={fetchPending}
-          disabled={loading}
-          className="px-5 py-3 bg-white border border-gray-100 rounded-2xl text-xs font-black uppercase flex items-center gap-2 hover:bg-gray-50 disabled:opacity-50"
-        >
-          <RefreshCw className={`size-4 ${loading ? 'animate-spin' : ''}`} />
-          Tải lại
-        </button>
+        <div className="flex items-center gap-2">
+          <Link
+            to="/admin/wallet"
+            className="px-4 py-3 bg-white border border-gray-200 rounded-2xl text-xs font-bold text-gray-700 flex items-center gap-2 hover:bg-gray-50"
+          >
+            <ArrowLeft className="size-4" />
+            Về Ví sàn
+          </Link>
+          <button
+            onClick={fetchPending}
+            disabled={loading}
+            className="px-5 py-3 bg-white border border-gray-100 rounded-2xl text-xs font-black uppercase flex items-center gap-2 hover:bg-gray-50 disabled:opacity-50"
+          >
+            <RefreshCw className={`size-4 ${loading ? 'animate-spin' : ''}`} />
+            Tải lại
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -313,10 +323,7 @@ const CodSettlement: React.FC = () => {
                               {fmtCur(order.refundAmount!)}
                             </p>
                             {order.refundReason && (
-                              <p
-                                className="text-[10px] text-gray-400 font-medium max-w-[140px] ml-auto truncate"
-                                title={order.refundReason}
-                              >
+                              <p className="text-[10px] text-gray-400 font-medium max-w-[180px] ml-auto leading-snug break-words">
                                 {order.refundReason}
                               </p>
                             )}

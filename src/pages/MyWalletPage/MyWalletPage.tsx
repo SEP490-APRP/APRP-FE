@@ -183,11 +183,11 @@ export default function MyWalletPage() {
             <div className="grid grid-cols-2 gap-2 rounded-2xl bg-black/15 p-2.5 text-xs border border-white/10">
               <div className="min-w-0">
                 <div className="text-[10px] text-amber-200/90 font-medium">Đang chờ rút</div>
-                <div className="font-bold text-amber-200 mt-0.5 truncate">{formatVnd(pendingWithdrawTotal)}</div>
+                <div className="font-bold text-amber-200 mt-0.5 whitespace-nowrap tabular-nums">{formatVnd(pendingWithdrawTotal)}</div>
               </div>
               <div className="min-w-0 border-l border-white/15 pl-2">
-                <div className="text-[10px] text-emerald-100/80 font-medium">Đã rút về NH</div>
-                <div className="font-bold text-white mt-0.5 truncate">{formatVnd(w?.totalWithdrawn)}</div>
+                <div className="text-[10px] text-emerald-100/80 font-medium">Đã rút ngân hàng</div>
+                <div className="font-bold text-white mt-0.5 whitespace-nowrap tabular-nums">{formatVnd(w?.totalWithdrawn)}</div>
               </div>
             </div>
           </div>
@@ -419,7 +419,7 @@ export default function MyWalletPage() {
                         <span className="rounded bg-[#e8ece3] px-1.5 py-0.5 text-[10px] font-bold text-[#326318]">
                           {item.targetType === 'PRODUCT' ? 'Sản phẩm' : 'Gian hàng'}
                         </span>
-                        <h4 className="mt-1 truncate text-sm font-bold text-[#1c2216]">{item.targetName}</h4>
+                        <h4 className="mt-1 break-words text-sm font-bold leading-snug text-[#1c2216]">{item.targetName}</h4>
                         <div className="mt-1 flex items-center gap-3 text-[11px] text-[#6e7767]">
                           <span>Click: <strong className="text-[#1c2216]">{item.clicksCount}</strong></span>
                         </div>
@@ -493,7 +493,7 @@ export default function MyWalletPage() {
                           </div>
                         </td>
                         <td className="py-3">
-                          <span className="line-clamp-1 font-bold text-[#1c2216]">{c.productName}</span>
+                          <span className="font-bold text-[#1c2216] leading-snug break-words">{c.productName}</span>
                         </td>
                         <td className="py-3 text-right font-mono text-[#6e7767]">
                           {formatVnd(c.baseAmount)}

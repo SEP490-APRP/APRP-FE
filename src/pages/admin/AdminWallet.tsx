@@ -31,7 +31,7 @@ import {
   useRejectWithdraw,
   walletKeys,
 } from '@/features/wallet'
-import { globalShowAlert, globalShowConfirm } from '@/components/common/Popup'
+import { globalShowAlert } from '@/components/common/Popup'
 import { getErrorMessage } from '@/utils'
 
 type AdminWalletSection = 'overview' | 'withdraw' | 'ledger'
@@ -221,14 +221,6 @@ const AdminWallet: React.FC = () => {
   }
 
   const handleApprove = async (req: WithdrawRequestResponse) => {
-    if (
-      !(await globalShowConfirm(
-        'Tạo mã QR chuyển khoản',
-        `Tạo mã VietQR để chuyển ${(req.receiveAmount ?? req.amount).toLocaleString('vi-VN')} đ cho lệnh #${req.id} (${getWithdrawOwnerLabel(req)})?`,
-      ))
-    )
-      return
-
     try {
       const res = await createQr.mutateAsync(req.id)
       if (res.result) {
@@ -387,6 +379,9 @@ const AdminWallet: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex items-center gap-1 rounded-xl border border-gray-200 bg-white p-1 shadow-2xs">
+            <span className="hidden sm:inline pl-2 pr-1 text-[11px] font-semibold text-gray-400">
+              Kỳ thống kê:
+            </span>
             {OVERVIEW_PERIODS.map((p) => (
               <button
                 key={p.key}
@@ -494,7 +489,7 @@ const AdminWallet: React.FC = () => {
 
         <span className="text-[11px] text-gray-400 font-medium">
           {activeSection === 'overview'
-            ? 'Thống kê hoa hồng, GMV & phân trang theo đối tác'
+            ? 'Thống kê hoa hồng, giá trị đơn & phân trang theo đối tác'
             : activeSection === 'withdraw'
               ? 'Duyệt VietQR, xác nhận chuyển khoản & tra cứu lịch sử rút'
               : 'Sổ cái 8 bút toán/trang, tra cứu chia tiền & đơn hoàn tiền'}
@@ -615,7 +610,7 @@ const AdminWallet: React.FC = () => {
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Tìm mã #YC, tên, STK..."
+                    placeholder="Tìm mã lệnh, tên chủ ví, số tài khoản..."
                     className="pl-8 pr-3 py-1.5 text-xs bg-white border border-gray-200 rounded-xl outline-none focus:border-[#326318] w-52"
                   />
                 </div>
@@ -702,21 +697,39 @@ const AdminWallet: React.FC = () => {
                       {pagedPending.length === 0 ? (
                         <tr>
                           <td colSpan={6} className="px-6 py-10 text-center">
-                            <div className="flex flex-col items-center justify-center opacity-50">
-                              <Wallet className="size-9 mb-2 text-gray-300" />
+                            <div className="flex flex-col items-center justify-center gap-2">
+                              <Wallet className="size-9 text-gray-300" />
                               <p className="text-sm font-medium text-gray-500">
                                 {pendingRequests.length === 0
                                   ? 'Không có yêu cầu rút tiền nào đang chờ xử lý.'
                                   : 'Không tìm thấy yêu cầu phù hợp với bộ lọc.'}
                               </p>
+                              {pendingRequests.length > 0 && (searchQuery || roleFilter !== 'ALL') && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSearchQuery('')
+                                    setRoleFilter('ALL')
+                                  }}
+                                  className="px-3 py-1 rounded-full bg-gray-100 hover:bg-gray-200 text-xs font-bold text-gray-700 cursor-pointer"
+                                >
+                                  Xóa bộ lọc
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
                       ) : (
                         pagedPending.map((req) => {
                           const kind = getWithdrawOwnerKind(req)
+                          const netAmount = req.receiveAmount ?? req.amount
+                          const hasDiffNet = Math.abs(Number(netAmount) - Number(req.amount)) > 0
                           return (
-                            <tr key={req.id} className="hover:bg-gray-50/70 transition-colors">
+                            <tr
+                              key={req.id}
+                              onClick={() => setDetailReq(req)}
+                              className="hover:bg-gray-50/70 transition-colors cursor-pointer"
+                            >
                               <td className="px-5 py-3">
                                 <div className="flex flex-col">
                                   <span className="text-sm font-bold text-gray-900">
@@ -726,7 +739,7 @@ const AdminWallet: React.FC = () => {
                                     Lệnh #{req.id} · Ví #{req.walletId}
                                   </span>
                                   {req.note && (
-                                    <span className="text-[11px] text-gray-500 italic mt-0.5 line-clamp-1">
+                                    <span className="text-[11px] text-gray-500 italic mt-0.5 break-words">
                                       “{req.note}”
                                     </span>
                                   )}
@@ -740,13 +753,37 @@ const AdminWallet: React.FC = () => {
                                 </span>
                               </td>
                               <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
-                                <span className="text-sm font-extrabold text-gray-900">
+                                <span className="text-sm font-extrabold text-gray-900 block">
                                   {(req.amount || 0).toLocaleString('vi-VN')}&nbsp;đ
                                 </span>
+                                {hasDiffNet && (
+                                  <span className="text-[11px] font-semibold text-[#137333]">
+                                    Thực chuyển: {Number(netAmount).toLocaleString('vi-VN')}&nbsp;đ
+                                  </span>
+                                )}
                               </td>
                               <td className="px-4 py-3">
                                 <div className="text-xs leading-tight">
-                                  <p className="font-bold text-gray-700">{req.bankAccountNumber || '—'}</p>
+                                  <div className="flex items-center gap-1">
+                                    <p className="font-bold text-gray-700">{req.bankAccountNumber || '—'}</p>
+                                    {req.bankAccountNumber && (
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation()
+                                          void handleCopy(`row-acc-${req.id}`, req.bankAccountNumber)
+                                        }}
+                                        title="Sao chép số tài khoản"
+                                        className="p-0.5 rounded hover:bg-gray-100 text-gray-400 hover:text-gray-700 cursor-pointer"
+                                      >
+                                        {copiedField === `row-acc-${req.id}` ? (
+                                          <Check size={12} className="text-[#137333]" />
+                                        ) : (
+                                          <Copy size={12} />
+                                        )}
+                                      </button>
+                                    )}
+                                  </div>
                                   <p className="text-gray-400 uppercase">{req.bankName || 'Chưa cung cấp'}</p>
                                   {req.bankAccountName && (
                                     <p className="text-gray-600 font-semibold uppercase">{req.bankAccountName}</p>
@@ -760,7 +797,10 @@ const AdminWallet: React.FC = () => {
                                 <div className="flex items-center justify-center gap-2">
                                   <button
                                     type="button"
-                                    onClick={() => handleApprove(req)}
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      void handleApprove(req)
+                                    }}
                                     disabled={isProcessing}
                                     className="px-3 py-1.5 bg-[#326318] text-white text-xs font-bold rounded-xl hover:bg-[#254b12] disabled:opacity-50 transition-colors cursor-pointer"
                                   >
@@ -768,7 +808,10 @@ const AdminWallet: React.FC = () => {
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => handleOpenReject(req)}
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      handleOpenReject(req)
+                                    }}
                                     disabled={isProcessing}
                                     className="px-3 py-1.5 bg-white border border-red-200 text-red-600 text-xs font-bold rounded-xl hover:bg-red-50 disabled:opacity-50 transition-colors cursor-pointer"
                                   >
@@ -776,7 +819,10 @@ const AdminWallet: React.FC = () => {
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => setDetailReq(req)}
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      setDetailReq(req)
+                                    }}
                                     title="Xem chi tiết lệnh rút"
                                     className="p-1.5 rounded-xl border border-gray-200 text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition-colors cursor-pointer"
                                   >
@@ -842,13 +888,27 @@ const AdminWallet: React.FC = () => {
                       {pagedHistory.length === 0 ? (
                         <tr>
                           <td colSpan={8} className="px-6 py-10 text-center">
-                            <div className="flex flex-col items-center justify-center opacity-50">
-                              <CheckCircle2 className="size-9 mb-2 text-gray-300" />
+                            <div className="flex flex-col items-center justify-center gap-2">
+                              <CheckCircle2 className="size-9 text-gray-300" />
                               <p className="text-sm font-medium text-gray-500">
                                 {processedHistory.length === 0
                                   ? 'Chưa có lệnh rút tiền nào được xử lý.'
                                   : 'Không tìm thấy lệnh rút phù hợp với bộ lọc.'}
                               </p>
+                              {processedHistory.length > 0 &&
+                                (searchQuery || roleFilter !== 'ALL' || historyFilter !== 'ALL') && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSearchQuery('')
+                                      setRoleFilter('ALL')
+                                      setHistoryFilter('ALL')
+                                    }}
+                                    className="px-3 py-1 rounded-full bg-gray-100 hover:bg-gray-200 text-xs font-bold text-gray-700 cursor-pointer"
+                                  >
+                                    Xóa bộ lọc
+                                  </button>
+                                )}
                             </div>
                           </td>
                         </tr>
@@ -905,8 +965,8 @@ const AdminWallet: React.FC = () => {
                                   {isSuccess ? 'Đã chuyển khoản' : 'Bị từ chối'}
                                 </span>
                               </td>
-                              <td className="px-4 py-3 text-xs text-gray-600 max-w-[220px]">
-                                <p className="line-clamp-2">{tx.adminNote || tx.note || '—'}</p>
+                              <td className="px-4 py-3 text-xs text-gray-600 max-w-[240px]">
+                                <p className="leading-snug break-words">{tx.adminNote || tx.note || '—'}</p>
                               </td>
                               <td className="px-4 py-3 text-center">
                                 <button
@@ -1182,7 +1242,7 @@ const AdminWallet: React.FC = () => {
                     </div>
                   )}
                   <div className="flex items-center justify-between gap-2 pt-1 border-t border-emerald-200/60">
-                    <span className="text-gray-500">Nội dung CK</span>
+                    <span className="text-gray-500">Nội dung chuyển khoản</span>
                     <div className="flex items-center gap-1.5">
                       <span className="font-bold text-[#2b5619]">CapNong RutTien {qrRequest.id}</span>
                       <button

@@ -198,7 +198,7 @@ export const BuyerOrderDetailModal: React.FC<BuyerOrderDetailModalProps> = ({
         </div>
 
         {/* Modal Body (Scrollable) */}
-        <div className="p-6 overflow-y-auto space-y-5 flex-1 custom-scrollbar text-xs">
+        <div className="p-6 overflow-y-auto scrollbar-modal space-y-5 flex-1 text-xs">
           {isLoading ? (
             <div className="py-16 text-center space-y-3">
               <Loader2 size={32} className="animate-spin text-emerald-600 mx-auto" />
@@ -400,7 +400,7 @@ export const BuyerOrderDetailModal: React.FC<BuyerOrderDetailModalProps> = ({
                           />
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <h4 className="font-bold text-stone-900 text-xs sm:text-sm truncate group-hover:text-emerald-700 transition-colors">
+                              <h4 className="font-bold text-stone-900 text-xs sm:text-sm leading-snug break-words group-hover:text-emerald-700 transition-colors">
                                 {name}
                               </h4>
                               <span className="text-[10px] text-emerald-600 opacity-0 group-hover:opacity-100 transition-opacity font-semibold shrink-0">

@@ -101,17 +101,17 @@ export default function Wallet({ onOpenWithdraw }: WalletProps) {
           <div className="grid grid-cols-3 gap-2 bg-black/20 backdrop-blur-sm rounded-2xl p-3 border border-white/10 text-xs">
             <div className="min-w-0">
               <div className="text-[10px] text-emerald-200/80 font-medium">Đang tạm giữ</div>
-              <div className="font-bold text-white mt-0.5 truncate">{formatVnd(wallet?.frozenBalance)}</div>
+              <div className="font-bold text-white mt-0.5 whitespace-nowrap tabular-nums">{formatVnd(wallet?.frozenBalance)}</div>
               <div className="text-[9px] text-emerald-200/60 mt-0.5">Chờ đơn hoàn tất</div>
             </div>
             <div className="min-w-0 border-l border-white/10 pl-2">
               <div className="text-[10px] text-amber-200/90 font-medium">Đang chờ rút</div>
-              <div className="font-bold text-amber-200 mt-0.5 truncate">{formatVnd(pendingWithdrawTotal)}</div>
+              <div className="font-bold text-amber-200 mt-0.5 whitespace-nowrap tabular-nums">{formatVnd(pendingWithdrawTotal)}</div>
               <div className="text-[9px] text-emerald-200/60 mt-0.5">Chờ kế toán duyệt</div>
             </div>
             <div className="min-w-0 border-l border-white/10 pl-2">
-              <div className="text-[10px] text-emerald-200/80 font-medium">Đã rút về NH</div>
-              <div className="font-bold text-white mt-0.5 truncate">{formatVnd(wallet?.totalWithdrawn)}</div>
+              <div className="text-[10px] text-emerald-200/80 font-medium">Đã rút ngân hàng</div>
+              <div className="font-bold text-white mt-0.5 whitespace-nowrap tabular-nums">{formatVnd(wallet?.totalWithdrawn)}</div>
               <div className="text-[9px] text-emerald-200/60 mt-0.5">Đã chuyển khoản</div>
             </div>
           </div>
@@ -150,12 +150,12 @@ export default function Wallet({ onOpenWithdraw }: WalletProps) {
           <div>
             {bankNumber ? (
               <div className="min-w-0">
-                <div className="text-base font-black text-[#1c2216] truncate">{bankName || 'Ngân hàng'}</div>
-                <div className="text-sm font-extrabold text-[#2b5619] tracking-wider mt-0.5">
-                  STK: {bankNumber}
+                <div className="text-base font-black text-[#1c2216] break-words">{bankName || 'Ngân hàng'}</div>
+                <div className="text-sm font-extrabold text-[#2b5619] tracking-wider mt-0.5 break-all">
+                  Số tài khoản: {bankNumber}
                 </div>
-                <div className="text-xs text-[#525e4c] font-medium mt-0.5 truncate">
-                  Chủ TK: {bankHolder || '—'}
+                <div className="text-xs text-[#525e4c] font-medium mt-0.5 break-words">
+                  Chủ tài khoản: {bankHolder || '—'}
                 </div>
               </div>
             ) : (

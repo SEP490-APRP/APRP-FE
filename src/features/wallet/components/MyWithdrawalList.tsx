@@ -174,7 +174,7 @@ export function MyWithdrawalList({ limit = 10 }: { limit?: number }) {
                       <span className="text-sm font-black text-[#1c2216]">{formatVnd(w.amount)}</span>
                       <span className="text-[10px] font-semibold text-[#8e9888]">#{w.id}</span>
                     </div>
-                    <div className="mt-0.5 truncate text-[11px] font-medium text-[#5e6957]">
+                    <div className="mt-0.5 text-[11px] font-medium text-[#5e6957] leading-snug break-words">
                       {w.bankName} {maskedAccount} · {formatBackendDate(w.createdAt)}
                     </div>
                   </div>
