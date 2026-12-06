@@ -3,7 +3,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { AlertTriangle, ChevronDown, Crosshair, Loader2, MapPin, Plus, Sparkles, Warehouse, X } from 'lucide-react'
-import { adminHubService, type CampaignResponse, type DeliveryHub, type PreOrderResponse } from '@/services'
+import { adminHubService, type CampaignHubOption, type CampaignResponse, type PreOrderResponse } from '@/services'
+import { useAuth } from '@/stores/useAuthStore'
 import {
   coverageAround,
   haversineKm,
@@ -81,7 +82,7 @@ export default function HubMapPanel({
 }: {
   c: CampaignResponse
   orders: PreOrderResponse[]
-  hubs: DeliveryHub[]
+  hubs: CampaignHubOption[]
   /** Mã đơn -> hub đang được gán trong kế hoạch */
   hubOfOrder: Map<number, number>
   /** Đơn xa mọi hub quá mức shipper giao được: chưa được xếp xe */
@@ -93,6 +94,8 @@ export default function HubMapPanel({
   onNotice: (n: { ok: boolean; text: string }) => void
 }) {
   const qc = useQueryClient()
+  const { user } = useAuth()
+  const canCreateHub = !(user?.role === 'admin' && user.managedCampaignId != null)
   const elRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const layers = useRef<{ orders: L.LayerGroup; hubs: L.LayerGroup; spots: L.LayerGroup; draft: L.LayerGroup; focus: L.LayerGroup } | null>(null)
@@ -148,6 +151,7 @@ export default function HubMapPanel({
       setOpenHub(h.hubId)
       onNotice({ ok: true, text: `Đã tạo hub ${h.name}. Đơn nào gần hub này nhất sẽ tự chuyển về đây.` })
       qc.invalidateQueries({ queryKey: ['admin-hubs'] })
+      qc.invalidateQueries({ queryKey: ['admin-campaigns', 'hub-options'] })
     },
     onError: (e) => onNotice({ ok: false, text: getErrorMessage(e, 'Không tạo được hub.') }),
   })
@@ -298,13 +302,15 @@ export default function HubMapPanel({
     <div className="flex flex-col gap-4">
       {/* Thanh công cụ */}
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3">
-        <button
-          type="button"
-          onClick={() => { setPlacing((v) => !v); setDraft(null) }}
-          className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-bold transition ${placing ? 'bg-teal-600 text-white shadow' : 'border border-gray-200 text-gray-800 hover:border-teal-600 hover:text-teal-700'}`}
-        >
-          <Crosshair size={16} /> {placing ? 'Bấm lên bản đồ để đặt hub…' : 'Đặt hub trên bản đồ'}
-        </button>
+        {canCreateHub && (
+          <button
+            type="button"
+            onClick={() => { setPlacing((v) => !v); setDraft(null) }}
+            className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-bold transition ${placing ? 'bg-teal-600 text-white shadow' : 'border border-gray-200 text-gray-800 hover:border-teal-600 hover:text-teal-700'}`}
+          >
+            <Crosshair size={16} /> {placing ? 'Bấm lên bản đồ để đặt hub…' : 'Đặt hub trên bản đồ'}
+          </button>
+        )}
         <label className="flex items-center gap-2 text-xs font-bold text-gray-600">
           Bán kính phục vụ của hub
           <input type="range" min={1} max={12} step={1} value={radiusKm} onChange={(e) => setRadiusKm(Number(e.target.value))} className="w-28 accent-[#326318]" />
@@ -341,7 +347,7 @@ export default function HubMapPanel({
                     <span className="block text-gray-500">{o.shippingAddress}</span>
                   </button>
                   <ul aria-label={`Gợi ý cho đơn ${o.code}`} className="flex flex-col gap-1.5">
-                    {(farOptions?.get(o.preOrderId) ?? []).map((x) => (
+                    {(farOptions?.get(o.preOrderId) ?? []).filter((x) => x.hub || canCreateHub).map((x) => (
                       <li key={x.hub?.hubId ?? 'new'} className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 ${x.best ? 'border-[#326318] bg-[#eef6e7]' : 'border-gray-200'}`}>
                         <span className="min-w-0 flex-1">
                           <span className="block font-bold text-gray-900">
@@ -370,7 +376,7 @@ export default function HubMapPanel({
                     ))}
                   </ul>
                   <div className="flex flex-wrap items-center gap-2">
-                    {hasPoint && !farOptions && (
+                    {canCreateHub && hasPoint && !farOptions && (
                       <button type="button" onClick={placeHub} className="rounded-lg bg-amber-600 px-2.5 py-1 text-[11px] font-bold text-white">
                         Đặt hub
                       </button>
@@ -507,25 +513,27 @@ export default function HubMapPanel({
                   {hubs.length === 0 && <li className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">Chưa có hub nào. Chọn một điểm gợi ý hoặc bấm "Đặt hub trên bản đồ".</li>}
                 </ul>
               </section>
-              <section className="rounded-2xl border border-gray-200 bg-white p-4">
-                <h4 className="flex items-center gap-2 text-sm font-black text-gray-900"><Sparkles size={15} className="text-[#16a34a]" /> Gợi ý đặt thêm hub</h4>
-                <p className="mt-1 text-xs text-gray-500">
-                  {uncovered.length > 0
-                    ? `Còn ${uncovered.length} đơn nằm ngoài ${radiusKm} km quanh các hub đang có, gom thành ${spots.length} điểm. Bấm để đặt hub.`
-                    : `Mọi đơn đã có hub trong ${radiusKm} km, không cần thêm hub.`}
-                </p>
-                <ul className="mt-3 flex flex-col gap-2">
-                  {spots.map((s, i) => (
-                    <SpotRow
-                      key={s.key}
-                      s={s}
-                      index={i + 1}
-                      onFocus={(v) => setFocusSpot(v ? s.key : null)}
-                      onPick={() => { flyTo(s.center); setPlacing(false); openDraft(s.center[0], s.center[1], s.name) }}
-                    />
-                  ))}
-                </ul>
-              </section>
+              {canCreateHub && (
+                <section className="rounded-2xl border border-gray-200 bg-white p-4">
+                  <h4 className="flex items-center gap-2 text-sm font-black text-gray-900"><Sparkles size={15} className="text-[#16a34a]" /> Gợi ý đặt thêm hub</h4>
+                  <p className="mt-1 text-xs text-gray-500">
+                    {uncovered.length > 0
+                      ? `Còn ${uncovered.length} đơn nằm ngoài ${radiusKm} km quanh các hub đang có, gom thành ${spots.length} điểm. Bấm để đặt hub.`
+                      : `Mọi đơn đã có hub trong ${radiusKm} km, không cần thêm hub.`}
+                  </p>
+                  <ul className="mt-3 flex flex-col gap-2">
+                    {spots.map((s, i) => (
+                      <SpotRow
+                        key={s.key}
+                        s={s}
+                        index={i + 1}
+                        onFocus={(v) => setFocusSpot(v ? s.key : null)}
+                        onPick={() => { flyTo(s.center); setPlacing(false); openDraft(s.center[0], s.center[1], s.name) }}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              )}
             </>
           )}
         </div>

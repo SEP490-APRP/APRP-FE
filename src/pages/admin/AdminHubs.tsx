@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, ChevronRight, Clock, Loader2, Navigation, Pencil, Phone, Plus, Power, Users, Warehouse, X } from 'lucide-react'
+import { AlertTriangle, ChevronRight, Clock, Loader2, Navigation, Pencil, Phone, Plus, Power, UserPlus, Users, Warehouse, X } from 'lucide-react'
 import { AddressPicker, composeAddress, EMPTY_ADDRESS, parseAddress, type AddressValue } from '@/components/common/AddressPicker'
 import { adminHubService, type DeliveryHub, type HubManager } from '@/services'
 import { useAuth } from '@/stores/useAuthStore'
@@ -10,6 +10,7 @@ import { getErrorMessage } from '@/utils'
 import Pagination from '@/components/ui/Pagination'
 import HubGoodsDialog from './HubGoodsDialog'
 import HubGoodsWorkspace from './HubGoodsWorkspace'
+import QuickAssignManagerModal from './QuickAssignManagerModal'
 import RowActionMenu from './RowActionMenu'
 import { useHubArrivalBadge } from '@/features/campaign/hooks/useHubArrivalBadge'
 import type { HubState } from '@/features/campaign/hubGoods'
@@ -44,6 +45,8 @@ export default function AdminHubs() {
     return map
   }, [managersQuery.data])
   const [editing, setEditing] = useState<DeliveryHub | 'new' | null>(null)
+  /** Hub đang mở hộp thoại phân công nhanh nhân sự phụ trách */
+  const [assigningHub, setAssigningHub] = useState<DeliveryHub | null>(null)
   /** Hub đang mở xem hàng / trực hộ đối chất */
   const [viewing, setViewing] = useState<{ hub: DeliveryHub; initialState?: HubState } | null>(null)
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
@@ -70,6 +73,10 @@ export default function AdminHubs() {
   })
 
   const all = hubs.data ?? []
+  const inactiveHubIds = useMemo(
+    () => new Set(all.filter((h) => !h.active).map((h) => h.hubId)),
+    [all],
+  )
   const active = all.filter((h) => h.active)
   const needsAttention = all.filter((h) => (h.issueOrders ?? 0) > 0 || (h.unconfirmedOrders ?? 0) > 0)
   const totalIssues = all.reduce((s, h) => s + (h.issueOrders ?? 0), 0)
@@ -358,6 +365,12 @@ export default function AdminHubs() {
                       ariaLabel={`Thao tác với ${h.name}`}
                       items={[
                         {
+                          label: staff.length > 0 ? 'Đổi / thêm người phụ trách' : 'Phân công nhân sự',
+                          icon: <UserPlus size={14} />,
+                          disabled: !h.active,
+                          onClick: () => setAssigningHub(h),
+                        },
+                        {
                           label: 'Sửa thông tin',
                           icon: <Pencil size={14} />,
                           onClick: () => setEditing(h),
@@ -388,12 +401,12 @@ export default function AdminHubs() {
             <table className="w-full min-w-[820px] text-left text-sm">
             <thead className="bg-gray-50 text-[11px] font-bold uppercase tracking-wide text-gray-500">
               <tr>
-                <th className="px-4 py-3">Hub</th>
-                <th className="px-4 py-3">Liên hệ</th>
-                {!isHubAdmin && <th className="px-4 py-3">Người phụ trách</th>}
-                <th className="px-4 py-3 text-right">Đơn chờ shipper</th>
-                <th className="px-4 py-3">Trạng thái</th>
-                <th className="px-4 py-3" />
+                <th className="whitespace-nowrap px-4 py-3">Hub</th>
+                <th className="whitespace-nowrap px-4 py-3">Liên hệ</th>
+                {!isHubAdmin && <th className="whitespace-nowrap px-4 py-3">Người phụ trách</th>}
+                <th className="whitespace-nowrap px-4 py-3 text-right">Đơn chờ shipper</th>
+                <th className="whitespace-nowrap px-4 py-3">Trạng thái</th>
+                <th className="whitespace-nowrap px-4 py-3" />
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -430,28 +443,51 @@ export default function AdminHubs() {
                     <p className="mt-1 flex items-center gap-1.5"><Clock size={12} /> {h.openHours || '—'}</p>
                   </td>
                   {!isHubAdmin && (
-                    <td className="max-w-[200px] px-4 py-3 text-xs" onClick={(e) => e.stopPropagation()}>
+                    <td className="max-w-[210px] px-4 py-3 text-xs" onClick={(e) => e.stopPropagation()}>
                       {(() => {
                         const staff = managersByHub.get(h.hubId) ?? []
                         if (staff.length === 0) {
+                          if (!h.active) {
+                            return (
+                              <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-semibold text-gray-500">
+                                Chưa phân công
+                              </span>
+                            )
+                          }
                           return (
                             <button
                               type="button"
-                              onClick={() => navigate('/admin/hub-managers')}
-                              className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 hover:bg-amber-100"
+                              onClick={() => setAssigningHub(h)}
+                              className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800 transition-colors hover:bg-amber-100"
                             >
-                              Chưa phân công
+                              <UserPlus size={12} /> Phân công
                             </button>
                           )
                         }
+                        if (!h.active) {
+                          return (
+                            <div className="space-y-0.5">
+                              <p className="truncate font-semibold text-gray-700" title={staff.map((s) => s.fullName).join(', ')}>
+                                {staff[0].fullName}
+                                {staff.length > 1 ? ` (+${staff.length - 1})` : ''}
+                              </p>
+                              <p className="truncate text-[11px] text-gray-400">{staff[0].email}</p>
+                            </div>
+                          )
+                        }
                         return (
-                          <div className="space-y-0.5">
-                            <p className="truncate font-semibold text-gray-800" title={staff.map((s) => s.fullName).join(', ')}>
+                          <button
+                            type="button"
+                            onClick={() => setAssigningHub(h)}
+                            title="Bấm để đổi hoặc thêm nhân sự phụ trách Hub này"
+                            className="group block w-full space-y-0.5 rounded-lg px-1.5 py-1 -mx-1.5 text-left transition-colors hover:bg-[#eef6e7]"
+                          >
+                            <p className="truncate font-semibold text-gray-800 group-hover:text-[#326318]">
                               {staff[0].fullName}
                               {staff.length > 1 ? ` (+${staff.length - 1})` : ''}
                             </p>
                             <p className="truncate text-[11px] text-gray-400">{staff[0].email}</p>
-                          </div>
+                          </button>
                         )
                       })()}
                     </td>
@@ -499,6 +535,12 @@ export default function AdminHubs() {
                               onClick: () => setViewing({ hub: h, initialState: h.issueOrders ? 'issue' : undefined }),
                             },
                             {
+                              label: (managersByHub.get(h.hubId)?.length ?? 0) > 0 ? 'Đổi / thêm người phụ trách' : 'Phân công nhân sự',
+                              icon: <UserPlus size={14} />,
+                              disabled: !h.active,
+                              onClick: () => setAssigningHub(h),
+                            },
+                            {
                               label: 'Sửa thông tin',
                               icon: <Pencil size={14} />,
                               onClick: () => setEditing(h),
@@ -535,6 +577,20 @@ export default function AdminHubs() {
           hub={viewing.hub}
           initialState={viewing.initialState}
           onClose={() => setViewing(null)}
+        />
+      )}
+
+      {!isHubAdmin && assigningHub && (
+        <QuickAssignManagerModal
+          target={{
+            scopeType: 'HUB',
+            hubId: assigningHub.hubId,
+            hubName: assigningHub.name,
+            hubAddress: assigningHub.address,
+          }}
+          inactiveHubIds={inactiveHubIds}
+          onClose={() => setAssigningHub(null)}
+          onAssigned={(text) => setNotice({ ok: true, text })}
         />
       )}
 

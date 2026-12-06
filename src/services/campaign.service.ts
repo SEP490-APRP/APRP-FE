@@ -8,7 +8,7 @@ import type {
   CampaignResponse,
   CampaignPage, PreOrderCreateRequest, PreOrderResponse,
   CampaignIntakeRequest, CampaignUpsertRequest, CampaignBannerRequest, ShippingQuote, DispatchBoard, DamageClaim,
-  CampaignShopRow, AdminFarmRegistrationRequest, AdminSupplementRequest, PackageTrace, HomeBannerConfig, DeliveryHub, DeliveryHubRequest, HubManager, HubManagerCreateRequest, HubManagerUpdateRequest, HubTrip, HubTripSyncRequest, HubFeeConfig, ShipperCallResult, ShipperCapacity, ShortfallPreview } from './campaign.types'
+  CampaignShopRow, AdminFarmRegistrationRequest, AdminSupplementRequest, PackageTrace, HomeBannerConfig, CampaignHubOption, DeliveryHub, DeliveryHubRequest, HubManager, HubManagerCreateRequest, HubManagerUpdateRequest, HubTrip, HubTripSyncRequest, HubFeeConfig, ShipperCallResult, ShipperCapacity, ShortfallPreview } from './campaign.types'
 
 export type * from './campaign.types'
 
@@ -271,6 +271,10 @@ export const adminCampaignService = {
   },
   async action(id: number, action: string, note?: string): Promise<CampaignResponse> {
     return unwrap(await axiosInstance.post(`/admin/campaigns/${id}/${action}`, note ? { note } : undefined))
+  },
+  /** Danh sách Hub đang hoạt động (tối giản toạ độ & địa chỉ) phục vụ lập kế hoạch giao hàng */
+  async hubOptions(): Promise<CampaignHubOption[]> {
+    return unwrap(await axiosInstance.get('/admin/campaigns/hub-options'))
   },
 }
 

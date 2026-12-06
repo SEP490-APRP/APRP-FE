@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, BellRing, CheckCircle2, ChevronDown, Loader2, Lock, Map as MapIcon, PackageCheck, Phone, RotateCcw, Truck, UserCheck, Warehouse } from 'lucide-react'
 import {
   adminCampaignService,
-  adminHubService,
   adminHubTripService,
   type CampaignResponse,
   type DispatchShipper,
@@ -30,6 +29,7 @@ import {
   type LatLng,
 } from '@/features/campaign/deliveryPlan'
 import { formatKg, formatVnd, vehicleCapacity, vehicleLabel } from '@/features/campaign/utils'
+import { useAuth } from '@/stores/useAuthStore'
 import { getErrorMessage } from '@/utils'
 import AfterWeighPanel from './AfterWeighPanel'
 import DeliveryForecast from './CampaignDeliveryForecast'
@@ -93,7 +93,9 @@ export default function CampaignDeliveryPlanner({
 }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const qc = useQueryClient()
-  const hubsQ = useQuery({ queryKey: ['admin-hubs', 'active'], queryFn: () => adminHubService.list(true), staleTime: 60_000 })
+  const { user } = useAuth()
+  const canCreateHub = !(user?.role === 'admin' && user.managedCampaignId != null)
+  const hubsQ = useQuery({ queryKey: ['admin-campaigns', 'hub-options'], queryFn: () => adminCampaignService.hubOptions(), staleTime: 60_000 })
   const boardQ = useQuery({ queryKey: ['admin-campaigns', 'dispatch', c.campaignId], queryFn: () => adminCampaignService.dispatchBoard(c.campaignId) })
   const hubs = useMemo(() => hubsQ.data ?? [], [hubsQ.data])
   const drivers = boardQ.data?.shippers ?? []
@@ -1043,7 +1045,7 @@ export default function CampaignDeliveryPlanner({
     <div className="flex flex-col items-center gap-3 rounded-3xl border border-dashed border-amber-300 bg-amber-50 px-6 py-12 text-center">
       <Warehouse size={36} className="text-amber-600" />
       <p className="font-black text-amber-900">Chưa có hub nào</p>
-      {mode === 'full' && (
+      {mode === 'full' && canCreateHub && (
         <button type="button" onClick={() => setPickedView('map')} className="inline-flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2 text-sm font-bold text-white">
           <MapIcon size={16} /> Đặt hub trên bản đồ
         </button>
