@@ -999,6 +999,20 @@ function PreOrderBox({ c }: { c: CampaignResponse }) {
                             : '—'}
                 </dd>
               </div>
+              {method === 'DELIVERY' && quote.data?.longHaulFee != null && quote.data.longHaulFee > 0 && (
+                <div className="flex flex-col gap-0.5 rounded-xl bg-[#f7f4eb] px-3 py-2 text-xs text-[#42493c]">
+                  <div className="flex items-center justify-between">
+                    <span>· Phí theo khối lượng ({formatKg(totalKg)})</span>
+                    <span className="font-semibold tabular-nums">
+                      {(quote.data.weightFee ?? 0) === 0 ? 'Miễn phí' : formatVnd(quote.data.weightFee ?? 0)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-[#8a5a00]">
+                    <span>· Phụ phí tuyến xa (&gt; {quote.data.freeDistanceKm ?? 300} km, sàn hỗ trợ 50%)</span>
+                    <span className="font-semibold tabular-nums">+{formatVnd(quote.data.longHaulFee)}</span>
+                  </div>
+                </div>
+              )}
               <div className="mt-1 flex items-center justify-between border-t border-dashed border-[#e4ddcc] pt-2">
                 <dt className="font-bold text-[#1c1c18]">Tổng đơn</dt>
                 <dd className="text-base font-black tabular-nums text-[#1c1c18]">{feeKnown ? formatVnd(grandTotal) : '—'}</dd>
