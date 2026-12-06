@@ -114,15 +114,13 @@ export default function ShoppingListModal({ isOpen, onClose, planId }: ShoppingL
     try {
       const itemsToAdd = shoppingList.items.filter((item) => selectedIds.has(item.comboId) && item.inStock)
 
-      await Promise.all(
-        itemsToAdd.map((item) =>
-          cartService.addToCart({
-            itemType: 'BUILD_COMBO',
-            itemId: item.comboId,
-            quantity: quantities[item.comboId] ?? item.totalQuantity,
-          })
-        )
-      )
+      for (const item of itemsToAdd) {
+        await cartService.addToCart({
+          itemType: 'BUILD_COMBO',
+          itemId: item.comboId,
+          quantity: quantities[item.comboId] ?? item.totalQuantity,
+        })
+      }
 
       queryClient.invalidateQueries({ queryKey: ['cart'] })
       setSuccessMsg(`Đã thêm ${itemsToAdd.length} combo vào giỏ hàng thành công!`)

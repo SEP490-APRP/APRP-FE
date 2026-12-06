@@ -20,9 +20,11 @@ export interface RowActionItem {
 export default function RowActionMenu({
   items,
   ariaLabel = 'Thao tác',
+  badgeCount,
 }: {
   items: RowActionItem[]
   ariaLabel?: string
+  badgeCount?: number
 }) {
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState<{ top: number; left: number; openUp: boolean }>({
@@ -40,7 +42,7 @@ export default function RowActionMenu({
     }
     const rect = btnRef.current?.getBoundingClientRect()
     if (!rect) return
-    const menuWidth = 196
+    const menuWidth = 220
     const estimatedHeight = items.length * 40 + 16
     const openUp = window.innerHeight - rect.bottom < estimatedHeight && rect.top > estimatedHeight
     const left = Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8))
@@ -87,13 +89,20 @@ export default function RowActionMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={toggle}
-        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors ${
+        className={`relative inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors ${
           open
             ? 'border-[#326318] bg-[#eef6e7] text-[#326318]'
-            : 'border-transparent text-gray-500 hover:border-gray-200 hover:bg-gray-100 hover:text-gray-800'
+            : badgeCount && badgeCount > 0
+              ? 'border-rose-200 bg-rose-50 text-rose-600 hover:border-rose-300 hover:bg-rose-100'
+              : 'border-transparent text-gray-500 hover:border-gray-200 hover:bg-gray-100 hover:text-gray-800'
         }`}
       >
         <MoreVertical size={16} />
+        {!!badgeCount && badgeCount > 0 && (
+          <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-white ring-2 ring-white">
+            {badgeCount}
+          </span>
+        )}
       </button>
 
       {open &&
@@ -105,7 +114,7 @@ export default function RowActionMenu({
               position: 'fixed',
               top: pos.top,
               left: pos.left,
-              width: 196,
+              width: 220,
               transform: pos.openUp ? 'translateY(-100%)' : undefined,
             }}
             className="z-50 overflow-hidden rounded-xl border border-gray-200 bg-white py-1.5 shadow-lg ring-1 ring-black/5"

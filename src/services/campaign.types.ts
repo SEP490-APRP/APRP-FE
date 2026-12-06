@@ -362,17 +362,21 @@ export interface PreOrderResponse {
 
 /* ─────────────── Điểm trung chuyển (hub) ─────────────── */
 
-/** Xe CapNong chở thùng đã đóng gói từ điểm tập kết tới hub gần khu dân cư, shipper lấy hàng tại hub */
-export interface DeliveryHub {
+/** Thông tin định vị tối giản của Hub đang hoạt động phục vụ lập kế hoạch giao hàng chiến dịch */
+export interface CampaignHubOption {
   hubId: number
   name: string
   address: string
   latitude: number
   longitude: number
+  active: boolean
+}
+
+/** Xe CapNong chở thùng đã đóng gói từ điểm tập kết tới hub gần khu dân cư, shipper lấy hàng tại hub */
+export interface DeliveryHub extends CampaignHubOption {
   phone?: string | null
   openHours?: string | null
   note?: string | null
-  active: boolean
   /** Số đơn đang nằm ở hub chờ shipper */
   waitingOrders: number
   /** Đơn xe tải đã giao tới mà hub chưa xác nhận nhận hàng */

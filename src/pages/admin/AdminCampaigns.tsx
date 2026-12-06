@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import Pagination from '@/components/ui/Pagination'
@@ -15,7 +15,9 @@ import {
   ImagePlus,
   MapPinned,
   PackagePlus, Pencil,
+  UserCheck,
   UserPlus,
+  Users,
   Loader2,
   Megaphone,
   BellRing,
@@ -32,6 +34,7 @@ import {
 } from 'lucide-react'
 import {
   adminCampaignService,
+  adminHubService,
   adminHubTripService,
   campaignProposalService,
   uploadService,
@@ -39,6 +42,7 @@ import {
   type CampaignStatus,
   type CampaignUpsertRequest,
   type FarmRegistrationResponse,
+  type HubManager,
   type PreOrderResponse,
 } from '@/services'
 import { crateKgAt, formatCrateBreakdown } from '@/features/campaign/crates'
@@ -57,6 +61,9 @@ import CampaignSection, { InfoRow, ProgressBar } from './CampaignSection'
 import { plannable } from '@/features/campaign/deliveryPlan'
 import { LotFreshnessBox, PriorityChip, fmtDeadline, tierLabel } from './lotFreshness'
 import HomeBannerDialog from './HomeBannerDialog'
+import { HUB_MANAGERS_KEY } from './AdminHubManagers'
+import QuickAssignManagerModal from './QuickAssignManagerModal'
+import RowActionMenu from './RowActionMenu'
 import CampaignDamageClaims, { damageClaimsKey } from './CampaignDamageClaims'
 import CampaignBannerEditor from './CampaignBannerEditor'
 import { AddShopKgDialog, AddSupplyDialog, InviteShopsDialog } from './CampaignShopDialogs'
@@ -196,14 +203,30 @@ function CampaignList({ at, onAt, onOpen, onCreate }: {
   onOpen: (id: number) => void
   onCreate: () => void
 }) {
+  const navigate = useNavigate()
   const { filter, page } = at
   const { unseenClaimsByCampaign } = useDisputeBadge()
   const { byCampaign } = useCampaignAlertBadges()
   const [bannerOpen, setBannerOpen] = useState(false)
   const [bannerNote, setBannerNote] = useState('')
+  const [assigningCampaign, setAssigningCampaign] = useState<CampaignResponse | null>(null)
   // Giữ trang đang xem trong lúc tải trang kế để bảng không nháy
   const q = useQuery({ queryKey: keys.list(filter, page), queryFn: () => adminCampaignService.list(filter, page, PAGE_SIZE), placeholderData: keepPreviousData })
-  const rows = q.data?.content ?? []
+  const rows = useMemo(() => q.data?.content ?? [], [q.data?.content])
+  const managersQuery = useQuery({
+    queryKey: HUB_MANAGERS_KEY,
+    queryFn: () => adminHubService.listManagers(),
+  })
+  const managersByCampaign = useMemo(() => {
+    const map = new Map<number, HubManager[]>()
+    for (const m of managersQuery.data ?? []) {
+      if (m.campaignId == null || m.status !== 'ACTIVE') continue
+      const list = map.get(m.campaignId) ?? []
+      list.push(m)
+      map.set(m.campaignId, list)
+    }
+    return map
+  }, [managersQuery.data])
   // Trang cuối vừa hết chiến dịch (đổi trạng thái): lùi về trang còn dữ liệu
   const lastPage = q.data && !q.isPlaceholderData ? Math.max(0, q.data.totalPages - 1) : null
   useEffect(() => {
@@ -215,6 +238,16 @@ function CampaignList({ at, onAt, onOpen, onCreate }: {
     queryKey: ['admin-campaigns', 'completed-check'],
     queryFn: () => adminCampaignService.list('COMPLETED', 0, 5),
   })
+  const closedCampaignIds = useMemo(() => {
+    const ids = new Set<number>()
+    for (const r of rows) {
+      if (r.status === 'COMPLETED' || r.status === 'CANCELLED') ids.add(r.campaignId)
+    }
+    for (const r of completedQ.data?.content ?? []) {
+      if (r.status === 'COMPLETED' || r.status === 'CANCELLED') ids.add(r.campaignId)
+    }
+    return ids
+  }, [rows, completedQ.data])
   useEffect(() => {
     const completed = (completedQ.data?.content ?? []).find((r) => r.status === 'COMPLETED')
     if (!completed) return
@@ -284,6 +317,13 @@ function CampaignList({ at, onAt, onOpen, onCreate }: {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => navigate('/admin/hub-managers')}
+            className="inline-flex items-center gap-2 rounded-xl border border-[#326318] bg-white px-4 py-2.5 text-sm font-bold text-[#326318] hover:bg-[#f4f7f1]"
+          >
+            <Users size={16} /> Nhân sự vận hành
+          </button>
           <button type="button" onClick={() => setBannerOpen(true)} className="inline-flex items-center gap-2 rounded-xl border border-[#326318] bg-white px-4 py-2.5 text-sm font-bold text-[#326318] hover:bg-[#f4f7f1]">
             <GalleryHorizontal size={16} /> Banner trang chủ
           </button>
@@ -332,15 +372,15 @@ function CampaignList({ at, onAt, onOpen, onCreate }: {
         <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-10 text-center text-sm text-gray-500">Chưa có chiến dịch nào.</div>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-sm">
-          <table className="w-full min-w-[760px] text-left text-sm">
+          <table className="w-full min-w-[900px] text-left text-sm">
             <thead className="bg-gray-50 text-[11px] font-bold uppercase tracking-wide text-gray-500">
               <tr>
-                <th className="px-4 py-3">Chiến dịch</th>
-                <th className="px-4 py-3">Trạng thái</th>
-                <th className="px-4 py-3 text-right">Đã đặt / mục tiêu</th>
-                <th className="px-4 py-3 text-right">Nhà vườn</th>
-                <th className="px-4 py-3">Chốt đơn</th>
-                <th className="px-4 py-3" />
+                <th className="whitespace-nowrap px-4 py-3">Chiến dịch</th>
+                <th className="whitespace-nowrap px-4 py-3">Trạng thái</th>
+                <th className="whitespace-nowrap px-4 py-3 text-right">Đã đặt / mục tiêu</th>
+                <th className="whitespace-nowrap px-4 py-3 text-center">Nhà vườn</th>
+                <th className="whitespace-nowrap px-4 py-3">Chốt đơn</th>
+                <th className="whitespace-nowrap px-4 py-3" />
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -348,53 +388,109 @@ function CampaignList({ at, onAt, onOpen, onCreate }: {
                 const claimAlertCount = unseenClaimsByCampaign[c.campaignId] ?? 0
                 const notiAlert = byCampaign[c.campaignId]
                 const totalAlertCount = claimAlertCount + (notiAlert?.total ?? 0)
+                const staff = managersByCampaign.get(c.campaignId) ?? []
+                const assignable = c.status !== 'COMPLETED' && c.status !== 'CANCELLED'
                 return (
-                  <tr key={c.campaignId} className="hover:bg-[#f7faf4]">
-                    <td className="max-w-[380px] px-4 py-3">
+                  <tr key={c.campaignId} onClick={() => onOpen(c.campaignId)} className="cursor-pointer hover:bg-[#f7faf4]">
+                    <td className="min-w-[280px] max-w-[420px] px-4 py-3">
                       <div className="flex items-center gap-3">
                         <CoverThumb url={c.coverImageUrl || c.bannerImageUrl} />
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <p className="truncate font-bold text-gray-900">{c.title}</p>
                             {claimAlertCount > 0 && (
-                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-black text-white shadow-xs animate-pulse">
+                              <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-black text-white shadow-xs animate-pulse">
                                 {claimAlertCount} báo hư mới
                               </span>
                             )}
                             {notiAlert?.tags.map((tag) => (
-                              <span key={tag} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-black text-white shadow-xs animate-pulse">
+                              <span key={tag} className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-black text-white shadow-xs animate-pulse">
                                 {tag}
                               </span>
                             ))}
+                            {c.pendingFarmCount > 0 && (
+                              <span
+                                title={`Có ${c.pendingFarmCount} đơn đăng ký mới của nhà vườn đang chờ Admin duyệt`}
+                                className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800"
+                              >
+                                {c.pendingFarmCount} vườn chờ duyệt
+                              </span>
+                            )}
                           </div>
                           <p className="truncate text-xs text-gray-500">{c.code} · {c.collectionSiteName || 'Chưa có điểm tập kết'}</p>
+                          {(assignable || staff.length > 0) && (
+                            <div className="mt-1 flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                              {staff.length === 0 ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setAssigningCampaign(c)}
+                                  className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800 transition-colors hover:bg-amber-100"
+                                >
+                                  <UserPlus size={11} /> Phân công phụ trách
+                                </button>
+                              ) : assignable ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setAssigningCampaign(c)}
+                                  title={`Phụ trách: ${staff.map((s) => `${s.fullName} (${s.email})`).join(', ')} — bấm để đổi hoặc thêm`}
+                                  className="inline-flex max-w-full items-center gap-1 rounded-full bg-[#eef6e7] px-2 py-0.5 text-[11px] font-semibold text-[#326318] transition-colors hover:bg-[#dfefd2]"
+                                >
+                                  <UserCheck size={11} className="shrink-0" />
+                                  <span className="truncate">
+                                    Phụ trách: {staff[0].fullName}
+                                    {staff.length > 1 ? ` (+${staff.length - 1})` : ''}
+                                  </span>
+                                </button>
+                              ) : (
+                                <span
+                                  title={staff.map((s) => `${s.fullName} (${s.email})`).join(', ')}
+                                  className="inline-flex max-w-full items-center gap-1 text-[11px] font-medium text-gray-500"
+                                >
+                                  <UserCheck size={11} className="shrink-0 text-gray-400" />
+                                  <span className="truncate">
+                                    Phụ trách: {staff[0].fullName}
+                                    {staff.length > 1 ? ` (+${staff.length - 1})` : ''}
+                                  </span>
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3"><StatusChip s={c.status} called={!!c.callPostedAt} c={c} /></td>
-                    <td className="px-4 py-3 text-right tabular-nums">{kg(c.bookedVolumeKg)} / {kg(c.targetVolumeKg)}</td>
-                    <td className="px-4 py-3 text-right tabular-nums">
-                      {c.approvedFarmCount}
-                      {c.pendingFarmCount > 0 && <span className="ml-1 rounded-full bg-amber-100 px-1.5 text-[11px] font-bold text-amber-800">+{c.pendingFarmCount} chờ duyệt</span>}
+                    <td className="whitespace-nowrap px-4 py-3"><StatusChip s={c.status} called={!!c.callPostedAt} c={c} /></td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{kg(c.bookedVolumeKg)} / {kg(c.targetVolumeKg)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-center font-semibold tabular-nums text-gray-900">
+                      <span title={`${c.approvedFarmCount} nhà vườn đã được duyệt tham gia chiến dịch`}>
+                        {c.approvedFarmCount}
+                      </span>
                     </td>
-                    <td className="px-4 py-3 text-xs text-gray-600">{new Date(c.cutoffAt).toLocaleString('vi-VN')}</td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => onOpen(c.campaignId)}
-                        className={
-                          totalAlertCount > 0
-                            ? 'inline-flex items-center gap-1.5 rounded-lg border border-rose-500 bg-rose-500 px-3 py-1.5 text-xs font-black text-white shadow-sm hover:bg-rose-600 transition-all'
-                            : 'rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-bold text-[#326318] hover:border-[#326318]'
-                        }
-                      >
-                        Quản lý
-                        {totalAlertCount > 0 && (
-                          <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-white px-1 text-[10px] font-black text-rose-600">
-                            {totalAlertCount}
-                          </span>
-                        )}
-                      </button>
+                    <td className="whitespace-nowrap px-4 py-3 text-xs text-gray-600">{new Date(c.cutoffAt).toLocaleString('vi-VN')}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                      <RowActionMenu
+                        ariaLabel={`Thao tác với ${c.title}`}
+                        badgeCount={totalAlertCount}
+                        items={[
+                          {
+                            label: totalAlertCount > 0 ? `Quản lý chiến dịch (${totalAlertCount} mới)` : 'Quản lý chiến dịch',
+                            icon: <Eye size={14} />,
+                            tone: totalAlertCount > 0 ? 'danger' : 'default',
+                            onClick: () => onOpen(c.campaignId),
+                          },
+                          {
+                            label: staff.length > 0 ? 'Đổi / thêm người phụ trách' : 'Phân công nhân sự',
+                            icon: <UserPlus size={14} />,
+                            disabled: !assignable,
+                            onClick: () => setAssigningCampaign(c),
+                          },
+                          {
+                            label: 'Tất cả nhân sự vận hành',
+                            icon: <Users size={14} />,
+                            dividerBefore: true,
+                            onClick: () => navigate('/admin/hub-managers'),
+                          },
+                        ]}
+                      />
                     </td>
                   </tr>
                 )
@@ -402,6 +498,20 @@ function CampaignList({ at, onAt, onOpen, onCreate }: {
             </tbody>
           </table>
         </div>
+      )}
+      {assigningCampaign && (
+        <QuickAssignManagerModal
+          target={{
+            scopeType: 'CAMPAIGN',
+            campaignId: assigningCampaign.campaignId,
+            campaignCode: assigningCampaign.code,
+            campaignTitle: assigningCampaign.title,
+            siteName: assigningCampaign.collectionSiteName,
+          }}
+          closedCampaignIds={closedCampaignIds}
+          onClose={() => setAssigningCampaign(null)}
+          onAssigned={(msg) => setBannerNote(msg)}
+        />
       )}
       <Pagination pageInfo={q.data} onPageChange={(next) => onAt({ filter, page: next })} />
     </div>
@@ -2140,7 +2250,7 @@ function StatusChip({ s, called, c }: { s: CampaignStatus; called?: boolean; c?:
       : packedAll
         ? { label: 'Đang chở ra hub & giao', tone: 'bg-blue-100 text-blue-800' }
         : STATUS[s]
-  return <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold ${tone}`}>{label}</span>
+  return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold ${tone}`}>{label}</span>
 }
 
 function Mini({ label, value, tone }: { label: string; value: string; tone?: string }) {
