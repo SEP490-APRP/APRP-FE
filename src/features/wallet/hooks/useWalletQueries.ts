@@ -137,3 +137,12 @@ export function useRequestWithdraw() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: walletKeys.all }),
   })
 }
+
+/** [ADMIN] Chủ động quyết toán / giải ngân ngay cho đơn COMPLETED hoặc REFUNDED chưa chia tiền */
+export function useSettleOrder() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (orderId: number) => walletApi.settleOrder(orderId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: walletKeys.all }),
+  })
+}

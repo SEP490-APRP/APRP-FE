@@ -162,7 +162,7 @@ export function CustomSelect<T extends string | number>({
               maxHeight: menuPos.maxHeight,
               transform: menuPos.openUp ? 'translateY(-100%)' : undefined,
             }}
-            className="z-[9999] overflow-y-auto rounded-2xl border border-[#e2dcce] bg-white p-1.5 shadow-2xl animate-in fade-in zoom-in-95 duration-150"
+            className="z-[9999] overflow-y-auto scrollbar-modal rounded-2xl border border-[#e2dcce] bg-white p-1.5 shadow-2xl animate-in fade-in zoom-in-95 duration-150"
           >
             {options.length === 0 ? (
               <div className="p-3 text-center text-xs text-[#7e8779]">Không có lựa chọn nào</div>

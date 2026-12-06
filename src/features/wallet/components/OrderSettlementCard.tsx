@@ -1,6 +1,8 @@
-import { Loader2 } from 'lucide-react'
+import { CheckCircle2, Loader2 } from 'lucide-react'
 import { formatBackendDate, formatVnd, type OrderSettlementResponse } from '@/services/wallet.service'
-import { useOrderSettlement } from '../hooks/useWalletQueries'
+import { useOrderSettlement, useSettleOrder } from '../hooks/useWalletQueries'
+import { globalShowAlert, globalShowConfirm } from '@/components/common/Popup'
+import { getErrorMessage } from '@/utils'
 
 interface OrderSettlementCardProps {
   orderId: number
@@ -26,8 +28,31 @@ function Row({ label, value, strong, tone }: { label: string; value: string; str
 }
 
 function Body({ s, viewer }: { s: OrderSettlementResponse; viewer: 'SHOP' | 'SHIPPER' | 'ADMIN' }) {
+  const settleOrder = useSettleOrder()
   const showShop = viewer !== 'SHIPPER'
   const showShipper = viewer !== 'SHOP'
+  const canAdminSettle =
+    viewer === 'ADMIN' &&
+    !s.settled &&
+    (s.orderStatus === 'COMPLETED' || s.orderStatus === 'REFUNDED')
+
+  const handleSettle = async () => {
+    if (
+      !(await globalShowConfirm(
+        'Quyết toán đơn hàng',
+        `Xác nhận quyết toán và giải ngân tiền tạm giữ của đơn #${s.orderId} về ví chính ngay bây giờ?`,
+      ))
+    ) {
+      return
+    }
+    try {
+      await settleOrder.mutateAsync(s.orderId)
+      globalShowAlert(`Đã quyết toán xong đơn #${s.orderId}`, 'Thành công', 'success')
+    } catch (err) {
+      globalShowAlert(getErrorMessage(err, 'Không thể quyết toán đơn này (có thể còn khiếu nại đang mở)'), 'Lỗi', 'error')
+    }
+  }
+
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
@@ -90,6 +115,22 @@ function Body({ s, viewer }: { s: OrderSettlementResponse; viewer: 'SHOP' | 'SHI
             <Row label={`Cần hoàn cho khách${s.refundReason ? `: ${s.refundReason}` : ''}`} value={formatVnd(s.refundAmount)} tone="minus" />
           ) : null}
         </div>
+      )}
+
+      {canAdminSettle && (
+        <button
+          type="button"
+          disabled={settleOrder.isPending}
+          onClick={() => void handleSettle()}
+          className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#326318] hover:bg-[#254b12] px-4 py-2 text-xs font-bold text-white shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
+        >
+          {settleOrder.isPending ? (
+            <Loader2 size={14} className="animate-spin" />
+          ) : (
+            <CheckCircle2 size={14} />
+          )}
+          <span>{settleOrder.isPending ? 'Đang quyết toán...' : 'Quyết toán & giải ngân ngay'}</span>
+        </button>
       )}
     </div>
   )

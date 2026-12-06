@@ -449,7 +449,8 @@ export const BlogEditorModal: React.FC<BlogEditorModalProps> = ({
               </button>
 
               {isProductDropdownOpen && (
-                <div className="absolute left-0 top-full z-40 mt-1.5 max-h-60 w-full overflow-y-auto rounded-2xl border border-gray-200 bg-white p-1.5 shadow-xl animate-fadeIn custom-scrollbar">
+                <div className="absolute left-0 top-full z-40 mt-1.5 w-full overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl animate-fadeIn">
+                  <div className="max-h-60 overflow-y-auto scrollbar-modal p-1.5">
                   {activeProducts.length === 0 ? (
                     <div className="p-4 text-center text-xs text-gray-400 font-medium">
                       Shop hiện chưa có nông sản nào đang được mở bán.
@@ -491,6 +492,7 @@ export const BlogEditorModal: React.FC<BlogEditorModalProps> = ({
                       )
                     })
                   )}
+                  </div>
                 </div>
               )}
             </div>

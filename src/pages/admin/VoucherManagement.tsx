@@ -1050,8 +1050,8 @@ export default function VoucherManagement() {
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/40 backdrop-blur-xs" onClick={() => setShowCreateModal(false)} />
-          <div className="relative bg-white rounded-3xl shadow-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between px-6 py-4.5 border-b border-gray-100 bg-gray-50/50 sticky top-0 bg-white z-10">
+          <div className="relative bg-white rounded-3xl shadow-2xl w-full max-w-xl max-h-[90vh] overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between px-6 py-4.5 border-b border-gray-100 bg-white shrink-0">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 bg-emerald-100 text-emerald-800 rounded-xl">
                   <Ticket size={20} />
@@ -1074,7 +1074,7 @@ export default function VoucherManagement() {
               </button>
             </div>
 
-            <form onSubmit={handleCreateVoucher} className="p-6 space-y-4">
+            <form onSubmit={handleCreateVoucher} className="flex-1 min-h-0 overflow-y-auto scrollbar-modal p-6 space-y-4">
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">
                   Mã Voucher (Code) <span className="text-red-500">*</span>
