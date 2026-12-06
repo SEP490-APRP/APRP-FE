@@ -53,7 +53,7 @@ export default function Modal({
             <X size={20} />
           </button>
         </div>
-        {children}
+        <div className="dialog-body scrollbar-modal">{children}</div>
       </div>
     </dialog>
   )

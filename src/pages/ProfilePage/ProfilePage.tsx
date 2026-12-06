@@ -1236,8 +1236,8 @@ export default function ProfilePage() {
       {/* ============================================================== */}
       {isTierModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-[#ede7dc] max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-[#ede7dc] mb-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-[#ede7dc] max-h-[90vh] overflow-hidden flex flex-col">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[#ede7dc] shrink-0">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-full bg-[#f2f7ec] text-[#326318] flex items-center justify-center shrink-0">
                   <Award size={18} />
@@ -1257,6 +1257,7 @@ export default function ProfilePage() {
                 <X size={15} />
               </button>
             </div>
+            <div className="flex-1 min-h-0 overflow-y-auto scrollbar-modal px-6 py-4">
 
             <div className="space-y-4 text-xs text-[#444c3c]">
               {/* Giới thiệu cách thức */}
@@ -1341,6 +1342,7 @@ export default function ProfilePage() {
                   Đã hiểu
                 </button>
               </div>
+            </div>
             </div>
           </div>
         </div>

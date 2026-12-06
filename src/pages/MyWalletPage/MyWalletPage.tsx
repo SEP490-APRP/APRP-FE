@@ -24,6 +24,7 @@ import {
   MyWithdrawalList,
   useMyWallet,
   useMyWalletTransactions,
+  useMyWithdrawals,
   WalletTransactionList,
   WithdrawDialog,
 } from '@/features/wallet'
@@ -85,7 +86,12 @@ export default function MyWalletPage() {
   // Wallet queries
   const walletQuery = useMyWallet()
   const txQuery = useMyWalletTransactions(page, PAGE_SIZE)
+  const withdrawalsQuery = useMyWithdrawals()
   const w = walletQuery.data
+  const availableBalance = Number(w?.availableBalance ?? w?.balance ?? 0)
+  const pendingWithdrawTotal = (withdrawalsQuery.data ?? [])
+    .filter((item) => item.status === 'PENDING')
+    .reduce((sum, item) => sum + Number(item.amount || 0), 0)
   const tx = txQuery.data
   const totalPages = tx?.totalPages ?? 0
 
@@ -101,6 +107,7 @@ export default function MyWalletPage() {
   const refresh = () => {
     void walletQuery.refetch()
     void txQuery.refetch()
+    void withdrawalsQuery.refetch()
     void dashboardQuery.refetch()
     void linksQuery.refetch()
     void commissionsQuery.refetch()
@@ -172,10 +179,16 @@ export default function MyWalletPage() {
               <span className="font-bold tracking-wider">SỐ DƯ KHẢ DỤNG</span>
               <WalletIcon size={20} />
             </div>
-            <div className="text-3xl font-black">{walletQuery.isLoading ? '...' : formatVnd(w?.balance)}</div>
-            <div className="flex items-center justify-between text-xs opacity-80">
-              <span>Đã rút: {formatVnd(w?.totalWithdrawn)}</span>
-              <span className="rounded bg-white/20 px-1.5 py-0.5 text-[10px] font-bold">Ví Người Mua</span>
+            <div className="text-3xl font-black">{walletQuery.isLoading ? '...' : formatVnd(availableBalance)}</div>
+            <div className="grid grid-cols-2 gap-2 rounded-2xl bg-black/15 p-2.5 text-xs border border-white/10">
+              <div className="min-w-0">
+                <div className="text-[10px] text-amber-200/90 font-medium">Đang chờ rút</div>
+                <div className="font-bold text-amber-200 mt-0.5 whitespace-nowrap tabular-nums">{formatVnd(pendingWithdrawTotal)}</div>
+              </div>
+              <div className="min-w-0 border-l border-white/15 pl-2">
+                <div className="text-[10px] text-emerald-100/80 font-medium">Đã rút ngân hàng</div>
+                <div className="font-bold text-white mt-0.5 whitespace-nowrap tabular-nums">{formatVnd(w?.totalWithdrawn)}</div>
+              </div>
             </div>
           </div>
 
@@ -276,6 +289,7 @@ export default function MyWalletPage() {
           <div className="rounded-3xl border border-[#e8ece3] bg-white p-6 shadow-sm lg:col-span-3">
             <WalletTransactionList
               items={tx?.content ?? []}
+              withdrawals={withdrawalsQuery.data}
               isLoading={txQuery.isLoading}
               showCommissionTab={true}
               emptyText="Chưa có giao dịch. Hoa hồng giới thiệu sẽ hiện ở đây khi bạn bè mua hàng qua link của bạn."
@@ -405,7 +419,7 @@ export default function MyWalletPage() {
                         <span className="rounded bg-[#e8ece3] px-1.5 py-0.5 text-[10px] font-bold text-[#326318]">
                           {item.targetType === 'PRODUCT' ? 'Sản phẩm' : 'Gian hàng'}
                         </span>
-                        <h4 className="mt-1 truncate text-sm font-bold text-[#1c2216]">{item.targetName}</h4>
+                        <h4 className="mt-1 break-words text-sm font-bold leading-snug text-[#1c2216]">{item.targetName}</h4>
                         <div className="mt-1 flex items-center gap-3 text-[11px] text-[#6e7767]">
                           <span>Click: <strong className="text-[#1c2216]">{item.clicksCount}</strong></span>
                         </div>
@@ -479,7 +493,7 @@ export default function MyWalletPage() {
                           </div>
                         </td>
                         <td className="py-3">
-                          <span className="line-clamp-1 font-bold text-[#1c2216]">{c.productName}</span>
+                          <span className="font-bold text-[#1c2216] leading-snug break-words">{c.productName}</span>
                         </td>
                         <td className="py-3 text-right font-mono text-[#6e7767]">
                           {formatVnd(c.baseAmount)}

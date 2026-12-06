@@ -8,8 +8,9 @@ import {
   type LazyExoticComponent,
 } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { adminCampaignService, type CampaignResponse } from '@/services'
+import { ReviewOrderDetailModal } from '@/features/review/components/ReviewOrderDetailModal'
 import {
   Banknote,
   CheckCircle2,
@@ -144,7 +145,7 @@ const SECTIONS: { title: string; items: AdminTabId[] }[] = [
   { title: 'Kiểm duyệt & Đánh giá', items: ['kyc', 'products', 'disputes', 'reviews'] },
   { title: 'Thành viên', items: ['shops', 'shippers', 'bad-buyers', 'hub-managers'] },
   { title: 'Chiến dịch', items: ['campaigns', 'hubs'] },
-  { title: 'Tài chính & Đối soát', items: ['cod', 'wallet', 'vouchers'] },
+  { title: 'Tài chính & Khuyến mãi', items: ['wallet', 'vouchers'] },
   { title: 'Truyền thông & CSKH', items: ['news', 'notifications', 'messages'] },
 ]
 
@@ -185,8 +186,18 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
   const { unreadCount, isOpen: notifOpen, setIsOpen: setNotifOpen } = useNotificationStore()
   const routerNavigate = useNavigate()
   const routerLocation = useLocation()
+  const [searchParams, setSearchParams] = useSearchParams()
   const urlTab = tabFromUrl(routerLocation.pathname, routerLocation.hash)
   const tab: AdminTabId = isHubAdmin ? 'hubs' : isCampaignAdmin ? 'campaigns' : urlTab
+  const rawOrderIdParam = searchParams.get('orderId') || (routerLocation.pathname === '/admin/orders' ? searchParams.get('search') : null)
+  const parsedOrderIdParam = rawOrderIdParam ? Number(rawOrderIdParam) : NaN
+  const deepLinkedOrderId = Number.isInteger(parsedOrderIdParam) && parsedOrderIdParam > 0 ? parsedOrderIdParam : null
+  const clearDeepLinkedOrder = () => {
+    const next = new URLSearchParams(searchParams)
+    next.delete('orderId')
+    if (routerLocation.pathname === '/admin/orders') next.delete('search')
+    setSearchParams(next, { replace: true })
+  }
   const [navOpen, setNavOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>(() => {
@@ -590,6 +601,11 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
         {nav}
       </Drawer>
       {!isHubAdmin && <AdminCampaignCongratsModal />}
+      <ReviewOrderDetailModal
+        orderId={deepLinkedOrderId}
+        isOpen={deepLinkedOrderId !== null}
+        onClose={clearDeepLinkedOrder}
+      />
     </div>
   )
 }
