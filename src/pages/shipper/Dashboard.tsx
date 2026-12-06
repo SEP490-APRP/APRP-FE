@@ -518,13 +518,53 @@ const ShipperDashboard: React.FC<ShipperDashboardProps> = ({ onLogout, onNavigat
 
   const isCodOrder = (order: { paymentMethod?: string }) => (order.paymentMethod ?? '').toUpperCase() === 'COD';
   const getCodCollectAmount = (order: AvailableOrderResponse) => order.codAmount ?? order.totalAmount ?? 0;
+  const getOrderGoodsAmount = (order: AvailableOrderResponse) => {
+    const fromItems = (order.items ?? []).reduce(
+      (sum, it) => sum + Number(it.price ?? 0) * Number(it.quantity ?? 0),
+      0,
+    );
+    if (fromItems > 0) return fromItems;
+    return Math.max(0, Number(order.totalAmount ?? 0) - Number(order.shippingFee ?? 0));
+  };
+  const paymentMethodBadge = (method?: string) => {
+    const m = (method ?? '').toUpperCase();
+    if (m === 'COD') return 'Tiền mặt (COD)';
+    if (m === 'PAYOS') return 'PayOS';
+    if (m === 'WALLET') return 'Ví CapNong';
+    return m || 'Thanh toán trước';
+  };
 
   const renderCodCollectLine = (order: ShipperOrderResponse) => {
-    if (!isCodOrder(order)) return null;
-
+    const cod = isCodOrder(order);
     const collectAmount = getCodCollectAmount(order);
     const reservedAmount = order.codReservedAmount ?? 0;
     const refundAmount = order.refundAmount ?? 0;
+    const goodsAmount = getOrderGoodsAmount(order);
+    const shipFee = Number(order.shippingFee ?? 0);
+    const totalOrder = Number(order.totalAmount ?? goodsAmount + shipFee);
+
+    if (!cod) {
+      return (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[9px] font-black uppercase shrink-0">
+              {paymentMethodBadge(order.paymentMethod)} · Đã thanh toán
+            </span>
+            <span className="text-xs font-black text-emerald-900">
+              Thu tiền mặt: 0đ
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] text-emerald-900/90 pt-1 border-t border-emerald-200/70">
+            <span>Tiền hàng: <strong>{fmtCur(goodsAmount)}</strong></span>
+            <span>Phí vận chuyển: <strong>{fmtCur(shipFee)}</strong></span>
+            <span>Khách đã trả: <strong className="text-emerald-900">{fmtCur(totalOrder)}</strong></span>
+          </div>
+          <p className="text-[11px] text-emerald-800/90 font-medium leading-relaxed">
+            Khách đã thanh toán đủ tiền hàng và phí ship trước đó. Không thu tiền mặt COD, chỉ bàn giao hàng.
+          </p>
+        </div>
+      );
+    }
 
     return (
       <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 flex flex-col gap-1.5">
@@ -537,11 +577,13 @@ const ShipperDashboard: React.FC<ShipperDashboardProps> = ({ onLogout, onNavigat
               Cần thu từ khách: {fmtCur(collectAmount)}
             </span>
           </div>
-          {order.totalAmount != null && order.totalAmount !== collectAmount && (
-            <span className="text-[10px] font-bold text-amber-700 shrink-0">
-              Tổng đơn: {fmtCur(order.totalAmount)}
-            </span>
-          )}
+          <span className="text-[10px] font-bold text-amber-700 shrink-0">
+            Tổng đơn: {fmtCur(totalOrder)}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] text-amber-900/90 pt-1 border-t border-amber-200/70">
+          <span>Tiền hàng: <strong>{fmtCur(goodsAmount)}</strong></span>
+          <span>Phí vận chuyển: <strong>{fmtCur(shipFee)}</strong></span>
         </div>
         {refundAmount > 0 && (
           <p className="text-[11px] font-bold text-orange-700">
@@ -549,12 +591,12 @@ const ShipperDashboard: React.FC<ShipperDashboardProps> = ({ onLogout, onNavigat
           </p>
         )}
         {reservedAmount > 0 && (
-          <p className="text-[11px] font-black text-amber-800">
+          <p className="text-[11px] font-black text-indigo-800">
             Đang ký quỹ trong ví: {fmtCur(reservedAmount)}
           </p>
         )}
         <p className="text-[11px] text-amber-700 font-medium leading-relaxed">
-          Thu đủ tiền mặt của khách. Giao xong, tiền ký quỹ được trừ đúng số này; giao thất bại thì trả lại ví.
+          Thu đủ tiền mặt của khách (không phải thu nhập Shipper). Giao xong, tiền ký quỹ được trừ đúng số này; giao thất bại thì trả lại ví.
         </p>
       </div>
     );
@@ -876,11 +918,26 @@ const ShipperDashboard: React.FC<ShipperDashboardProps> = ({ onLogout, onNavigat
                   </div>
                 </div>
               </div>
-              {codOrder && (
-                <div className="bg-amber-50 border border-amber-100 rounded-2xl px-4 py-3 mb-4">
+              {codOrder ? (
+                <div className="bg-amber-50 border border-amber-100 rounded-2xl px-4 py-3 mb-4 space-y-1">
                   <p className="text-[10px] font-black text-amber-700 uppercase tracking-widest">Đơn COD · cần ký quỹ</p>
-                  <p className="text-lg font-black text-amber-800 mt-1">{fmtCur(codAmount)}</p>
-                  <p className="text-[11px] text-amber-700 font-semibold mt-1">Số dư khả dụng trong ví phải đủ số này mới nhận được đơn.</p>
+                  <p className="text-lg font-black text-amber-800">{fmtCur(codAmount)}</p>
+                  <p className="text-[11px] text-amber-900/80 font-medium">
+                    Tiền hàng {fmtCur(getOrderGoodsAmount(order))} + Phí ship {fmtCur(order.shippingFee)}
+                  </p>
+                  <p className="text-[11px] text-amber-700 font-semibold">Số dư khả dụng trong ví phải đủ số này mới nhận được đơn.</p>
+                </div>
+              ) : (
+                <div className="bg-emerald-50 border border-emerald-100 rounded-2xl px-4 py-3 mb-4 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[10px] font-black text-emerald-700 uppercase tracking-widest">
+                      {paymentMethodBadge(order.paymentMethod)} · Đã thanh toán
+                    </p>
+                    <span className="text-[11px] font-black text-emerald-800">Thu COD: 0đ</span>
+                  </div>
+                  <p className="text-[11px] text-emerald-900/85 font-medium">
+                    Tiền hàng {fmtCur(getOrderGoodsAmount(order))} + Phí ship {fmtCur(order.shippingFee)} = <strong>{fmtCur(order.totalAmount)}</strong>
+                  </p>
                 </div>
               )}
 

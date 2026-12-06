@@ -1,6 +1,7 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Bell, Calendar, User, ExternalLink, Trash2, X, CheckCheck, Truck, Wallet, Tag, AlertTriangle, Package } from 'lucide-react'
 import { router } from '@/app/router'
+import { ReviewOrderDetailModal } from '@/features/review/components/ReviewOrderDetailModal'
 import { useNotificationStore, useAuth } from '@/stores'
 
 export function formatNotificationDate(dateValue?: any): string {
@@ -73,6 +74,7 @@ export function getSafeLink(rawUrl?: string): { isSafe: boolean; href: string } 
 export const NotificationDetailModal: React.FC = () => {
   const { user } = useAuth()
   const userRole = (user?.role || '').toLowerCase()
+  const [adminOrderId, setAdminOrderId] = useState<number | null>(null)
 
   const navigate = (path: string) => {
     try {
@@ -100,7 +102,15 @@ export const NotificationDetailModal: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isDetailOpen, closeDetail])
 
-  if (!isDetailOpen || !selectedNotification) return null
+  if (!isDetailOpen || !selectedNotification) {
+    return (
+      <ReviewOrderDetailModal
+        orderId={adminOrderId}
+        isOpen={adminOrderId !== null}
+        onClose={() => setAdminOrderId(null)}
+      />
+    )
+  }
 
   const noti = selectedNotification
 
@@ -194,13 +204,28 @@ export const NotificationDetailModal: React.FC = () => {
     smartActionTitle = `Xem chi tiết đơn hàng #${targetOrderId}`
     SmartActionIcon = Truck
   } else if (isOrderRelated) {
-    smartActionTitle = userRole === 'shop' ? 'Đến quản lý đơn hàng' : 'Đến danh sách đơn hàng'
+    smartActionTitle =
+      userRole === 'shop'
+        ? 'Đến quản lý đơn hàng'
+        : userRole === 'admin'
+          ? 'Đến Quản lý Giao hàng'
+          : 'Đến danh sách đơn hàng'
     SmartActionIcon = Truck
   } else if (isWalletRelated) {
-    smartActionTitle = userRole === 'shop' ? 'Đến ví nhà vườn' : 'Đến ví của tôi'
+    smartActionTitle =
+      userRole === 'shop'
+        ? 'Đến ví nhà vườn'
+        : userRole === 'admin'
+          ? 'Đến Ví sàn Admin'
+          : 'Đến ví của tôi'
     SmartActionIcon = Wallet
   } else if (isVoucherRelated) {
-    smartActionTitle = userRole === 'shop' ? 'Quản lý voucher' : 'Xem kho voucher của tôi'
+    smartActionTitle =
+      userRole === 'shop'
+        ? 'Quản lý voucher'
+        : userRole === 'admin'
+          ? 'Quản lý mã giảm giá'
+          : 'Xem kho voucher của tôi'
     SmartActionIcon = Tag
   }
 
@@ -219,7 +244,7 @@ export const NotificationDetailModal: React.FC = () => {
         const searchVal = targetProductName || (targetProductId ? String(targetProductId) : '')
         navigate(searchVal ? `/shop?tab=products&search=${encodeURIComponent(searchVal)}` : '/shop?tab=products')
       } else if (userRole === 'admin') {
-        navigate('/admin')
+        navigate('/admin/products')
       } else {
         navigate(targetProductId ? `/san-pham/${targetProductId}` : '/nong-san-tuoi')
       }
@@ -227,7 +252,7 @@ export const NotificationDetailModal: React.FC = () => {
       if (userRole === 'shop') {
         navigate(`/shop?tab=orders&search=${targetOrderId}`)
       } else if (userRole === 'admin') {
-        navigate(`/admin/orders?search=${targetOrderId}`)
+        setAdminOrderId(targetOrderId)
       } else if (userRole === 'shipper') {
         navigate('/shipper')
       } else {
@@ -237,7 +262,7 @@ export const NotificationDetailModal: React.FC = () => {
       if (userRole === 'shop') {
         navigate('/shop?tab=orders')
       } else if (userRole === 'admin') {
-        navigate('/admin/orders')
+        navigate('/admin/shippers')
       } else if (userRole === 'shipper') {
         navigate('/shipper')
       } else {
@@ -246,12 +271,16 @@ export const NotificationDetailModal: React.FC = () => {
     } else if (isWalletRelated) {
       if (userRole === 'shop') {
         navigate('/shop?tab=wallet')
+      } else if (userRole === 'admin') {
+        navigate('/admin/wallet')
       } else {
         navigate('/my-wallet')
       }
     } else if (isVoucherRelated) {
       if (userRole === 'shop') {
         navigate('/shop?tab=vouchers')
+      } else if (userRole === 'admin') {
+        navigate('/admin/vouchers')
       } else {
         navigate('/my-vouchers')
       }
@@ -270,8 +299,9 @@ export const NotificationDetailModal: React.FC = () => {
   }
 
   return (
-    <div
-      className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/45 backdrop-blur-xs animate-fadeIn"
+    <>
+      <div
+        className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/45 backdrop-blur-xs animate-fadeIn"
       onClick={closeDetail}
       role="dialog"
       aria-modal="true"
@@ -433,6 +463,12 @@ export const NotificationDetailModal: React.FC = () => {
         </div>
       </div>
     </div>
+    <ReviewOrderDetailModal
+      orderId={adminOrderId}
+      isOpen={adminOrderId !== null}
+      onClose={() => setAdminOrderId(null)}
+    />
+    </>
   )
 }
 

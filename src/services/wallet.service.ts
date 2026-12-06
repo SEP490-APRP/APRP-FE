@@ -121,14 +121,15 @@ export function withdrawErrorMessage(err: unknown): string {
 
 /** Đổi lệnh rút backend sang dạng màn Admin đang dùng */
 function toLegacyWithdraw(w: WithdrawResponse): WithdrawRequestResponse {
+  const isBuyer = w.walletType === 'REFERRAL' || (w.walletType as string) === 'BUYER'
   return {
     id: w.id,
     amount: Number(w.amount),
     receiveAmount: Number(w.receiveAmount),
     status: w.status === 'COMPLETED' ? 'SUCCESS' : w.status,
-    walletType: w.walletType === 'REFERRAL' ? 'BUYER' : (w.walletType as 'SHOP' | 'SHIPPER'),
+    walletType: isBuyer ? 'BUYER' : (w.walletType as 'SHOP' | 'SHIPPER'),
     walletId: w.walletId,
-    buyerId: w.walletType === 'REFERRAL' ? w.userId : undefined,
+    buyerId: isBuyer ? w.userId : undefined,
     shopOwnerId: w.walletType === 'SHOP' ? w.userId : undefined,
     shipperId: w.walletType === 'SHIPPER' ? w.userId : undefined,
     ownerName: w.ownerName,

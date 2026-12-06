@@ -1912,8 +1912,8 @@ export const CheckoutView: React.FC = () => {
       {/* Modal Sổ địa chỉ nhận hàng (Chuẩn Shopee) */}
       {isAddressModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl max-h-[88vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-line">
+          <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl max-h-[88vh] overflow-hidden flex flex-col">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-line shrink-0">
               <div>
                 <h3 className="font-bold text-base text-ink">
                   {editingAddress
@@ -1940,6 +1940,7 @@ export const CheckoutView: React.FC = () => {
                 <X size={20} />
               </button>
             </div>
+            <div className="flex-1 min-h-0 overflow-y-auto scrollbar-modal p-6 space-y-4">
 
             {addressSaveError && (
               <div className="p-3 bg-red-50 text-red-700 text-xs rounded-xl border border-red-200 flex items-center gap-2">
@@ -2219,6 +2220,7 @@ export const CheckoutView: React.FC = () => {
                 </div>
               </>
             )}
+            </div>
           </div>
         </div>
       )}

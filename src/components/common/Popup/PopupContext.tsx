@@ -224,9 +224,9 @@ function PopupShell({ tone, title, onDismiss, children }: { tone: keyof typeof T
       onClick={(e) => {
         if (e.target === ref.current) onDismiss()
       }}
-      className="fixed inset-0 m-auto h-fit max-h-[90vh] w-[min(92vw,28rem)] overflow-y-auto rounded-3xl border-0 bg-white p-0 text-left shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+      className="fixed inset-0 m-auto h-fit max-h-[90vh] w-[min(92vw,28rem)] overflow-hidden rounded-3xl border-0 bg-white p-0 text-left shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
     >
-      <div className="p-6">
+      <div className="max-h-[90vh] overflow-y-auto scrollbar-modal p-6">
         <div className="flex items-start gap-4">
           <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${chip}`}>
             <Icon size={24} />

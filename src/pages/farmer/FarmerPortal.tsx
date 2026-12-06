@@ -662,12 +662,7 @@ export default function FarmerPortal({
             </h2>
             <p className="text-xs text-[#737c6e] font-medium mt-0.5">
               Chào buổi sáng, hôm nay bạn có{' '}
-              <strong className="text-[#326318]">
-                {realShopOrders.length > 0
-                  ? pendingOrdersCount
-                  : orders.filter((o) => o.statusCode === 'PENDING').length}
-              </strong>{' '}
-              đơn hàng cần xử lý.
+              <strong className="text-[#326318]">{pendingOrdersCount}</strong> đơn hàng cần xử lý.
             </p>
           </div>
 
