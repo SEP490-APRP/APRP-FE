@@ -1948,7 +1948,7 @@ function CreateDialog({ onClose, onCreated, prefill, editing }: { onClose: () =>
           <fieldset className="grid gap-3 rounded-2xl border border-gray-200 bg-gray-50 p-4 sm:col-span-2 sm:grid-cols-2">
             <legend className="px-1 text-sm font-bold text-gray-700">Phí giao hàng</legend>
             <p className="text-xs text-gray-500 sm:col-span-2">
-              Cố định theo tổng kg của đơn: dưới 30 kg thu 70.000đ · từ 30 kg thu 50.000đ · từ 50 kg miễn phí.
+              Theo tổng kg của đơn (từ 300 km đổ lại): dưới 30 kg thu 35.000đ · từ 30 kg thu 25.000đ · từ 50 kg miễn phí. Trên 300 km cộng phụ phí tuyến xa 2đ/kg/km (200đ/kg mỗi 100 km, sàn hỗ trợ 50%).
             </p>
             <label className="flex items-center gap-2 text-sm font-bold text-gray-700 sm:col-span-2">
               <input type="checkbox" checked={pickupEnabled} onChange={(e) => setPickupEnabled(e.target.checked)} className="h-4 w-4 accent-[#326318]" />
