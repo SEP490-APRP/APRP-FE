@@ -34,7 +34,7 @@ const TARGET_MAPPING: Record<TargetOption, string[]> = {
   shipper: ['SHIPPER'],
 }
 
-const PAGE_SIZE = 5
+const PAGE_SIZE = 10
 
 function getReceiverBadge(item: NotificationItem) {
   const raw =

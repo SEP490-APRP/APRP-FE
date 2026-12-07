@@ -42,7 +42,7 @@ export const ProductDetailTabs = forwardRef<HTMLDivElement, ProductDetailTabsPro
     const activeTab = controlledTab ?? internalTab
 
     const [reviewPage, setReviewPage] = useState(0)
-    const REVIEW_PAGE_SIZE = 5
+    const REVIEW_PAGE_SIZE = 10
     const totalReviewPages = Math.ceil(reviews.length / REVIEW_PAGE_SIZE)
     const pagedReviews = reviews.slice(
       reviewPage * REVIEW_PAGE_SIZE,

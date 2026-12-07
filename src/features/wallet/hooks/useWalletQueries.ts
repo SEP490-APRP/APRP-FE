@@ -39,7 +39,7 @@ export function useMyWallet(enabled = true) {
   return useQuery({ queryKey: walletKeys.me(), queryFn: walletApi.getMyWallet, enabled })
 }
 
-export function useMyWalletTransactions(page = 0, size = 20, enabled = true) {
+export function useMyWalletTransactions(page = 0, size = 10, enabled = true) {
   return useQuery({
     queryKey: walletKeys.myTransactions(page, size),
     queryFn: () => walletApi.getMyTransactions(page, size),
@@ -47,7 +47,7 @@ export function useMyWalletTransactions(page = 0, size = 20, enabled = true) {
   })
 }
 
-export function usePlatformWalletTransactions(page = 0, size = 20) {
+export function usePlatformWalletTransactions(page = 0, size = 10) {
   return useQuery({
     queryKey: walletKeys.platformTransactions(page, size),
     queryFn: () => walletApi.getPlatformTransactions(page, size),

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Sparkles,
   HeartPulse,
@@ -19,6 +20,11 @@ import {
 } from '../hooks/useMealPlanQueries'
 import { useUiStore } from '@/stores/useUiStore'
 import { getErrorMessage } from '@/utils'
+import {
+  DIET_PREFERENCE_OPTIONS,
+  formatDietPreferenceLabel,
+  splitExtractionItems,
+} from '../utils/healthProfileHelpers'
 import type { ProfileExtraction } from '@/services'
 
 interface HealthProfileModalProps {
@@ -63,13 +69,9 @@ export default function HealthProfileModal({ isOpen, onClose }: HealthProfileMod
     if (updateProfileMutation.isPending || profile?.dietPreference === diet) return
     try {
       await updateProfileMutation.mutateAsync({ dietPreference: diet })
-      const label =
-        diet === 'VEGETARIAN'
-          ? 'Ăn Chay'
-          : diet === 'VEGAN'
-            ? 'Thuần Chay'
-            : 'Bình Thường'
-      useUiStore.getState().showToast(`Đã cập nhật chế độ ăn: ${label}`)
+      useUiStore
+        .getState()
+        .showToast(`Đã cập nhật chế độ ăn: ${formatDietPreferenceLabel(diet)}`)
     } catch (e: unknown) {
       useUiStore.getState().showToast(getErrorMessage(e, 'Không thể cập nhật chế độ ăn'), 'error')
     }
@@ -118,28 +120,8 @@ export default function HealthProfileModal({ isOpen, onClose }: HealthProfileMod
       setExtractedDiff(res.diff)
 
       const diffObj = res.diff as any
-      let toAdd: string[] = diffObj?.addConditions || diffObj?.add_conditions || []
-      let toAddAllergies: string[] = diffObj?.addAllergies || diffObj?.add_allergies || []
-
-      const splitItems = (arr: string[]) => {
-        const out: string[] = []
-        for (const item of arr) {
-          if (!item) continue
-          const parts = item
-            .split(/[,;\n]+/)
-            .map((s) => s.trim())
-            .filter(Boolean)
-          for (const p of parts) {
-            if (!out.some((x) => x.toLowerCase() === p.toLowerCase())) {
-              out.push(p)
-            }
-          }
-        }
-        return out
-      }
-
-      toAdd = splitItems(toAdd)
-      toAddAllergies = splitItems(toAddAllergies)
+      let toAdd = splitExtractionItems(diffObj?.addConditions || diffObj?.add_conditions)
+      const toAddAllergies = splitExtractionItems(diffObj?.addAllergies || diffObj?.add_allergies)
 
       const normInput = inputText.toLowerCase()
       if (
@@ -282,13 +264,22 @@ export default function HealthProfileModal({ isOpen, onClose }: HealthProfileMod
 
           {/* Hồ sơ hiện tại */}
           <div className="rounded-card border border-line bg-paper p-4">
-            <div className="mb-3 flex items-center justify-between gap-2">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">
                 Hồ sơ đang áp dụng
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-leaf-100 px-2.5 py-1 text-xs font-bold text-leaf-800">
-                <ShieldCheck size={13} /> Đang bảo vệ
-              </span>
+              <div className="flex items-center gap-2">
+                <Link
+                  to="/tai-khoan?tab=health"
+                  onClick={onClose}
+                  className="text-xs font-bold text-leaf-700 underline-offset-2 hover:underline"
+                >
+                  Chọn từ danh mục đầy đủ
+                </Link>
+                <span className="inline-flex items-center gap-1 rounded-full bg-leaf-100 px-2.5 py-1 text-xs font-bold text-leaf-800">
+                  <ShieldCheck size={13} /> Đang bảo vệ
+                </span>
+              </div>
             </div>
 
             {isProfileLoading ? (
@@ -297,13 +288,7 @@ export default function HealthProfileModal({ isOpen, onClose }: HealthProfileMod
               <div className="space-y-3 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold text-ink-muted">Chế độ ăn:</span>
-                  {(
-                    [
-                      { value: 'NON_VEGETARIAN', label: 'Bình Thường' },
-                      { value: 'VEGETARIAN', label: 'Ăn Chay' },
-                      { value: 'VEGAN', label: 'Thuần Chay' },
-                    ] as const
-                  ).map((opt) => {
+                  {DIET_PREFERENCE_OPTIONS.map((opt) => {
                     const active =
                       (profile?.dietPreference || 'NON_VEGETARIAN') === opt.value
                     return (
@@ -499,13 +484,7 @@ export default function HealthProfileModal({ isOpen, onClose }: HealthProfileMod
                   <div className="flex items-center gap-2 text-xs">
                     <span className="font-semibold text-ink-muted">Chế độ ăn đề xuất:</span>
                     <span className="rounded-md border border-leaf-200 bg-white px-2.5 py-0.5 font-bold text-leaf-800">
-                      {extractedDiff.dietPreference === 'VEGETARIAN'
-                        ? 'Ăn Chay'
-                        : extractedDiff.dietPreference === 'VEGAN'
-                          ? 'Thuần Chay'
-                          : extractedDiff.dietPreference === 'NON_VEGETARIAN'
-                            ? 'Bình Thường'
-                            : extractedDiff.dietPreference}
+                      {formatDietPreferenceLabel(extractedDiff.dietPreference)}
                     </span>
                   </div>
                 )}

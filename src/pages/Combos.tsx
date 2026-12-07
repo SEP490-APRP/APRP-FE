@@ -238,12 +238,12 @@ export default function Combos({ onAdd, onInfo }: CombosProps) {
 
   const { data: mysteryBoxesData } = useQuery({
     queryKey: ['mystery-boxes'],
-    queryFn: () => mysteryBoxService.getForBuyer(),
+    queryFn: () => mysteryBoxService.getForBuyer({ size: 100 }),
   })
 
   const { data: combosData } = useQuery({
     queryKey: ['combos'],
-    queryFn: () => comboService.getCombos(),
+    queryFn: () => comboService.getCombos({ size: 100 }),
   })
 
   const allCombosList = useMemo(() => {
