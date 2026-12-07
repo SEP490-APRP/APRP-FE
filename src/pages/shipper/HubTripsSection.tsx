@@ -97,6 +97,7 @@ export default function HubTripsSection({ onError }: { onError: (e: unknown) => 
   }
 
   /** Hàng chỉ rời điểm tập kết từ ngày cần xe (ngày kết thúc mở điểm tập kết) */
+  const [qrTrip, setQrTrip] = useState<HubTrip | null>(null)
   const tooEarly = (t: HubTrip) => !!t.pickupDate && new Date(`${t.pickupDate.slice(0, 10)}T00:00:00`).getTime() > Date.now()
 
   const card = (t: HubTrip, actions: ReactNode) => {
@@ -132,18 +133,43 @@ export default function HubTripsSection({ onError }: { onError: (e: unknown) => 
           </div>
         </dl>
 
-        {(t.depositAmount ?? 0) > 0 && (
-          <div className={`flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-5 py-2 text-xs font-semibold ${
-            t.depositReleasedAt ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'
-          }`}>
-            <span>
-              {t.depositReleasedAt
-                ? `Đã hoàn ký quỹ ${formatVnd((t.depositAmount ?? 0) - (t.penaltyAmount ?? 0))}`
-                : `Đang ký quỹ: ${formatVnd(t.depositAmount ?? 0)}`}
-            </span>
-            {(t.penaltyAmount ?? 0) > 0 && (
-              <span className="font-bold text-red-700">Đã trừ thiếu/hư: {formatVnd(t.penaltyAmount ?? 0)}</span>
-            )}
+        {(t.penaltyAmount ?? 0) > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-red-100 bg-red-50 px-5 py-2.5 text-xs font-semibold text-red-800">
+            <span>Thiếu/hư hàng cần bồi thường: <b>{formatVnd(t.penaltyAmount ?? 0)}</b></span>
+            <button
+              type="button"
+              onClick={() => setQrTrip(t)}
+              className="rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-red-700"
+            >
+              Quét QR bồi thường
+            </button>
+          </div>
+        )}
+
+        {qrTrip?.tripId === t.tripId && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm" onClick={() => setQrTrip(null)}>
+            <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+              <h3 className="text-center text-base font-extrabold text-gray-900">QR bồi thường thiếu/hư hàng</h3>
+              <p className="mt-1 text-center text-xs text-gray-500">
+                Xe {t.tripNo} · {t.campaignTitle}
+              </p>
+              <div className="my-4 flex flex-col items-center rounded-2xl border border-red-200 bg-red-50/40 p-4">
+                <img
+                  src={`https://img.vietqr.io/image/MB-0901234567-compact2.png?amount=${Math.round(t.penaltyAmount ?? 0)}&addInfo=${encodeURIComponent(`BOI THUONG XE ${t.tripNo}`)}&accountName=CAPNONG`}
+                  alt="QR bồi thường"
+                  className="h-56 w-56 rounded-xl bg-white object-contain p-1 shadow-sm"
+                />
+                <p className="mt-3 text-lg font-black text-red-700">{formatVnd(t.penaltyAmount ?? 0)}</p>
+                <p className="text-[11px] font-semibold text-gray-600">Nội dung: BOI THUONG XE {t.tripNo}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQrTrip(null)}
+                className="w-full rounded-xl bg-[#326318] py-2.5 text-sm font-bold text-white hover:bg-[#254d12]"
+              >
+                Đóng
+              </button>
+            </div>
           </div>
         )}
 

@@ -21,6 +21,7 @@ import {
   shortfallOrders,
   farOrderOptions,
   orderUrgencyRank,
+  sameVehicleTier,
   suggestGroups,
   type HubLoad,
   tripChanges,
@@ -30,6 +31,8 @@ import {
 } from '@/features/campaign/deliveryPlan'
 import { formatKg, formatVnd, vehicleCapacity, vehicleLabel } from '@/features/campaign/utils'
 import { useAuth } from '@/stores/useAuthStore'
+import { adminHubService } from '@/services'
+import { HUB_MANAGERS_KEY } from './AdminHubManagers'
 import { getErrorMessage } from '@/utils'
 import AfterWeighPanel from './AfterWeighPanel'
 import DeliveryForecast from './CampaignDeliveryForecast'
@@ -128,9 +131,8 @@ export default function CampaignDeliveryPlanner({
   const [openStopKey, setOpenStopKey] = useState<string | null>(null)
   const [radius, setRadius] = useState<number | null>(DEFAULT_RADIUS)
   // Ngày cần xe = ngày kết thúc mở điểm tập kết (cố định). Chiến dịch cũ chưa có ngày này thì cho chọn tay.
-  const fixedCallDate = c.endDate ? c.endDate.slice(0, 10) : null
-  const [pickedDate, setCallDate] = useState(() => (c.startDate ? c.startDate.slice(0, 10) : isoDay(new Date(Date.now() + 86400e3))))
-  const callDate = fixedCallDate ?? pickedDate
+  const [pickedDate, setCallDate] = useState(() => (c.endDate ? c.endDate.slice(0, 10) : c.startDate ? c.startDate.slice(0, 10) : isoDay(new Date(Date.now() + 86400e3))))
+  const callDate = pickedDate
   const defaultUrgentDate = useMemo(() => {
     const s = c.startDate?.slice(0, 10)
     const e = c.endDate?.slice(0, 10)
@@ -218,12 +220,21 @@ export default function CampaignDeliveryPlanner({
   const unconfirmedReady = readyVehicles.filter((v) => !v.trip?.confirmed || v.stops.some((s) => s.orders.some((o) => !inHub(o))))
   const needPack = c.status === 'FULFILLING' && !confirmBlockedReason && unpacked.length > 0 && unconfirmedReady.length === 0
   const canConfirm = c.status === 'FULFILLING' && !confirmBlockedReason && !unassignedReason && readyVehicles.length > 0 && planOrders.length > 0
-  // Chưa gom hàng: nút chính là "Gom hàng", mở khi đã gửi thông báo gọi mọi xe và tới ngày bắt đầu chiến dịch
+  // Chưa gom hàng: nút chính là "Gom hàng", mở khi đã phân công nhân sự phụ trách, đã gọi xe và tới ngày bắt đầu chiến dịch
   const beforeGathering = c.status === 'THRESHOLD_MET'
+  const isCampaignAdmin = user?.managedCampaignId != null
+  const managersQ = useQuery({
+    queryKey: HUB_MANAGERS_KEY,
+    queryFn: () => adminHubService.listManagers(),
+    enabled: beforeGathering && !isCampaignAdmin,
+  })
+  const hasCampaignManager =
+    isCampaignAdmin || (managersQ.data ?? []).some((m) => m.campaignId === c.campaignId && m.status === 'ACTIVE')
   const startsOn = c.startDate?.slice(0, 10)
   const uncalled = vehicles.filter((v) => !v.trip).length
   const gatherBlockedReason = unassignedReason
-    ?? (uncalled > 0 ? `Gửi thông báo gọi xe rồi mới gom hàng: còn ${uncalled} xe chưa gọi.`
+    ?? (!hasCampaignManager ? 'Cần phân công nhân sự phụ trách điểm tập kết trước khi gom hàng.'
+      : uncalled > 0 ? `Gửi thông báo gọi xe rồi mới gom hàng: còn ${uncalled} xe chưa gọi.`
       : startsOn && startsOn > isoDay(new Date()) ? `Gom hàng được từ ngày bắt đầu chiến dịch ${shortDay(startsOn)}.` : null)
   const footerReason = beforeGathering ? gatherBlockedReason
     : confirmBlockedReason ?? (needPack ? `Còn ${unpacked.length} đơn chưa đóng gói, đóng gói xong mới chốt xe ra hub.` : null)
@@ -280,10 +291,14 @@ export default function CampaignDeliveryPlanner({
   /** Tài xế đang nhận một xe: mỗi xe cần tài xế riêng. Giá trị = số thứ tự xe */
   const busy = new Map<number, number>(assigned.map((v) => [v.trip!.driverId as number, v.tripNo]))
 
-  /** Tài xế đủ tải và ở trong bán kính quanh điểm tập kết (nơi nhận hàng): đang online và gần xếp trước */
-  const driversFor = (kg: number) =>
+  /** Tài xế đúng phân khúc cỡ xe và ở trong bán kính quanh điểm tập kết: đang online và gần xếp trước */
+  const driversFor = (kg: number, exactTier = true) =>
     drivers
-      .filter((d) => (d.vehicleCapacityKg ?? vehicleCapacity(d.vehicleType)) >= Math.max(kg, cfg?.minVehicleKg ?? 0))
+      .filter((d) => {
+        const cap = d.vehicleCapacityKg ?? vehicleCapacity(d.vehicleType)
+        if (exactTier && cfg) return sameVehicleTier(cfg, cap, kg, vehicleKg)
+        return cap >= Math.max(kg, cfg?.minVehicleKg ?? 0)
+      })
       .map((d) => ({ d, km: kmFrom(site, d) }))
       .filter((x) => radius == null || !site || (x.km != null && x.km <= radius))
       .sort((a, b) => Number(b.d.online) - Number(a.d.online) || (a.km ?? 999) - (b.km ?? 999))
@@ -302,7 +317,7 @@ export default function CampaignDeliveryPlanner({
             overrides,
             replan: called,
             splitUrgentWave,
-            driverCaps: driversFor(0)
+            driverCaps: driversFor(0, false)
               .filter(({ d }) => !busy.has(d.id))
               .map(({ d }) => d.vehicleCapacityKg ?? vehicleCapacity(d.vehicleType)),
           },
@@ -892,7 +907,7 @@ export default function CampaignDeliveryPlanner({
           ))}
         </div>
         <span className={`text-xs font-semibold ${driversFor(0).length ? 'text-gray-600' : 'text-red-600'}`}>
-          {driversFor(0).length ? `${driversFor(0).length} tài xế đủ tải` : 'Chưa có tài xế, hãy tăng bán kính'}
+          {driversFor(0).length ? `${driversFor(0).length} tài xế đúng phân khúc` : 'Chưa có tài xế đúng phân khúc, hãy tăng bán kính hoặc đổi cỡ xe'}
         </span>
       </div>
 
@@ -931,7 +946,8 @@ export default function CampaignDeliveryPlanner({
                 <input
                   type="date"
                   value={urgentDate}
-                  max={callDate || undefined}
+                  min={c.startDate ? c.startDate.slice(0, 10) : undefined}
+                  max={callDate || (c.endDate ? c.endDate.slice(0, 10) : undefined)}
                   onChange={(e) => setUrgentDate(e.target.value)}
                   className="rounded-lg border border-rose-300 bg-white px-2 py-1 text-xs font-bold text-rose-950"
                 />
@@ -958,11 +974,14 @@ export default function CampaignDeliveryPlanner({
       <div className={`flex flex-wrap items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3 ${mode === 'full' ? 'sticky bottom-0 -mx-1 shadow-lg' : ''}`}>
         <label className="flex items-center gap-1.5 text-xs font-bold text-gray-600">
           Cần xe
-          {fixedCallDate ? (
-            <span className="rounded-lg bg-gray-100 px-2 py-1 text-sm text-gray-900" title="Ngày kết thúc mở điểm tập kết">{shortDay(fixedCallDate)}</span>
-          ) : (
-            <input type="date" value={callDate} onChange={(e) => setCallDate(e.target.value)} className="rounded-lg border border-gray-200 px-2 py-1 text-sm font-normal" />
-          )}
+          <input
+            type="date"
+            value={callDate}
+            min={c.startDate ? c.startDate.slice(0, 10) : undefined}
+            max={c.endDate ? c.endDate.slice(0, 10) : undefined}
+            onChange={(e) => setCallDate(e.target.value)}
+            className="rounded-lg border border-gray-200 px-2 py-1 text-sm font-normal"
+          />
         </label>
         <span className="min-w-0 flex-1 truncate text-xs text-gray-500" title={footerReason ?? undefined}>
           {progress ? <b className="text-[#326318]">{progress}</b>
