@@ -21,6 +21,8 @@ export interface PlanMealItemResponse {
     shopId?: number
     shopName?: string
     remainingStock?: number
+    ingredients?: string[]
+    allergenNames?: string[]
   }
   quantity: number
   unitPriceSnapshot: number
@@ -68,6 +70,7 @@ export interface BuildPlanResponse {
   source: PlanSource
   createdAt: string
   updatedAt: string
+  totalCost?: number
   totalEstimatedPrice?: number
   totalCalories?: number
   totalProtein?: number
@@ -138,8 +141,11 @@ export interface ReplaceMealItemRequest {
 export interface PlanScenarioOption {
   scenarioKey?: string
   scenarioId?: string
+  badge?: string
   title: string
   description: string
+  fitsBudget?: boolean
+  budgetDelta?: number
   estimatedCost?: number
   suggestedDays?: number
   adjustedDays?: number
@@ -162,8 +168,14 @@ export interface PlanPreCheckRequest {
 
 export interface PlanPreCheckResponse {
   isFeasible: boolean
+  canProceedAsRequested?: boolean
+  shouldShowAdvisory?: boolean
   hasStockShortage?: boolean
   stockShortageMessage?: string
+  missingMealTypes?: string[]
+  availableComboTypes?: number
+  availableTotalUnits?: number
+  lowVarietyAdvice?: string
   totalMeals: number
   combosPerMeal: number
   totalCombosNeeded: number

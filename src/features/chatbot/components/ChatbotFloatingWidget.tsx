@@ -16,19 +16,19 @@ export const ChatbotFloatingWidget: React.FC = () => {
       {/* 2. Nút bong bóng AI Copilot nổi (Ẩn khi cửa sổ đang mở để không đè lên ô chat) */}
       {!isOpen && (
         <aside
-          aria-label="Trợ lý AI CapNong Copilot"
+          aria-label="Trợ Lý AI CapNong"
           className="fixed right-5 bottom-[86px] z-50 flex flex-col items-end select-none pointer-events-auto transition-all duration-300 ease-in-out"
         >
           <button
             type="button"
             onClick={toggleOpen}
             className="group relative size-14 rounded-full bg-white border-2 border-[#326318] text-[#1c2216] shadow-lg hover:shadow-2xl hover:scale-105 active:scale-95 transition-all flex items-center justify-center cursor-pointer p-1.5"
-            title="CapNong Copilot - Trợ lý nông sản thông minh 24/7"
+            title="Trợ Lý AI CapNong - Hỗ trợ nông sản thông minh 24/7"
           >
             {/* Logo CapNong chính thức ở giữa */}
             <img
               src="/logo-icon.png"
-              alt="CapNong Copilot"
+              alt="Trợ Lý AI CapNong"
               className="w-full h-full object-contain rounded-full transition-transform group-hover:scale-110 duration-200"
             />
 
@@ -47,7 +47,7 @@ export const ChatbotFloatingWidget: React.FC = () => {
             {/* Tooltip khi hover */}
             <span className="absolute right-16 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-[#1c2216]/90 text-[#f8faf6] text-xs font-medium whitespace-nowrap shadow-md opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none hidden sm:inline-flex items-center gap-1.5 border border-white/10">
               <span className="w-2 h-2 rounded-full bg-[#a4e876] animate-ping" />
-              CapNong Copilot AI
+              Trợ Lý AI CapNong
             </span>
           </button>
         </aside>

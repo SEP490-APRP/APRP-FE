@@ -123,7 +123,7 @@ export function CartModal() {
       }
     } catch (err: any) {
       const msg = err?.data?.message || err?.response?.data?.message || err?.message || 'Không thể thêm sản phẩm.'
-      useUiStore.getState().showToast(msg)
+      useUiStore.getState().showToast(msg, 'error')
     } finally {
       setAddingSuggestId(null)
     }
