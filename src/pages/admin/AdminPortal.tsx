@@ -7,9 +7,13 @@ import {
   type ComponentType,
   type LazyExoticComponent,
 } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
+import { adminCampaignService, type CampaignResponse } from '@/services'
+import { ReviewOrderDetailModal } from '@/features/review/components/ReviewOrderDetailModal'
 import {
   Banknote,
+  CheckCircle2,
   Flame,
   Warehouse,
   BarChart3,
@@ -28,6 +32,7 @@ import {
   ShieldCheck,
   Store,
   Truck,
+  UserCog,
   UserX,
   Wallet,
   Ticket,
@@ -35,6 +40,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import type { AuthUser } from '@/features/auth'
+import { authService, buildSessionUser } from '@/services/auth.service'
 import { useAuth, useChatStore, useNotificationStore } from '@/stores'
 import NotificationDropdown from '@/components/layout/Header/NotificationDropdown'
 import { Button, LinkButton } from '@/components/ui/Button'
@@ -85,6 +91,11 @@ const TABS = {
     icon: UserX,
     page: lazy(() => import('./BadBuyers')),
   },
+  'hub-managers': {
+    name: 'Nhân sự vận hành',
+    icon: UserCog,
+    page: lazy(() => import('./AdminHubManagers')),
+  },
   cod: {
     name: 'Đối soát COD Giao hàng',
     icon: Banknote,
@@ -132,9 +143,9 @@ export type AdminTabId = keyof typeof TABS
 const SECTIONS: { title: string; items: AdminTabId[] }[] = [
   { title: 'Tổng quan & Báo cáo', items: ['overview', 'user-report'] },
   { title: 'Kiểm duyệt & Đánh giá', items: ['kyc', 'products', 'disputes', 'reviews'] },
-  { title: 'Thành viên', items: ['shops', 'shippers', 'bad-buyers'] },
+  { title: 'Thành viên', items: ['shops', 'shippers', 'bad-buyers', 'hub-managers'] },
   { title: 'Chiến dịch', items: ['campaigns', 'hubs'] },
-  { title: 'Tài chính & Đối soát', items: ['cod', 'wallet', 'vouchers'] },
+  { title: 'Tài chính & Khuyến mãi', items: ['wallet', 'vouchers'] },
   { title: 'Truyền thông & CSKH', items: ['news', 'notifications', 'messages'] },
 ]
 
@@ -157,21 +168,36 @@ type AdminPortalProps = {
 }
 
 export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPortalProps) {
-  const { user: storeUser, token } = useAuth()
+  const { user: storeUser, token, setUser, logout } = useAuth()
+  const activeUser = user ?? storeUser
+  const isHubAdmin = activeUser?.role === 'admin' && activeUser.managedHubId != null
+  const isCampaignAdmin = activeUser?.role === 'admin' && activeUser.managedCampaignId != null
+  const isSubAdmin = isHubAdmin || isCampaignAdmin
   const { unreadTotal, loadConversations, loadUnreadCount, initRealtime } = useChatStore()
   // Số đề xuất chiến dịch mới từ shop, admin mở tab xem rồi thì mất
-  const { count: newProposals } = useNewProposalBadge()
+  const { count: newProposals } = useNewProposalBadge(!isSubAdmin)
   // Số đơn xe tải đã giao tới hub đang chờ xác nhận
-  const { count: newArrivals } = useHubArrivalBadge()
+  const { count: newArrivals } = useHubArrivalBadge(!isCampaignAdmin)
   // Số khiếu nại sàn + báo hàng hư chiến dịch chờ xử lý
-  const { count: disputeCount, pendingDamageClaims } = useDisputeBadge()
+  const { count: disputeCount, pendingDamageClaims } = useDisputeBadge(!isSubAdmin)
   // Số thông báo chưa đọc thuộc từng chiến dịch (báo thiếu, lỗi tại hub, xe từ chối...)
   const { totalUnread: unreadCampaignNotis } = useCampaignAlertBadges()
-  const campaignAlertCount = newProposals + pendingDamageClaims + unreadCampaignNotis
+  const campaignAlertCount = (isSubAdmin ? 0 : newProposals + pendingDamageClaims) + unreadCampaignNotis
   const { unreadCount, isOpen: notifOpen, setIsOpen: setNotifOpen } = useNotificationStore()
   const routerNavigate = useNavigate()
   const routerLocation = useLocation()
-  const tab = tabFromUrl(routerLocation.pathname, routerLocation.hash)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const urlTab = tabFromUrl(routerLocation.pathname, routerLocation.hash)
+  const tab: AdminTabId = isHubAdmin ? 'hubs' : isCampaignAdmin ? 'campaigns' : urlTab
+  const rawOrderIdParam = searchParams.get('orderId') || (routerLocation.pathname === '/admin/orders' ? searchParams.get('search') : null)
+  const parsedOrderIdParam = rawOrderIdParam ? Number(rawOrderIdParam) : NaN
+  const deepLinkedOrderId = Number.isInteger(parsedOrderIdParam) && parsedOrderIdParam > 0 ? parsedOrderIdParam : null
+  const clearDeepLinkedOrder = () => {
+    const next = new URLSearchParams(searchParams)
+    next.delete('orderId')
+    if (routerLocation.pathname === '/admin/orders') next.delete('search')
+    setSearchParams(next, { replace: true })
+  }
   const [navOpen, setNavOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>(() => {
@@ -182,7 +208,6 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
       return {}
     }
   })
-  const activeUser = user ?? storeUser
 
   const toggleSection = (title: string) => {
     setCollapsedSections((prev) => {
@@ -212,12 +237,43 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
   }, [totalAlerts])
 
   useEffect(() => {
-    if (token) {
+    if (!token) return
+    let cancelled = false
+    authService
+      .getMyInfo()
+      .then((res) => {
+        if (cancelled || !res.result) return
+        const fresh = buildSessionUser(res.result)
+        setUser(fresh)
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return
+        const code = (err as { data?: { code?: number }; response?: { data?: { code?: number } } })?.data?.code
+          ?? (err as { response?: { data?: { code?: number } } })?.response?.data?.code
+        if (code === 1026 || code === 1022) {
+          logout()
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [token, setUser, logout])
+
+  useEffect(() => {
+    if (token && !isSubAdmin) {
       initRealtime(token)
       loadConversations()
       loadUnreadCount()
     }
-  }, [token, initRealtime, loadConversations, loadUnreadCount])
+  }, [token, isSubAdmin, initRealtime, loadConversations, loadUnreadCount])
+
+  useEffect(() => {
+    if (isHubAdmin && urlTab !== 'hubs') {
+      routerNavigate('/admin/hubs', { replace: true })
+    } else if (isCampaignAdmin && urlTab !== 'campaigns') {
+      routerNavigate('/admin/campaigns', { replace: true })
+    }
+  }, [isHubAdmin, isCampaignAdmin, urlTab, routerNavigate])
 
   // Chặn ở UI. Server vẫn phải kiểm tra quyền ở từng API, đây chỉ là lớp hiển thị.
   if (!activeUser || activeUser.role !== 'admin') {
@@ -246,9 +302,15 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
     setNavOpen(false)
   }
 
+  const visibleSections = isHubAdmin
+    ? [{ title: 'Điểm trung chuyển', items: ['hubs'] as AdminTabId[] }]
+    : isCampaignAdmin
+      ? [{ title: 'Chiến dịch phụ trách', items: ['campaigns'] as AdminTabId[] }]
+      : SECTIONS
+
   const nav = (
     <nav aria-label="Menu quản trị" className="flex flex-col gap-3">
-      {SECTIONS.map((section) => {
+      {visibleSections.map((section) => {
         const isCollapsed = Boolean(collapsedSections[section.title])
         const hasActiveChild = section.items.includes(tab)
         return (
@@ -350,6 +412,41 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
         .map((w) => w[0]?.toUpperCase())
         .join('')
 
+  const accountSubtitle = isHubAdmin
+    ? `Quản lý Hub · ${activeUser.managedHubName || `#${activeUser.managedHubId}`}`
+    : isCampaignAdmin
+      ? `Quản lý Chiến dịch · ${activeUser.managedCampaignCode || activeUser.managedCampaignTitle || `#${activeUser.managedCampaignId}`}`
+      : 'Toàn quyền hệ thống'
+
+  const handleLogout = onLogout ?? logout
+
+  const drawerFooter = (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-3">
+        <span
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-leaf-800 text-caption font-bold text-white shadow-xs"
+          aria-hidden
+        >
+          {initials || 'QTV'}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-bold text-ink">{displayName}</p>
+          <p className="truncate text-xs text-ink-muted">{accountSubtitle}</p>
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={() => {
+          setNavOpen(false)
+          handleLogout()
+        }}
+        className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50/70 px-4 py-2.5 text-sm font-bold text-red-700 transition-colors hover:bg-red-100"
+      >
+        <LogOut size={16} aria-hidden /> Đăng xuất
+      </button>
+    </div>
+  )
+
   return (
     <div className="fixed inset-0 flex overflow-hidden bg-paper text-ink">
       {/* Sidebar cố định chỉ từ lg; dưới lg là Drawer để nội dung có đủ bề ngang */}
@@ -373,50 +470,57 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-bold">{displayName}</p>
-            <p className="text-caption text-ink-muted">Toàn quyền hệ thống</p>
+            <p className="truncate text-caption text-ink-muted">{accountSubtitle}</p>
           </div>
-          {onLogout && (
-            <Button variant="ghost" size="icon" onClick={onLogout} aria-label="Đăng xuất">
-              <LogOut size={18} aria-hidden />
-            </Button>
-          )}
+          <Button variant="ghost" size="icon" onClick={handleLogout} aria-label="Đăng xuất">
+            <LogOut size={18} aria-hidden />
+          </Button>
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line bg-white px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-line bg-white px-3 sm:h-16 sm:gap-3 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <Button
               variant="ghost"
               size="icon"
-              className="lg:hidden"
+              className="shrink-0 lg:hidden"
               onClick={() => setNavOpen(true)}
               aria-label="Mở menu quản trị"
               aria-expanded={navOpen}
             >
               <Menu size={20} aria-hidden />
             </Button>
-            <h1 className="truncate text-base font-extrabold sm:text-lg text-ink">
-              {current.name}
-            </h1>
+            <div className="min-w-0">
+              <h1 className="truncate text-sm font-extrabold text-ink sm:text-lg">
+                {current.name}
+              </h1>
+              {isSubAdmin && (
+                <p className="truncate text-[11px] font-medium text-leaf-700 sm:hidden">
+                  {accountSubtitle}
+                </p>
+              )}
+            </div>
           </div>
 
-          <div className="flex items-center gap-3 sm:gap-4 flex-1 justify-end max-w-2xl">
-            {/* Thanh tìm kiếm nhanh */}
-            <div className="relative flex-1 max-w-xs sm:max-w-sm md:max-w-md">
-              <Search
-                size={16}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted"
-                aria-hidden
-              />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm kiếm nhanh đơn hàng, tài khoản..."
-                className="w-full rounded-full bg-[#f4f7f1] py-2 pl-9 pr-4 text-xs font-medium text-ink placeholder:text-ink-muted outline-none transition-all focus:bg-white focus:ring-2 focus:ring-leaf-600 focus:border-transparent"
-              />
-            </div>
+          <div className="flex shrink-0 items-center justify-end gap-2 sm:gap-4">
+            {/* Thanh tìm kiếm nhanh: chỉ hiện cho Admin tổng (2 vai trò vận hành có ô tìm riêng trong trang) */}
+            {!isSubAdmin && (
+              <div className="relative hidden sm:block sm:w-56 md:w-72">
+                <Search
+                  size={16}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted"
+                  aria-hidden
+                />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Tìm kiếm nhanh đơn hàng, tài khoản..."
+                  className="w-full rounded-full bg-[#f4f7f1] py-2 pl-9 pr-4 text-xs font-medium text-ink placeholder:text-ink-muted outline-none transition-all focus:bg-white focus:ring-2 focus:ring-leaf-600 focus:border-transparent"
+                />
+              </div>
+            )}
 
             {/* Chuông thông báo Admin */}
             <div className="relative">
@@ -443,10 +547,16 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
             </div>
 
             {/* Profile Admin tóm tắt */}
-            <div className="hidden sm:flex items-center gap-2.5 pl-1 border-l border-line">
+            <div className="hidden sm:flex items-center gap-2.5 pl-2 border-l border-line">
               <div className="text-right">
                 <p className="text-xs font-bold text-ink leading-tight">{displayName}</p>
-                <p className="text-[10px] font-semibold text-leaf-700 leading-tight">Quản trị viên tối cao</p>
+                <p className="text-[11px] font-semibold text-leaf-700 leading-tight">
+                  {isHubAdmin
+                    ? 'Quản lý điểm trung chuyển'
+                    : isCampaignAdmin
+                      ? 'Quản lý chiến dịch'
+                      : 'Toàn quyền hệ thống'}
+                </p>
               </div>
               <span
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-leaf-800 text-caption font-bold text-white shadow-xs"
@@ -455,13 +565,23 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
                 {initials || 'QTV'}
               </span>
             </div>
+
+            {/* Nút avatar nhanh trên mobile để mở Drawer / đăng xuất */}
+            <button
+              type="button"
+              onClick={() => setNavOpen(true)}
+              aria-label="Tài khoản và đăng xuất"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-leaf-800 text-caption font-bold text-white shadow-xs sm:hidden"
+            >
+              {initials || 'QTV'}
+            </button>
           </div>
         </header>
 
         <main
           className={cn(
-            'flex-1 min-h-0',
-            tab === 'messages' ? 'overflow-hidden flex flex-col' : 'overflow-y-auto',
+            'flex-1 min-h-0 min-w-0',
+            tab === 'messages' ? 'overflow-hidden flex flex-col' : 'overflow-y-auto overflow-x-hidden',
           )}
         >
           {/* key={tab}: mỗi tab mount mới, không giữ state lỗi của tab trước */}
@@ -471,9 +591,90 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
         </main>
       </div>
 
-      <Drawer open={navOpen} side="left" title="Menu quản trị" onClose={() => setNavOpen(false)}>
+      <Drawer
+        open={navOpen}
+        side="left"
+        title="Menu quản trị"
+        footer={drawerFooter}
+        onClose={() => setNavOpen(false)}
+      >
         {nav}
       </Drawer>
+      {!isHubAdmin && <AdminCampaignCongratsModal />}
+      <ReviewOrderDetailModal
+        orderId={deepLinkedOrderId}
+        isOpen={deepLinkedOrderId !== null}
+        onClose={clearDeepLinkedOrder}
+      />
+    </div>
+  )
+}
+
+function AdminCampaignCongratsModal() {
+  const navigate = useNavigate()
+  const [congrats, setCongrats] = useState<CampaignResponse | null>(null)
+  const completedQ = useQuery({
+    queryKey: ['admin-campaigns', 'completed-check'],
+    queryFn: () => adminCampaignService.list('COMPLETED', 0, 5),
+  })
+  useEffect(() => {
+    const completed = (completedQ.data?.content ?? []).find((r) => r.status === 'COMPLETED')
+    if (!completed) return
+    try {
+      const key = 'capnong_celebrated_campaigns'
+      const seen: number[] = JSON.parse(localStorage.getItem(key) || '[]')
+      if (!seen.includes(completed.campaignId)) {
+        localStorage.setItem(key, JSON.stringify([...seen, completed.campaignId]))
+        setCongrats(completed)
+      }
+    } catch { /* ignore */ }
+  }, [completedQ.data])
+
+  if (!congrats) return null
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl">
+        <div className="bg-gradient-to-br from-[#326318] via-[#3f7a20] to-[#5a9e31] px-6 py-6 text-center text-white">
+          <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-md">
+            <CheckCircle2 size={36} className="text-white" />
+          </div>
+          <span className="inline-block rounded-full bg-white/20 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider">
+            Chiến dịch hoàn thành
+          </span>
+          <h3 className="mt-2 text-xl font-extrabold leading-snug">
+            Chúc mừng giải cứu thành công!
+          </h3>
+        </div>
+        <div className="p-6">
+          <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 text-center">
+            <p className="text-base font-extrabold text-gray-900">{congrats.title}</p>
+            <p className="mt-0.5 text-xs font-semibold text-emerald-700">{congrats.code}</p>
+            <p className="mt-2 text-xs leading-relaxed text-gray-600">
+              Toàn bộ đơn hàng đã được giao tới người mua, hệ thống đã tự động hoàn tất và chi trả đầy đủ cho các nhà vườn.
+            </p>
+          </div>
+          <div className="mt-5 flex gap-2.5">
+            <button
+              type="button"
+              onClick={() => setCongrats(null)}
+              className="flex-1 rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-bold text-gray-600 hover:bg-gray-50"
+            >
+              Đóng
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const targetId = congrats.campaignId
+                setCongrats(null)
+                navigate(`/admin/campaigns?id=${targetId}`)
+              }}
+              className="flex-[1.5] rounded-xl bg-[#326318] px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#254d12]"
+            >
+              Xem báo cáo chiến dịch
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }

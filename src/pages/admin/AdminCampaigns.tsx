@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import Pagination from '@/components/ui/Pagination'
@@ -14,7 +15,9 @@ import {
   ImagePlus,
   MapPinned,
   PackagePlus, Pencil,
+  UserCheck,
   UserPlus,
+  Users,
   Loader2,
   Megaphone,
   BellRing,
@@ -27,9 +30,11 @@ import {
   Truck,
   Wallet,
   Warehouse,
-  X, Lock } from 'lucide-react'
+  X, Lock
+} from 'lucide-react'
 import {
   adminCampaignService,
+  adminHubService,
   adminHubTripService,
   campaignProposalService,
   uploadService,
@@ -37,6 +42,7 @@ import {
   type CampaignStatus,
   type CampaignUpsertRequest,
   type FarmRegistrationResponse,
+  type HubManager,
   type PreOrderResponse,
 } from '@/services'
 import { crateKgAt, formatCrateBreakdown } from '@/features/campaign/crates'
@@ -55,6 +61,9 @@ import CampaignSection, { InfoRow, ProgressBar } from './CampaignSection'
 import { plannable } from '@/features/campaign/deliveryPlan'
 import { LotFreshnessBox, PriorityChip, fmtDeadline, tierLabel } from './lotFreshness'
 import HomeBannerDialog from './HomeBannerDialog'
+import { HUB_MANAGERS_KEY } from './AdminHubManagers'
+import QuickAssignManagerModal from './QuickAssignManagerModal'
+import RowActionMenu from './RowActionMenu'
 import CampaignDamageClaims, { damageClaimsKey } from './CampaignDamageClaims'
 import CampaignBannerEditor from './CampaignBannerEditor'
 import { AddShopKgDialog, AddSupplyDialog, InviteShopsDialog } from './CampaignShopDialogs'
@@ -70,6 +79,7 @@ const RichTextEditor = lazy(() => import('@/components/common/RichTextEditor/Ric
 import { getErrorMessage } from '@/utils'
 import { globalShowConfirm } from '@/components/common/Popup'
 import SpotlightTip from '@/components/common/SpotlightTip'
+import { useAuth } from '@/stores'
 
 /**
  * Admin vận hành chiến dịch giải cứu (WF-01): duyệt nhà vườn, cân nhận hàng tại điểm tập kết,
@@ -115,22 +125,39 @@ const keys = {
 const PAGE_SIZE = 10
 
 export default function AdminCampaigns() {
+  const { user } = useAuth()
+  const isCampaignAdmin = user?.role === 'admin' && user.managedCampaignId != null
   // Giữ bộ lọc và trang ở đây để vào chi tiết rồi quay lại vẫn đúng chỗ
+  const [searchParams, setSearchParams] = useSearchParams()
   const [listAt, setListAt] = useState({ filter: '', page: 0 })
-  const [selected, setSelected] = useState<number | null>(null)
+  const [selected, setSelected] = useState<number | null>(() => {
+    if (isCampaignAdmin && user.managedCampaignId != null) return user.managedCampaignId
+    const raw = searchParams.get('id')
+    return raw && Number.isFinite(Number(raw)) ? Number(raw) : null
+  })
+  useEffect(() => {
+    if (isCampaignAdmin) return
+    const raw = searchParams.get('id')
+    if (raw && Number.isFinite(Number(raw))) {
+      setSelected(Number(raw))
+    }
+  }, [searchParams, isCampaignAdmin])
   // Vừa tạo xong chiến dịch: trang chi tiết mở kèm khung "bước tiếp theo" mời / thêm shop
   const [justCreated, setJustCreated] = useState<number | null>(null)
   const [creating, setCreating] = useState(false)
   const [view, setView] = useState<'campaigns' | 'proposals'>('campaigns')
   const [approving, setApproving] = useState<ApprovePrefill | null>(null)
   // Số đề xuất mới từ shop: mở tab "Đề xuất từ shop" là tính đã xem, số biến mất
-  const { count: newProposals, markSeen } = useNewProposalBadge()
+  const { count: newProposals, markSeen } = useNewProposalBadge(!isCampaignAdmin)
   // Số báo hư chiến dịch chưa xem
-  const { pendingDamageClaims } = useDisputeBadge()
+  const { pendingDamageClaims } = useDisputeBadge(!isCampaignAdmin)
   useEffect(() => {
     if (view === 'proposals' && selected == null) markSeen()
   }, [view, selected, markSeen])
-  if (selected != null) return <CampaignDetail id={selected} justCreated={justCreated === selected} onBack={() => { setSelected(null); setJustCreated(null) }} />
+  if (isCampaignAdmin && user.managedCampaignId != null) {
+    return <CampaignDetail id={user.managedCampaignId} isCampaignAdmin onBack={() => {}} />
+  }
+  if (selected != null) return <CampaignDetail id={selected} justCreated={justCreated === selected} onBack={() => { setSelected(null); setJustCreated(null); if (searchParams.has('id')) { searchParams.delete('id'); setSearchParams(searchParams, { replace: true }) } }} />
   return (
     <>
       <div className="flex flex-wrap gap-2 px-4 pt-4 sm:px-8 sm:pt-8" role="tablist" aria-label="Chiến dịch hoặc đề xuất từ shop">
@@ -176,29 +203,127 @@ function CampaignList({ at, onAt, onOpen, onCreate }: {
   onOpen: (id: number) => void
   onCreate: () => void
 }) {
+  const navigate = useNavigate()
   const { filter, page } = at
   const { unseenClaimsByCampaign } = useDisputeBadge()
   const { byCampaign } = useCampaignAlertBadges()
   const [bannerOpen, setBannerOpen] = useState(false)
   const [bannerNote, setBannerNote] = useState('')
+  const [assigningCampaign, setAssigningCampaign] = useState<CampaignResponse | null>(null)
   // Giữ trang đang xem trong lúc tải trang kế để bảng không nháy
   const q = useQuery({ queryKey: keys.list(filter, page), queryFn: () => adminCampaignService.list(filter, page, PAGE_SIZE), placeholderData: keepPreviousData })
-  const rows = q.data?.content ?? []
+  const rows = useMemo(() => q.data?.content ?? [], [q.data?.content])
+  const managersQuery = useQuery({
+    queryKey: HUB_MANAGERS_KEY,
+    queryFn: () => adminHubService.listManagers(),
+  })
+  const managersByCampaign = useMemo(() => {
+    const map = new Map<number, HubManager[]>()
+    for (const m of managersQuery.data ?? []) {
+      if (m.campaignId == null || m.status !== 'ACTIVE') continue
+      const list = map.get(m.campaignId) ?? []
+      list.push(m)
+      map.set(m.campaignId, list)
+    }
+    return map
+  }, [managersQuery.data])
   // Trang cuối vừa hết chiến dịch (đổi trạng thái): lùi về trang còn dữ liệu
   const lastPage = q.data && !q.isPlaceholderData ? Math.max(0, q.data.totalPages - 1) : null
   useEffect(() => {
     if (lastPage != null && page > lastPage) onAt({ filter, page: lastPage })
   }, [lastPage, page, filter, onAt])
+
+  const [congrats, setCongrats] = useState<CampaignResponse | null>(null)
+  const completedQ = useQuery({
+    queryKey: ['admin-campaigns', 'completed-check'],
+    queryFn: () => adminCampaignService.list('COMPLETED', 0, 5),
+  })
+  const closedCampaignIds = useMemo(() => {
+    const ids = new Set<number>()
+    for (const r of rows) {
+      if (r.status === 'COMPLETED' || r.status === 'CANCELLED') ids.add(r.campaignId)
+    }
+    for (const r of completedQ.data?.content ?? []) {
+      if (r.status === 'COMPLETED' || r.status === 'CANCELLED') ids.add(r.campaignId)
+    }
+    return ids
+  }, [rows, completedQ.data])
+  useEffect(() => {
+    const completed = (completedQ.data?.content ?? []).find((r) => r.status === 'COMPLETED')
+    if (!completed) return
+    try {
+      const key = 'capnong_celebrated_campaigns'
+      const seen: number[] = JSON.parse(localStorage.getItem(key) || '[]')
+      if (!seen.includes(completed.campaignId)) {
+        localStorage.setItem(key, JSON.stringify([...seen, completed.campaignId]))
+        setCongrats(completed)
+      }
+    } catch { /* ignore */ }
+  }, [completedQ.data])
+
   return (
-    <div className="flex flex-col gap-6 p-4 sm:p-8">
+    <div className="flex flex-col gap-4 p-3.5 sm:gap-6 sm:p-8">
+      {congrats && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl">
+            <div className="bg-gradient-to-br from-[#326318] via-[#3f7a20] to-[#5a9e31] px-6 py-6 text-center text-white">
+              <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-md">
+                <CheckCircle2 size={36} className="text-white" />
+              </div>
+              <span className="inline-block rounded-full bg-white/20 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider">
+                Chiến dịch hoàn thành
+              </span>
+              <h3 className="mt-2 text-xl font-extrabold leading-snug">
+                Chúc mừng giải cứu thành công!
+              </h3>
+            </div>
+            <div className="p-6">
+              <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 text-center">
+                <p className="text-base font-extrabold text-gray-900">{congrats.title}</p>
+                <p className="mt-0.5 text-xs font-semibold text-emerald-700">{congrats.code}</p>
+                <p className="mt-2 text-xs leading-relaxed text-gray-600">
+                  Toàn bộ đơn hàng đã được giao tới người mua, hệ thống đã tự động hoàn tất và chi trả đầy đủ cho các nhà vườn.
+                </p>
+              </div>
+              <div className="mt-5 flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setCongrats(null)}
+                  className="flex-1 rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-bold text-gray-600 hover:bg-gray-50"
+                >
+                  Đóng
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetId = congrats.campaignId
+                    setCongrats(null)
+                    onOpen(targetId)
+                  }}
+                  className="flex-[1.5] rounded-xl bg-[#326318] px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#254d12]"
+                >
+                  Xem báo cáo chiến dịch
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl font-black uppercase text-gray-900 sm:text-3xl">Chiến dịch giải cứu</h2>
-          <p className="mt-1 text-sm font-medium text-gray-500">
+          <h2 className="text-2xl font-extrabold tracking-tight text-gray-900">Chiến dịch giải cứu</h2>
+          <p className="mt-1 text-sm font-normal text-gray-500">
             Duyệt nhà vườn, cân nhận hàng tại điểm tập kết, bổ sung hàng thiếu và giao đơn đặt trước.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => navigate('/admin/hub-managers')}
+            className="inline-flex items-center gap-2 rounded-xl border border-[#326318] bg-white px-4 py-2.5 text-sm font-bold text-[#326318] hover:bg-[#f4f7f1]"
+          >
+            <Users size={16} /> Nhân sự vận hành
+          </button>
           <button type="button" onClick={() => setBannerOpen(true)} className="inline-flex items-center gap-2 rounded-xl border border-[#326318] bg-white px-4 py-2.5 text-sm font-bold text-[#326318] hover:bg-[#f4f7f1]">
             <GalleryHorizontal size={16} /> Banner trang chủ
           </button>
@@ -247,15 +372,15 @@ function CampaignList({ at, onAt, onOpen, onCreate }: {
         <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-10 text-center text-sm text-gray-500">Chưa có chiến dịch nào.</div>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-sm">
-          <table className="w-full min-w-[760px] text-left text-sm">
+          <table className="w-full min-w-[900px] text-left text-sm">
             <thead className="bg-gray-50 text-[11px] font-bold uppercase tracking-wide text-gray-500">
               <tr>
-                <th className="px-4 py-3">Chiến dịch</th>
-                <th className="px-4 py-3">Trạng thái</th>
-                <th className="px-4 py-3 text-right">Đã đặt / mục tiêu</th>
-                <th className="px-4 py-3 text-right">Nhà vườn</th>
-                <th className="px-4 py-3">Chốt đơn</th>
-                <th className="px-4 py-3" />
+                <th className="whitespace-nowrap px-4 py-3">Chiến dịch</th>
+                <th className="whitespace-nowrap px-4 py-3">Trạng thái</th>
+                <th className="whitespace-nowrap px-4 py-3 text-right">Đã đặt / mục tiêu</th>
+                <th className="whitespace-nowrap px-4 py-3 text-center">Nhà vườn</th>
+                <th className="whitespace-nowrap px-4 py-3">Chốt đơn</th>
+                <th className="whitespace-nowrap px-4 py-3" />
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -263,59 +388,130 @@ function CampaignList({ at, onAt, onOpen, onCreate }: {
                 const claimAlertCount = unseenClaimsByCampaign[c.campaignId] ?? 0
                 const notiAlert = byCampaign[c.campaignId]
                 const totalAlertCount = claimAlertCount + (notiAlert?.total ?? 0)
+                const staff = managersByCampaign.get(c.campaignId) ?? []
+                const assignable = c.status !== 'COMPLETED' && c.status !== 'CANCELLED'
                 return (
-                <tr key={c.campaignId} className="hover:bg-[#f7faf4]">
-                  <td className="max-w-[380px] px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <CoverThumb url={c.coverImageUrl || c.bannerImageUrl} />
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <p className="truncate font-bold text-gray-900">{c.title}</p>
-                          {claimAlertCount > 0 && (
-                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-black text-white shadow-xs animate-pulse">
-                              {claimAlertCount} báo hư mới
-                            </span>
+                  <tr key={c.campaignId} onClick={() => onOpen(c.campaignId)} className="cursor-pointer hover:bg-[#f7faf4]">
+                    <td className="min-w-[280px] max-w-[420px] px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <CoverThumb url={c.coverImageUrl || c.bannerImageUrl} />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="truncate font-bold text-gray-900">{c.title}</p>
+                            {claimAlertCount > 0 && (
+                              <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-black text-white shadow-xs animate-pulse">
+                                {claimAlertCount} báo hư mới
+                              </span>
+                            )}
+                            {notiAlert?.tags.map((tag) => (
+                              <span key={tag} className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-black text-white shadow-xs animate-pulse">
+                                {tag}
+                              </span>
+                            ))}
+                            {c.pendingFarmCount > 0 && (
+                              <span
+                                title={`Có ${c.pendingFarmCount} đơn đăng ký mới của nhà vườn đang chờ Admin duyệt`}
+                                className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800"
+                              >
+                                {c.pendingFarmCount} vườn chờ duyệt
+                              </span>
+                            )}
+                          </div>
+                          <p className="truncate text-xs text-gray-500">{c.code} · {c.collectionSiteName || 'Chưa có điểm tập kết'}</p>
+                          {(assignable || staff.length > 0) && (
+                            <div className="mt-1 flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                              {staff.length === 0 ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setAssigningCampaign(c)}
+                                  className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800 transition-colors hover:bg-amber-100"
+                                >
+                                  <UserPlus size={11} /> Phân công phụ trách
+                                </button>
+                              ) : assignable ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setAssigningCampaign(c)}
+                                  title={`Phụ trách: ${staff.map((s) => `${s.fullName} (${s.email})`).join(', ')} — bấm để đổi hoặc thêm`}
+                                  className="inline-flex max-w-full items-center gap-1 rounded-full bg-[#eef6e7] px-2 py-0.5 text-[11px] font-semibold text-[#326318] transition-colors hover:bg-[#dfefd2]"
+                                >
+                                  <UserCheck size={11} className="shrink-0" />
+                                  <span className="truncate">
+                                    Phụ trách: {staff[0].fullName}
+                                    {staff.length > 1 ? ` (+${staff.length - 1})` : ''}
+                                  </span>
+                                </button>
+                              ) : (
+                                <span
+                                  title={staff.map((s) => `${s.fullName} (${s.email})`).join(', ')}
+                                  className="inline-flex max-w-full items-center gap-1 text-[11px] font-medium text-gray-500"
+                                >
+                                  <UserCheck size={11} className="shrink-0 text-gray-400" />
+                                  <span className="truncate">
+                                    Phụ trách: {staff[0].fullName}
+                                    {staff.length > 1 ? ` (+${staff.length - 1})` : ''}
+                                  </span>
+                                </span>
+                              )}
+                            </div>
                           )}
-                          {notiAlert?.tags.map((tag) => (
-                            <span key={tag} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-black text-white shadow-xs animate-pulse">
-                              {tag}
-                            </span>
-                          ))}
                         </div>
-                        <p className="truncate text-xs text-gray-500">{c.code} · {c.collectionSiteName || 'Chưa có điểm tập kết'}</p>
                       </div>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3"><StatusChip s={c.status} called={!!c.callPostedAt} c={c} /></td>
-                  <td className="px-4 py-3 text-right tabular-nums">{kg(c.bookedVolumeKg)} / {kg(c.targetVolumeKg)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">
-                    {c.approvedFarmCount}
-                    {c.pendingFarmCount > 0 && <span className="ml-1 rounded-full bg-amber-100 px-1.5 text-[11px] font-bold text-amber-800">+{c.pendingFarmCount} chờ duyệt</span>}
-                  </td>
-                  <td className="px-4 py-3 text-xs text-gray-600">{new Date(c.cutoffAt).toLocaleString('vi-VN')}</td>
-                  <td className="px-4 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => onOpen(c.campaignId)}
-                      className={
-                        totalAlertCount > 0
-                          ? 'inline-flex items-center gap-1.5 rounded-lg border border-rose-500 bg-rose-500 px-3 py-1.5 text-xs font-black text-white shadow-sm hover:bg-rose-600 transition-all'
-                          : 'rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-bold text-[#326318] hover:border-[#326318]'
-                      }
-                    >
-                      Quản lý
-                      {totalAlertCount > 0 && (
-                        <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-white px-1 text-[10px] font-black text-rose-600">
-                          {totalAlertCount}
-                        </span>
-                      )}
-                    </button>
-                  </td>
-                </tr>
-              )})}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3"><StatusChip s={c.status} called={!!c.callPostedAt} c={c} /></td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{kg(c.bookedVolumeKg)} / {kg(c.targetVolumeKg)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-center font-semibold tabular-nums text-gray-900">
+                      <span title={`${c.approvedFarmCount} nhà vườn đã được duyệt tham gia chiến dịch`}>
+                        {c.approvedFarmCount}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-xs text-gray-600">{new Date(c.cutoffAt).toLocaleString('vi-VN')}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                      <RowActionMenu
+                        ariaLabel={`Thao tác với ${c.title}`}
+                        badgeCount={totalAlertCount}
+                        items={[
+                          {
+                            label: totalAlertCount > 0 ? `Quản lý chiến dịch (${totalAlertCount} mới)` : 'Quản lý chiến dịch',
+                            icon: <Eye size={14} />,
+                            tone: totalAlertCount > 0 ? 'danger' : 'default',
+                            onClick: () => onOpen(c.campaignId),
+                          },
+                          {
+                            label: staff.length > 0 ? 'Đổi / thêm người phụ trách' : 'Phân công nhân sự',
+                            icon: <UserPlus size={14} />,
+                            disabled: !assignable,
+                            onClick: () => setAssigningCampaign(c),
+                          },
+                          {
+                            label: 'Tất cả nhân sự vận hành',
+                            icon: <Users size={14} />,
+                            dividerBefore: true,
+                            onClick: () => navigate('/admin/hub-managers'),
+                          },
+                        ]}
+                      />
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
+      )}
+      {assigningCampaign && (
+        <QuickAssignManagerModal
+          target={{
+            scopeType: 'CAMPAIGN',
+            campaignId: assigningCampaign.campaignId,
+            campaignCode: assigningCampaign.code,
+            campaignTitle: assigningCampaign.title,
+            siteName: assigningCampaign.collectionSiteName,
+          }}
+          closedCampaignIds={closedCampaignIds}
+          onClose={() => setAssigningCampaign(null)}
+          onAssigned={(msg) => setBannerNote(msg)}
+        />
       )}
       <Pagination pageInfo={q.data} onPageChange={(next) => onAt({ filter, page: next })} />
     </div>
@@ -324,9 +520,19 @@ function CampaignList({ at, onAt, onOpen, onCreate }: {
 
 /* ─────────────────────────── Chi tiết ─────────────────────────── */
 
-function CampaignDetail({ id, onBack, justCreated = false }: { id: number; onBack: () => void; justCreated?: boolean }) {
+function CampaignDetail({
+  id,
+  onBack,
+  justCreated = false,
+  isCampaignAdmin = false,
+}: {
+  id: number
+  onBack: () => void
+  justCreated?: boolean
+  isCampaignAdmin?: boolean
+}) {
   const qc = useQueryClient()
-  const { unseenClaimsByCampaign, markCampaignClaimsSeen } = useDisputeBadge()
+  const { unseenClaimsByCampaign, markCampaignClaimsSeen } = useDisputeBadge(!isCampaignAdmin)
   const { byCampaign, markSectionRead } = useCampaignAlertBadges()
   const campaign = useQuery({ queryKey: keys.one(id), queryFn: () => adminCampaignService.get(id) })
   const regs = useQuery({ queryKey: keys.regs(id), queryFn: () => adminCampaignService.registrations(id) })
@@ -370,7 +576,7 @@ function CampaignDetail({ id, onBack, justCreated = false }: { id: number; onBac
     mutationFn: ({ action }: { action: string; done: string }) => adminCampaignService.action(id, action),
     onSuccess: (_r, v) => {
       setNotice({ ok: true, text: v.done })
-      if (v.action === 'publish') setBannerTip('button')
+      if (v.action === 'publish' && !isCampaignAdmin) setBannerTip('button')
       refresh()
     },
     onError: (e) => setNotice({ ok: false, text: getErrorMessage(e, 'Thao tác thất bại.') }),
@@ -400,7 +606,7 @@ function CampaignDetail({ id, onBack, justCreated = false }: { id: number; onBac
       type="button"
       disabled={act.isPending}
       onClick={() => act.mutate({ action, done })}
-      className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-bold disabled:opacity-50 ${tone === 'primary' ? 'bg-[#326318] text-white hover:bg-[#254d12]' : tone === 'warn' ? 'bg-amber-500 text-white hover:bg-amber-600' : 'border border-red-200 bg-white text-red-600 hover:bg-red-50'}`}
+      className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-sm font-bold disabled:opacity-50 ${tone === 'primary' ? 'bg-[#326318] text-white hover:bg-[#254d12]' : tone === 'warn' ? 'bg-amber-500 text-white hover:bg-amber-600' : 'border border-red-200 bg-white text-red-600 hover:bg-red-50'}`}
     >
       {act.isPending && act.variables?.action === action ? <Loader2 size={16} className="animate-spin" /> : icon} {label}
     </button>
@@ -472,13 +678,16 @@ function CampaignDetail({ id, onBack, justCreated = false }: { id: number; onBac
     {
       label: 'Kêu gọi nhà vườn',
       done: !!c.callPostedAt || c.status !== 'DRAFT',
-      action: c.status === 'DRAFT' && !c.callPostedAt ? button('call', 'Đăng lời kêu gọi', 'Đã gửi lời kêu gọi tới các nhà vườn.', <Megaphone size={16} />) : undefined,
+      action: c.status === 'DRAFT' && !c.callPostedAt && (!c.publishAt || new Date(c.publishAt).getTime() <= Date.now())
+        ? button('call', 'Đăng lời kêu gọi', 'Đã gửi lời kêu gọi tới các nhà vườn.', <Megaphone size={16} />)
+        : undefined,
       hint: c.publishAt ? `Tự đăng lúc ${splitDateTime(c.publishAt).time} ngày ${splitDateTime(c.publishAt).date}` : undefined,
     },
     {
       label: 'Mở bán đặt trước',
       done: after('ACTIVE', 'THRESHOLD_MET', 'FULFILLING', 'COMPLETED'),
       action: c.status === 'DRAFT' ? button('publish', 'Mở bán đặt trước', 'Chiến dịch đã mở đặt trước.', <Flame size={16} />) : undefined,
+      hint: c.farmCutoffAt ? `Tự mở lúc ${splitDateTime(c.farmCutoffAt).time} ngày ${splitDateTime(c.farmCutoffAt).date}` : undefined,
     },
     {
       // Bước riêng: mở bán xong (đủ ngưỡng) là biết số đơn, số kg -> kêu gọi shipper sớm
@@ -530,15 +739,14 @@ function CampaignDetail({ id, onBack, justCreated = false }: { id: number; onBac
     {
       label: 'Hoàn tất & chi trả',
       done: c.status === 'COMPLETED',
-      action: allDelivered ? button('complete', 'Hoàn tất & chi trả', 'Đã hoàn tất: giải ngân cọc và chi trả nhà vườn.', <CheckCircle2 size={16} />) : undefined,
       hint: fulfilling
         ? pendingDeliveryCount > 0
           ? `Chờ giao xong ${pendingDeliveryCount} đơn tới tay người mua`
-          : 'Có thể hoàn tất và chi trả'
+          : 'Đang tự động hoàn tất & chi trả...'
         : 'Sau khi giao xong đơn đặt trước',
     },
   ]
-  const toolBtn = 'inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-bold text-gray-800 hover:border-[#326318] hover:text-[#326318]'
+  const toolBtn = 'inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-bold text-gray-800 hover:border-[#326318] hover:text-[#326318]'
 
   const cover = c.coverImageUrl || c.bannerImageUrl || null
   const lead = articleLead(c.description)
@@ -555,11 +763,17 @@ function CampaignDetail({ id, onBack, justCreated = false }: { id: number; onBac
   ].filter((x): x is { label: string; date: string; time: string; done: boolean } => x != null)
 
   return (
-    <div className="flex flex-col gap-6 p-4 sm:p-8">
+    <div className="flex flex-col gap-4 p-3.5 sm:gap-6 sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button type="button" onClick={onBack} className="inline-flex w-fit items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-[#326318]">
-          <ArrowLeft size={16} /> Tất cả chiến dịch
-        </button>
+        {isCampaignAdmin ? (
+          <span className="inline-flex items-center gap-2 rounded-full bg-[#eef6e7] px-3.5 py-1.5 text-xs font-semibold text-[#326318]">
+            <Flame size={14} /> Chiến dịch phụ trách · Quản lý Chiến dịch
+          </span>
+        ) : (
+          <button type="button" onClick={onBack} className="inline-flex w-fit items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-[#326318]">
+            <ArrowLeft size={16} /> Tất cả chiến dịch
+          </button>
+        )}
         {c.status === 'COMPLETED' && (
           <button
             type="button"
@@ -600,9 +814,9 @@ function CampaignDetail({ id, onBack, justCreated = false }: { id: number; onBac
       )}
 
       {/* Đầu trang dạng bài báo: ảnh bìa, tít, sapo, thông tin chính, mốc thời gian */}
-      <article className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
+      <article className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm sm:rounded-3xl">
         <div className="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <figure className="relative aspect-[16/10] bg-[#eef5e7] lg:aspect-auto lg:min-h-[300px]">
+          <figure className="relative aspect-[16/9] max-h-48 bg-[#eef5e7] sm:aspect-[16/10] sm:max-h-none lg:aspect-auto lg:min-h-[300px]">
             {cover ? (
               <img src={cover} alt={c.title} className="absolute inset-0 h-full w-full object-cover" />
             ) : (
@@ -618,14 +832,14 @@ function CampaignDetail({ id, onBack, justCreated = false }: { id: number; onBac
             )}
           </figure>
 
-          <div className="flex min-w-0 flex-col gap-4 p-6 sm:p-8">
+          <div className="flex min-w-0 flex-col gap-3.5 p-4 sm:gap-4 sm:p-8">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <StatusChip s={c.status} called={!!c.callPostedAt} c={c} />
               <span className="font-bold text-[#e8590c]">Chiến dịch giải cứu</span>
               <span className="text-gray-300">/</span>
               <span className="font-semibold text-gray-400">{c.code}</span>
             </div>
-            <h2 className="text-2xl font-black leading-tight text-gray-900 [text-wrap:balance] sm:text-[1.9rem]">{c.title}</h2>
+            <h2 className="text-xl font-extrabold leading-tight text-gray-900 [text-wrap:balance] sm:text-[1.85rem]">{c.title}</h2>
             {lead && <p className="line-clamp-3 text-[15px] leading-relaxed text-gray-600">{lead}</p>}
             <p className="flex items-start gap-2 text-sm text-gray-700">
               <Warehouse size={16} className="mt-0.5 shrink-0 text-[#326318]" />
@@ -741,7 +955,7 @@ function CampaignDetail({ id, onBack, justCreated = false }: { id: number; onBac
                 </div>
               </section>
             </div>
-            {['DRAFT', 'ACTIVE', 'THRESHOLD_MET'].includes(c.status) && (
+            {!isCampaignAdmin && ['DRAFT', 'ACTIVE', 'THRESHOLD_MET'].includes(c.status) && (
               <section aria-label="Huỷ chiến dịch" className="lg:text-right">
                 <p className="mb-7 text-sm font-black text-gray-900"></p>
                 {button('cancel', 'Huỷ & hoàn cọc', 'Đã huỷ chiến dịch và hoàn cọc.', <Ban size={16} />, 'danger')}
@@ -831,7 +1045,9 @@ function CampaignDetail({ id, onBack, justCreated = false }: { id: number; onBac
                 Có {claims.data.filter((x) => x.status === 'PENDING').length} yêu cầu báo hàng hư / dập nát đang chờ duyệt!
               </p>
               <p className="text-xs text-amber-700">
-                Người mua đã gửi ảnh và số kg dập nát. Vui lòng kiểm tra bằng chứng và duyệt hoàn tiền.
+                {isCampaignAdmin
+                  ? 'Người mua đã gửi ảnh và số kg dập nát. Admin tổng sẽ kiểm tra bằng chứng và duyệt hoàn tiền.'
+                  : 'Người mua đã gửi ảnh và số kg dập nát. Vui lòng kiểm tra bằng chứng và duyệt hoàn tiền.'}
               </p>
             </div>
           </div>
@@ -843,7 +1059,7 @@ function CampaignDetail({ id, onBack, justCreated = false }: { id: number; onBac
             }}
             className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2.5 text-xs font-black text-white shadow-sm hover:bg-amber-700 transition"
           >
-            Xem & Duyệt báo hư
+            {isCampaignAdmin ? 'Xem báo hư (chỉ xem)' : 'Xem & Duyệt báo hư'}
           </button>
         </div>
       )}
@@ -863,12 +1079,16 @@ function CampaignDetail({ id, onBack, justCreated = false }: { id: number; onBac
         </div>
       )}
 
-      <div ref={tabsRef} className="flex scroll-mt-4 gap-1 overflow-x-auto border-b border-gray-200" role="tablist">
+      <div
+        ref={tabsRef}
+        className="sticky top-0 z-10 -mx-3.5 flex scroll-mt-4 gap-1 overflow-x-auto border-b border-gray-200 bg-[#f8faf6]/95 px-3.5 backdrop-blur-xs [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:static sm:mx-0 sm:bg-transparent sm:px-0"
+        role="tablist"
+      >
         {([
           ['farms', `Nhà vườn & nhận hàng (${regs.data?.length ?? 0})`, byCampaign[id]?.farms ?? 0],
           ['orders', `Đơn đặt trước (${orders.data?.length ?? 0})`, byCampaign[id]?.orders ?? 0],
           ['claims', `Báo hư${claims.data?.some((x) => x.status === 'PENDING') ? ` (${claims.data.filter((x) => x.status === 'PENDING').length} chờ)` : ''}`, (unseenClaimsByCampaign[id] ?? 0) + (byCampaign[id]?.claims ?? 0)],
-          ['banner', `Banner trang chủ${c.bannerOnHome === false ? ' (tắt)' : ''}`, 0],
+          ['banner', `${isCampaignAdmin ? 'Thiết kế banner' : 'Banner trang chủ'}${c.bannerOnHome === false ? ' (tắt)' : ''}`, 0],
         ] as const).map(([k, label, unreadCount]) => (
           <button key={k} type="button" role="tab" aria-selected={activeTab === k}
             onClick={() => {
@@ -901,9 +1121,10 @@ function CampaignDetail({ id, onBack, justCreated = false }: { id: number; onBac
 
       {activeTab === 'banner' ? (
         <CampaignBannerEditor key={c.campaignId} c={c} onNotice={(n) => { setNotice(n); refresh() }}
-          guide={bannerTip === 'toggle'} onGuideDone={() => setBannerTip(null)} />
+          readOnlyHomeToggle={isCampaignAdmin}
+          guide={!isCampaignAdmin && bannerTip === 'toggle'} onGuideDone={() => setBannerTip(null)} />
       ) : activeTab === 'claims' ? (
-        <CampaignDamageClaims campaignId={id} onNotice={(n) => { setNotice(n); refresh() }} />
+        <CampaignDamageClaims campaignId={id} readOnly={isCampaignAdmin} onNotice={(n) => { setNotice(n); refresh() }} />
       ) : activeTab === 'farms' ? (
         <FarmTable c={c} rows={regs.data ?? []} loading={regs.isPending} onIntake={setIntakeFor} onChanged={refresh} onError={(t) => setNotice({ ok: false, text: t })} />
       ) : (
@@ -1017,11 +1238,11 @@ function FarmTable({
   if (rows.length === 0) return <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-500">Chưa có nhà vườn nào đăng ký.</div>
   const canReview = c.status === 'DRAFT' || c.status === 'ACTIVE' || !!c.topUpOpen
   return (
-    <div className="grid gap-4 xl:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-2 sm:gap-4">
       {rows.map((r) => {
         const intaken = !!r.intakeAt
         return (
-          <article key={r.registrationId} className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+          <article key={r.registrationId} className="flex min-w-0 w-full flex-col gap-3 overflow-hidden rounded-2xl border border-gray-200 bg-white p-3.5 shadow-sm sm:p-4">
             <button
               type="button"
               onClick={() => setViewing(r)}
@@ -1045,10 +1266,10 @@ function FarmTable({
             </button>
 
             {r.status === 'PENDING' && canReview && (
-              <div className="flex flex-wrap items-center gap-2 rounded-xl bg-gray-50 p-3">
-                <div className="ml-auto flex gap-2">
-                  <button type="button" disabled={review.isPending} onClick={() => review.mutate({ r, ok: false })} className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50">Từ chối</button>
-                  <button type="button" disabled={review.isPending} onClick={() => review.mutate({ r, ok: true })} className="inline-flex items-center gap-1 rounded-lg bg-[#326318] px-3 py-1.5 text-xs font-bold text-white"><Check size={14} /> Duyệt</button>
+              <div className="flex flex-wrap items-center gap-2 rounded-xl bg-gray-50 p-2.5 sm:p-3">
+                <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
+                  <button type="button" disabled={review.isPending} onClick={() => review.mutate({ r, ok: false })} className="min-h-[42px] flex-1 rounded-xl border border-red-200 bg-white px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50 sm:min-h-0 sm:flex-none sm:rounded-lg">Từ chối</button>
+                  <button type="button" disabled={review.isPending} onClick={() => review.mutate({ r, ok: true })} className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1 rounded-xl bg-[#326318] px-3 py-1.5 text-xs font-bold text-white sm:min-h-0 sm:flex-none sm:rounded-lg"><Check size={14} /> Duyệt</button>
                 </div>
               </div>
             )}
@@ -1068,7 +1289,7 @@ function FarmTable({
             {r.intakeNote && <p className="text-xs italic text-gray-500">Ghi chú cân: {r.intakeNote}</p>}
 
             {r.status === 'APPROVED' && c.status === 'FULFILLING' && !r.paidOutAt && Number(r.allocatedVolumeKg ?? 0) > 0 && (
-              <button type="button" onClick={() => onIntake(r)} className={`inline-flex w-fit items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-bold ${intaken ? 'border border-gray-200 text-gray-700 hover:border-[#326318]' : 'bg-[#326318] text-white hover:bg-[#254d12]'}`}>
+              <button type="button" onClick={() => onIntake(r)} className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-sm font-bold sm:min-h-0 sm:w-fit ${intaken ? 'border border-gray-200 text-gray-700 hover:border-[#326318]' : 'bg-[#326318] text-white hover:bg-[#254d12]'}`}>
                 <Scale size={16} /> {intaken ? 'Sửa số cân' : 'Cân nhận hàng'}
               </button>
             )}
@@ -1153,7 +1374,7 @@ function OrderTable({
               })
               if (agreed) packAll.mutate(toPack)
             }}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#326318] px-4 py-2 text-sm font-black text-white hover:bg-[#254d12] disabled:opacity-60">
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#326318] px-4 py-2 text-sm font-extrabold text-white hover:bg-[#254d12] disabled:opacity-60 sm:min-h-0 sm:w-auto">
             {packAll.isPending ? <Loader2 size={16} className="animate-spin" /> : <PackageCheck size={16} />}
             {packAll.isPending ? `Đang đóng ${(packedCount ?? 0) + 1}…` : 'Đóng gói tất cả'}
           </button>
@@ -1164,7 +1385,7 @@ function OrderTable({
           <p className="text-sm text-gray-700">
             <b>{packed.reduce((n, p) => n + p.crateQuantity, 0)}</b> thùng đã đóng gói, dán tem QR trước khi chuyển đi
           </p>
-          <button type="button" onClick={() => setLabelsFor('all')} className="inline-flex items-center gap-1.5 rounded-lg bg-[#326318] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#254d12]">
+          <button type="button" onClick={() => setLabelsFor('all')} className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#326318] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#254d12] sm:min-h-0 sm:w-auto sm:rounded-lg">
             <QrCode size={14} /> In tem QR
           </button>
         </div>
@@ -1175,12 +1396,134 @@ function OrderTable({
             <b>{waitingPickup.length}</b> đơn tự đến lấy đã đóng gói, chờ khách đến nhận
             {notReminded.length > 0 ? <> · <b>{notReminded.length}</b> đơn chưa được nhắc</> : ' · đã nhắc tất cả'}
           </p>
-          <button type="button" disabled={remindAll.isPending || notReminded.length === 0} onClick={() => remindAll.mutate(notReminded)} className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50">
+          <button type="button" disabled={remindAll.isPending || notReminded.length === 0} onClick={() => remindAll.mutate(notReminded)} className="inline-flex min-h-[42px] w-full items-center justify-center gap-1 rounded-xl bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50 sm:min-h-0 sm:w-auto sm:rounded-lg">
             <Bell size={14} /> {remindAll.isPending ? 'Đang gửi…' : 'Gửi thông báo đến lấy hàng'}
           </button>
         </div>
       )}
-      <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-sm">
+
+      {/* Mobile Order Cards (< md): thao tác đóng thùng, in QR, xác nhận tự lấy dễ bấm 1 tay */}
+      <div className="flex min-w-0 flex-col gap-3 md:hidden">
+        {rows.map((p) => (
+          <article key={p.preOrderId} className="flex min-w-0 w-full flex-col gap-3 overflow-hidden rounded-2xl border border-gray-200 bg-white p-3.5 shadow-2xs">
+            <div className="flex items-start justify-between gap-2.5">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <p className="text-sm font-extrabold text-gray-900">{p.code}</p>
+                  <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${p.status === 'PROCESSING' || p.status === 'DELIVERED' ? 'bg-emerald-50 text-emerald-800' : p.status === 'CANCELLED' || p.status === 'FAILED' ? 'bg-red-50 text-red-700' : 'bg-gray-100 text-gray-700'}`}>
+                    {p.status === 'READY' ? adminReadyLabel(p) : PRE_ORDER_STATUS[p.status]}
+                  </span>
+                </div>
+                <p className="mt-1 text-sm font-bold text-gray-800">{p.recipientName || p.buyerName}</p>
+                {p.sourceProductName && (
+                  <p className="truncate text-xs text-gray-500">
+                    Nguồn: {p.sourceShopName || p.sourceProductName}
+                  </p>
+                )}
+                {p.fulfillmentMethod === 'PICKUP' ? (
+                  <span className="mt-1 inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">Tự đến lấy</span>
+                ) : (
+                  <p className="mt-0.5 line-clamp-2 text-xs text-gray-500">{p.shippingAddress}</p>
+                )}
+              </div>
+              <div className="shrink-0">
+                <OrderQr p={p} onOpen={() => setLabelsFor(p.preOrderId)} />
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-[#f7faf4] p-2.5 text-xs tabular-nums">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="rounded-md bg-[#eef6e7] px-2 py-0.5 font-extrabold text-[#254d12]">
+                  {formatKg(p.totalKg)}
+                </span>
+                <span className="font-bold text-gray-800">{formatCrateBreakdown(p)}</span>
+                {p.originalCrateQuantity != null && (
+                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                    giảm từ {p.originalCrateQuantity} thùng
+                  </span>
+                )}
+              </div>
+              {p.priorityLevel && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-gray-500">
+                  <PriorityChip level={p.priorityLevel} />
+                  <span>Giữ tươi {tierLabel(p.shelfLifeTier)}</span>
+                  {p.deliverBy && <span>· giao trước {fmtDeadline(p.deliverBy)}</span>}
+                </div>
+              )}
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-gray-200/70 pt-2 text-xs">
+                <span className="text-gray-600">
+                  Cọc: <b className="text-gray-900">{formatVnd(p.depositAmount)}</b>
+                  {Number(p.shortfallRefundAmount ?? 0) > 0 && (
+                    <span className="ml-1 font-bold text-red-600">(hoàn {formatVnd(p.shortfallRefundAmount)})</span>
+                  )}
+                </span>
+                <span className="text-gray-600">
+                  Phí giao: <b className="text-gray-900">{p.fulfillmentMethod === 'PICKUP' ? '0đ' : formatVnd(p.shippingFee ?? 0)}</b>
+                  {p.shippingDistanceKm != null && <span className="text-gray-500"> ({p.shippingDistanceKm} km)</span>}
+                </span>
+              </div>
+            </div>
+
+            {packing && p.status === 'DEPOSIT_PAID' && (
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wide text-gray-500">Tick từng thùng đã đóng:</p>
+                <CrateTicks p={p} disabled={packAll.isPending} onPacked={onChanged} onError={onError} />
+              </div>
+            )}
+
+            {p.cancelReason && <p className="text-xs text-red-600">{p.cancelReason}</p>}
+
+            {p.status === 'DEPOSIT_PAID' && c.status === 'FULFILLING' && (
+              <button
+                type="button"
+                disabled={pack.isPending}
+                onClick={() => pack.mutate(p)}
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#326318] px-3 py-2 text-sm font-bold text-white hover:bg-[#254d12] disabled:opacity-50"
+              >
+                <PackageCheck size={16} /> Đóng cả đơn
+              </button>
+            )}
+
+            {p.status === 'PROCESSING' && p.fulfillmentMethod === 'PICKUP' && c.status === 'FULFILLING' && (
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  disabled={pickedUp.isPending}
+                  onClick={() => pickedUp.mutate(p)}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-sm font-bold text-white disabled:opacity-50"
+                >
+                  <Check size={15} /> Khách đã lấy · thu {formatVnd(p.remainingAmount)}
+                </button>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={remind.isPending}
+                    onClick={() => remind.mutate(p)}
+                    className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-xl border border-emerald-300 px-2.5 text-xs font-bold text-emerald-800 disabled:opacity-50"
+                  >
+                    <Bell size={13} /> {p.pickupRemindCount ? `Nhắc lại (${p.pickupRemindCount})` : 'Nhắc khách'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={noShow.isPending || !p.pickupRemindCount}
+                    title={p.pickupRemindCount ? 'Khách không đến: đơn thất bại, giữ tiền cọc' : 'Cần nhắc khách ít nhất 1 lần trước'}
+                    onClick={async () => { if (await globalShowConfirm(`Đơn ${p.code} khách không đến lấy?`, 'Đơn được đánh dấu thất bại.', { danger: true, confirmText: 'Đánh dấu không đến', details: [`Khách: ${p.recipientName}`, `Mất cọc: ${formatVnd(p.depositAmount)}`] })) noShow.mutate(p) }}
+                    className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-xl border border-red-200 px-2.5 text-xs font-bold text-red-700 disabled:opacity-40"
+                  >
+                    Khách không đến
+                  </button>
+                </div>
+                {p.pickupRemindedAt && (
+                  <p className="text-[11px] text-gray-500">Đã nhắc lúc {new Date(p.pickupRemindedAt).toLocaleString('vi-VN')}</p>
+                )}
+              </div>
+            )}
+          </article>
+        ))}
+      </div>
+
+      {/* Desktop Table (md+) */}
+      <div className="hidden overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-sm md:block">
         <table className="w-full min-w-[960px] text-left text-sm">
           <thead className="bg-gray-50 text-[11px] font-bold uppercase tracking-wide text-gray-500">
             <tr>
@@ -1318,8 +1661,8 @@ function CrateTicks({ p, disabled, onPacked, onError }: { p: PreOrderResponse; d
         return (
           <button key={n} type="button" aria-pressed={on} aria-label={`Đóng thùng ${n} đơn ${p.code}`} disabled={disabled}
             onClick={() => save.mutate(on ? done.filter((x) => x !== n) : [...done, n])}
-            className={`inline-flex h-7 items-center justify-center gap-1 rounded-lg border px-2 text-[11px] font-bold transition disabled:opacity-50 ${on ? 'border-[#326318] bg-[#326318] text-white' : 'border-gray-300 bg-white text-gray-700 hover:border-[#326318]'}`}>
-            {on && <Check size={11} />}#{n} · {crateKgAt(p, n)}kg
+            className={`inline-flex min-h-[38px] items-center justify-center gap-1 rounded-xl border px-3 text-xs font-bold transition disabled:opacity-50 md:min-h-0 md:h-7 md:rounded-lg md:px-2 md:text-[11px] ${on ? 'border-[#326318] bg-[#326318] text-white' : 'border-gray-300 bg-white text-gray-700 hover:border-[#326318]'}`}>
+            {on && <Check size={12} />}#{n} · {crateKgAt(p, n)}kg
           </button>
         )
       })}
@@ -1401,17 +1744,17 @@ function IntakeDialog({ c, r, onClose, onSaved }: { c: CampaignResponse; r: Farm
 
   return createPortal(
     <div className="fixed inset-0 z-[1000] flex items-end justify-center bg-black/50 sm:items-center sm:p-6" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-labelledby="can-hang-title" onClick={(e) => e.stopPropagation()} className="flex max-h-[94vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
-        <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
-          <div>
-            <h3 id="can-hang-title" className="text-lg font-black text-gray-900">Cân nhận hàng</h3>
-            <p className="text-xs text-gray-500">{r.shopName} · {r.productName} · phân bổ {kg(r.allocatedVolumeKg)}</p>
+      <div role="dialog" aria-modal="true" aria-labelledby="can-hang-title" onClick={(e) => e.stopPropagation()} className="flex max-h-[96dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
+        <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3.5 sm:px-5 sm:py-4">
+          <div className="min-w-0">
+            <h3 id="can-hang-title" className="text-lg font-extrabold text-gray-900">Cân nhận hàng</h3>
+            <p className="truncate text-xs text-gray-500">{r.shopName} · {r.productName} · phân bổ {kg(r.allocatedVolumeKg)}</p>
           </div>
-          <button type="button" aria-label="Đóng" onClick={onClose} className="rounded-full p-2 hover:bg-gray-100"><X size={18} /></button>
+          <button type="button" aria-label="Đóng" onClick={onClose} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-gray-100"><X size={18} /></button>
         </div>
-        <form className="flex flex-col gap-4 overflow-y-auto p-5" onSubmit={(e) => { e.preventDefault(); if (!invalid) save.mutate() }}>
+        <form className="flex flex-col gap-4 overflow-y-auto p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-5" onSubmit={(e) => { e.preventDefault(); if (!invalid) save.mutate() }}>
           <LotFreshnessBox c={c} r={r} />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <NumField id="kg-can" label="Cân thực tế (kg)" value={received} onChange={setReceived} />
             <NumField id="kg-hu" label="Hư hỏng / loại (kg)" value={allFailed ? received : rejected} onChange={setRejected} disabled={allFailed} />
           </div>
@@ -1458,7 +1801,7 @@ function IntakeDialog({ c, r, onClose, onSaved }: { c: CampaignResponse; r: Farm
           </label>
           {invalid && received !== '' && <p className="text-sm font-semibold text-red-600">{over ? `Không nhận quá ${formatKg(allocated)} được chia cho lô này.` : 'Số kg hư không được lớn hơn số kg cân.'}</p>}
           {save.isError && <p className="text-sm font-semibold text-red-600">{getErrorMessage(save.error, 'Không lưu được số cân.')}</p>}
-          <button type="submit" disabled={invalid || save.isPending} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#326318] px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
+          <button type="submit" disabled={invalid || save.isPending} className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#326318] px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
             {save.isPending ? <Loader2 size={16} className="animate-spin" /> : <Scale size={16} />} Lưu số cân
           </button>
         </form>
@@ -1503,25 +1846,33 @@ function CreateDialog({ onClose, onCreated, prefill, editing }: { onClose: () =>
     }
   }
   const [note, setNote] = useState('')
+  const [publishNow, setPublishNow] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   useEscape(onClose)
   const set = (k: keyof typeof f) => (v: string) => setF((p) => ({ ...p, [k]: v }))
   const cutoffDay = f.cutoff ? f.cutoff.slice(0, 10) : ''
   const create = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
+      const effectivePublish = publishNow && !editing?.callPostedAt ? local(new Date()).slice(0, 16) : f.publish
       const body: CampaignUpsertRequest = {
         title: f.title.trim(), productName: f.product.trim(), description: htmlToPlainText(f.description).trim() ? f.description : undefined, season: f.season.trim() || undefined,
         targetVolumeKg: Number(f.target), minThresholdKg: Number(f.target) / 2, rescuePricePerKg: Number(f.price),
-        depositPercent: Number(f.deposit) / 100, cutoffAt: `${f.cutoff}:00`, startDate: f.start || undefined, endDate: f.end || undefined, publishAt: f.publish ? `${f.publish}:00` : undefined, farmCutoffAt: f.farmCutoff ? `${f.farmCutoff}:00` : undefined,
+        depositPercent: Number(f.deposit) / 100, cutoffAt: `${f.cutoff}:00`, startDate: f.start || undefined, endDate: f.end || undefined, publishAt: effectivePublish ? `${effectivePublish}:00` : undefined, farmCutoffAt: f.farmCutoff ? `${f.farmCutoff}:00` : undefined,
         collectionSiteName: site.name.trim() || undefined, collectionSiteAddress: site.address.trim() || undefined,
         collectionSiteLatitude: site.lat, collectionSiteLongitude: site.lng,
         pickupEnabled,
         categoryId: editing ? editing.categoryId ?? undefined : prefill?.categoryId ?? undefined,
         coverImageUrl: cover || undefined,
       }
-      if (editing) return adminCampaignService.update(editing.campaignId, body)
-      if (prefill) return campaignProposalService.approve(prefill.proposalIds, body, note.trim() || undefined)
-      return adminCampaignService.create(body)
+      const res = editing
+        ? await adminCampaignService.update(editing.campaignId, body)
+        : prefill
+          ? await campaignProposalService.approve(prefill.proposalIds, body, note.trim() || undefined)
+          : await adminCampaignService.create(body)
+      if (publishNow && !editing?.callPostedAt && res?.campaignId) {
+        await adminCampaignService.action(res.campaignId, 'call')
+      }
+      return res
     },
     onSuccess: (c) => onCreated(c.campaignId),
   })
@@ -1551,7 +1902,7 @@ function CreateDialog({ onClose, onCreated, prefill, editing }: { onClose: () =>
           </div>
         </aside>
       )}
-      <div role="dialog" aria-modal="true" aria-labelledby="tao-cd-title" onClick={(e) => e.stopPropagation()} className={`flex w-full max-w-2xl flex-col overflow-hidden bg-white shadow-2xl ${split ? 'shrink-0 rounded-3xl lg:max-h-[94vh]' : 'max-h-[94vh] rounded-t-3xl sm:rounded-3xl'}`}>
+      <div role="dialog" aria-modal="true" aria-labelledby="tao-cd-title" onClick={(e) => e.stopPropagation()} className={`flex w-full max-w-2xl flex-col overflow-hidden bg-white shadow-2xl ${split ? 'shrink-0 rounded-3xl lg:max-h-[94dvh]' : 'max-h-[96dvh] rounded-t-3xl sm:rounded-3xl'}`}>
         <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
           <div>
             {split && <p className="text-[11px] font-bold uppercase tracking-wide text-[#4a7c2f]">Bước 2 · Soạn bài đăng</p>}
@@ -1569,16 +1920,17 @@ function CreateDialog({ onClose, onCreated, prefill, editing }: { onClose: () =>
             return
           }
           // Đã gửi lời kêu gọi rồi thì giờ đăng bài cũ được giữ nguyên
-          if (f.publish && !editing?.callPostedAt && new Date(f.publish).getTime() < Date.now() - 60000) {
+          const effectivePublish = publishNow && !editing?.callPostedAt ? local(new Date()).slice(0, 16) : f.publish
+          if (effectivePublish && !publishNow && !editing?.callPostedAt && new Date(effectivePublish).getTime() < Date.now() - 60000) {
             setFormError('Ngày giờ đăng bài đã qua, hãy chọn thời điểm sắp tới.')
             return
           }
-          if (f.publish && f.cutoff && f.publish >= f.cutoff) {
+          if (effectivePublish && f.cutoff && effectivePublish >= f.cutoff) {
             setFormError('Ngày giờ đăng bài phải trước hạn chốt đơn đặt trước.')
             return
           }
           // Thứ tự: đăng bài kêu gọi nhà vườn -> chốt góp hàng nhà vườn -> chốt đơn đặt trước
-          if (f.farmCutoff && f.publish && f.farmCutoff <= f.publish) {
+          if (f.farmCutoff && effectivePublish && f.farmCutoff <= effectivePublish) {
             setFormError('Hạn chốt góp hàng của nhà vườn phải sau ngày giờ đăng bài.')
             return
           }
@@ -1603,7 +1955,7 @@ function CreateDialog({ onClose, onCreated, prefill, editing }: { onClose: () =>
           create.mutate()
         }}>
           <TextField id="cd-title" label="Tên chiến dịch" value={f.title} onChange={set('title')} wide required />
-          <TextField id="cd-product" label="Sản phẩm chính" value={f.product} onChange={set('product')} wide required />
+          <TextField id="cd-product" label="Sản phẩm chính" value={f.product} onChange={set('product')} wide required disabled={!!prefill} />
           <div className="flex flex-col gap-1.5 text-sm font-bold text-gray-700 sm:col-span-2">
             Ảnh bìa bài viết
             <div className="flex items-center gap-3">
@@ -1636,12 +1988,43 @@ function CreateDialog({ onClose, onCreated, prefill, editing }: { onClose: () =>
             </p>
             <span className="text-xs font-normal text-gray-500">Bằng 50% tổng hàng. Nhà vườn góp nhiều hơn mục tiêu thì tổng hàng và ngưỡng tăng theo.</span>
           </div>
-          <NumField id="cd-price" label="Giá giải cứu (đ/kg)" value={f.price} onChange={set('price')} />
-          <NumField id="cd-deposit" label="Cọc (%)" value={f.deposit} onChange={set('deposit')} />
+          <NumField id="cd-price" label="Giá giải cứu (đ/kg)" value={f.price} onChange={set('price')} disabled={!!prefill} />
+          <NumField id="cd-deposit" label="Cọc (%)" value="30" onChange={set('deposit')} disabled />
           <p className="text-xs font-extrabold uppercase tracking-wide text-[#4a7c2f] sm:col-span-2">Phía nhà vườn góp hàng</p>
-          <TextField id="cd-publish" label="Ngày giờ đăng bài kêu gọi nhà vườn" type="datetime-local" value={f.publish} onChange={set('publish')} required
-            min={editing?.callPostedAt ? undefined : local(new Date()).slice(0, 16)}
-            error={f.publish && !editing?.callPostedAt && new Date(f.publish).getTime() < Date.now() - 60000 ? 'Đã qua, hãy chọn thời điểm sắp tới' : undefined} />
+          {!editing?.callPostedAt ? (
+            <div className="space-y-2">
+              <label className="block text-[13px] font-semibold text-ink">Ngày giờ đăng bài kêu gọi nhà vườn</label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPublishNow(true)}
+                  className={`rounded-lg border px-3 py-2 text-[13px] font-medium transition-colors ${publishNow ? 'border-brand bg-brand/5 text-brand' : 'border-line bg-white text-ink-2 hover:bg-surface'
+                    }`}
+                >
+                  Đăng liền
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPublishNow(false)}
+                  className={`rounded-lg border px-3 py-2 text-[13px] font-medium transition-colors ${!publishNow ? 'border-brand bg-brand/5 text-brand' : 'border-line bg-white text-ink-2 hover:bg-surface'
+                    }`}
+                >
+                  Chọn ngày đăng
+                </button>
+              </div>
+              {publishNow ? (
+                <p className="text-[12px] text-brand font-medium">
+                  Đăng bài kêu gọi ngay khi duyệt tạo chiến dịch.
+                </p>
+              ) : (
+                <TextField id="cd-publish" label="" type="datetime-local" value={f.publish} onChange={set('publish')} required
+                  min={local(new Date()).slice(0, 16)}
+                  error={f.publish && new Date(f.publish).getTime() < Date.now() - 60000 ? 'Đã qua, hãy chọn thời điểm sắp tới' : undefined} />
+              )}
+            </div>
+          ) : (
+            <TextField id="cd-publish" label="Ngày giờ đăng bài kêu gọi nhà vườn" type="datetime-local" value={f.publish} onChange={set('publish')} required />
+          )}
           <TextField id="cd-farm-cutoff" label="Hạn chốt góp hàng (nhà vườn)" type="datetime-local" value={f.farmCutoff} onChange={set('farmCutoff')} required
             min={f.publish || undefined}
             error={f.farmCutoff && f.publish && f.farmCutoff <= f.publish ? 'Phải sau ngày giờ đăng bài' : undefined} />
@@ -1650,22 +2033,32 @@ function CreateDialog({ onClose, onCreated, prefill, editing }: { onClose: () =>
             min={f.farmCutoff || undefined}
             error={f.cutoff && f.farmCutoff && f.cutoff <= f.farmCutoff ? 'Phải sau hạn chốt góp hàng của nhà vườn' : undefined} />
           <p className="mt-1 text-xs font-extrabold uppercase tracking-wide text-[#4a7c2f] sm:col-span-2">Nhận hàng và mở điểm tập kết</p>
-          <TextField id="cd-start" label="Ngày bắt đầu mở điểm tập kết" type="date" value={f.start} onChange={set('start')} required
+          <TextField id="cd-start" label="Ngày bắt đầu mở điểm tập kết" type="date" value={f.start} onChange={set('start')} required disabled={!!prefill}
             min={cutoffDay ? nextDay(cutoffDay) : undefined}
             error={f.start && cutoffDay && f.start <= cutoffDay ? `Phải sau hạn chốt đơn đặt trước (từ ${fmtYmd(nextDay(cutoffDay))})` : undefined} />
           <TextField id="cd-end" label="Ngày kết thúc mở điểm tập kết" type="date" value={f.end}
-            onChange={set('end')} required
+            onChange={set('end')} required disabled={!!prefill}
             min={f.start || (cutoffDay ? nextDay(cutoffDay) : undefined)}
             error={f.end && cutoffDay && f.end <= cutoffDay ? 'Phải sau hạn chốt đơn đặt trước'
               : f.end && f.start && f.end < f.start ? 'Không được trước ngày bắt đầu mở điểm tập kết' : undefined} />
           <TextField id="cd-season" label="Mùa vụ" value={f.season} onChange={set('season')} wide />
           <div className="sm:col-span-2">
-            <PlaceSearch id="cd-site" label="Điểm tập kết" value={site} onChange={setSite} placeholder="Nhập địa chỉ điểm tập kết, vd: 20 Võ Văn Ngân, Thủ Đức" />
+            {prefill ? (
+              <div className="flex flex-col gap-1.5 text-sm font-bold text-gray-700">
+                Điểm tập kết
+                <div className="rounded-xl border border-gray-200 bg-gray-100 px-3 py-2 text-sm font-normal text-gray-700">
+                  <p className="font-bold text-gray-900">{site.name || '—'}</p>
+                  {site.address && <p className="text-xs text-gray-500">{site.address}</p>}
+                </div>
+              </div>
+            ) : (
+              <PlaceSearch id="cd-site" label="Điểm tập kết" value={site} onChange={setSite} placeholder="Nhập địa chỉ điểm tập kết, vd: 20 Võ Văn Ngân, Thủ Đức" />
+            )}
           </div>
           <fieldset className="grid gap-3 rounded-2xl border border-gray-200 bg-gray-50 p-4 sm:col-span-2 sm:grid-cols-2">
             <legend className="px-1 text-sm font-bold text-gray-700">Phí giao hàng</legend>
             <p className="text-xs text-gray-500 sm:col-span-2">
-              Cố định theo tổng kg của đơn: dưới 30 kg thu 70.000đ · từ 30 kg thu 50.000đ · từ 50 kg miễn phí.
+              Theo tổng kg của đơn (từ 300 km đổ lại): dưới 30 kg thu 35.000đ · từ 30 kg thu 25.000đ · từ 50 kg miễn phí. Trên 300 km cộng phụ phí tuyến xa 2đ/kg/km (200đ/kg mỗi 100 km, sàn hỗ trợ 50%).
             </p>
             <label className="flex items-center gap-2 text-sm font-bold text-gray-700 sm:col-span-2">
               <input type="checkbox" checked={pickupEnabled} onChange={(e) => setPickupEnabled(e.target.checked)} className="h-4 w-4 accent-[#326318]" />
@@ -1714,7 +2107,7 @@ function RegistrationDetailDialog({ r, onClose }: { r: FarmRegistrationResponse;
         aria-modal="true"
         aria-labelledby="dk-chi-tiet-title"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
+        className="flex max-h-[96dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl sm:rounded-3xl sm:pb-0"
       >
         <div className="flex items-start justify-between gap-4 border-b border-gray-100 px-6 py-4">
           <div className="min-w-0">
@@ -1857,7 +2250,7 @@ function StatusChip({ s, called, c }: { s: CampaignStatus; called?: boolean; c?:
       : packedAll
         ? { label: 'Đang chở ra hub & giao', tone: 'bg-blue-100 text-blue-800' }
         : STATUS[s]
-  return <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold ${tone}`}>{label}</span>
+  return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold ${tone}`}>{label}</span>
 }
 
 function Mini({ label, value, tone }: { label: string; value: string; tone?: string }) {
@@ -1873,7 +2266,7 @@ function NumField({ id, label, value, onChange, disabled }: { id: string; label:
   return (
     <label htmlFor={id} className="flex flex-col gap-1.5 text-sm font-bold text-gray-700">
       {label}
-      <input id={id} type="number" min={0} step="any" required value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className="rounded-xl border border-gray-200 px-3 py-2 text-sm font-normal tabular-nums disabled:bg-gray-100" />
+      <input id={id} type="number" inputMode="decimal" min={0} step="any" required value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className="min-h-[44px] rounded-xl border border-gray-200 px-3 py-2 text-sm font-normal tabular-nums disabled:bg-gray-100" />
     </label>
   )
 }
@@ -1929,11 +2322,11 @@ function Fact({ label, value, strong }: { label: string; value: string; strong?:
   )
 }
 
-function TextField({ id, label, value, onChange, type = 'text', wide, required, min, error }: { id: string; label: string; value: string; onChange: (v: string) => void; type?: string; wide?: boolean; required?: boolean; min?: string; error?: string }) {
+function TextField({ id, label, value, onChange, type = 'text', wide, required, min, error, disabled }: { id: string; label: string; value: string; onChange: (v: string) => void; type?: string; wide?: boolean; required?: boolean; min?: string; error?: string; disabled?: boolean }) {
   return (
     <label htmlFor={id} className={`flex flex-col gap-1.5 text-sm font-bold text-gray-700 ${wide ? 'sm:col-span-2' : ''}`}>
       {label}
-      <input id={id} type={type} required={required} min={min} value={value} onChange={(e) => onChange(e.target.value)} className={`rounded-xl border px-3 py-2 text-sm font-normal ${error ? 'border-red-400' : 'border-gray-200'}`} />
+      <input id={id} type={type} required={required} min={min} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className={`rounded-xl border px-3 py-2 text-sm font-normal disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-600 ${error ? 'border-red-400' : 'border-gray-200'}`} />
       {error && <span className="text-xs font-semibold text-red-600">{error}</span>}
     </label>
   )

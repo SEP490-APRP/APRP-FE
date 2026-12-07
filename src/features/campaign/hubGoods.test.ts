@@ -7,9 +7,10 @@ const order = (extra: Partial<PreOrderResponse>) =>
   ({ preOrderId: 1, code: 'PO-7', recipientName: 'Hoàng Gia Huy', recipientPhone: '0911000007', qrCode: token, status: 'READY', ...extra }) as PreOrderResponse
 
 describe('hàng tại hub', () => {
-  it('đơn xe giao tới phải được hub xác nhận trước khi chờ shipper', () => {
+  it('đơn xe giao tới phải được hub xác nhận trước khi chờ shipper và tách riêng đơn đang báo thiếu / hư', () => {
     expect(hubStateOf(order({ onTheWay: true }))).toBe('onTheWay')
     expect(hubStateOf(order({}))).toBe('unconfirmed')
+    expect(hubStateOf(order({ hubIssueCrates: 1, hubIssueNote: 'Rách thùng' }))).toBe('issue')
     expect(hubStateOf(order({ hubReceivedAt: '2026-11-26T08:00:00' }))).toBe('atHub')
     expect(hubStateOf(order({ status: 'SHIPPING' }))).toBe('delivering')
   })

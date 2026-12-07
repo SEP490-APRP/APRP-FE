@@ -1,7 +1,8 @@
 import { useState, useMemo, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Search, X, Utensils, Store, Sparkles, AlertCircle } from 'lucide-react'
+import { Search, X, Utensils, Store, Sparkles, AlertCircle, ShieldAlert } from 'lucide-react'
 import { comboService, type BuildCombo, type MealType } from '@/services'
+import { useHealthProfile } from '../hooks/useMealPlanQueries'
 import { useUiStore } from '@/stores/useUiStore'
 
 interface SwapComboModalProps {
@@ -22,10 +23,10 @@ const MEAL_FILTERS: { key: string; label: string }[] = [
 
 const REGION_FILTERS: { key: string; label: string }[] = [
   { key: 'ALL', label: 'Tất cả vùng miền' },
-  { key: 'MIEN_BAC', label: '🏮 Miền Bắc' },
-  { key: 'MIEN_TRUNG', label: '🌶️ Miền Trung' },
-  { key: 'MIEN_NAM', label: '🌴 Miền Nam' },
-  { key: 'MIEN_TAY', label: '🌾 Miền Tây' },
+  { key: 'MIEN_BAC', label: 'Miền Bắc' },
+  { key: 'MIEN_TRUNG', label: 'Miền Trung' },
+  { key: 'MIEN_NAM', label: 'Miền Nam' },
+  { key: 'MIEN_TAY', label: 'Miền Tây' },
 ]
 
 export default function SwapComboModal({
@@ -40,7 +41,6 @@ export default function SwapComboModal({
   const [selectedFilter, setSelectedFilter] = useState<string>(targetMealType || 'ALL')
   const [selectedRegion, setSelectedRegion] = useState<string>('ALL')
 
-  // Tự động chuyển tab filter theo targetMealType của bữa ăn đang đổi
   useEffect(() => {
     if (isOpen) {
       setSelectedFilter(targetMealType || 'ALL')
@@ -49,36 +49,44 @@ export default function SwapComboModal({
     }
   }, [isOpen, targetMealType])
 
+  const { data: profile } = useHealthProfile(isOpen)
   const { data: combosPage, isLoading } = useQuery({
     queryKey: ['combos', 'active', keyword],
-    queryFn: () => comboService.getCombos({ status: 'ACTIVE', keyword: keyword || undefined, size: 50 }),
+    queryFn: () =>
+      comboService.getCombos({ status: 'ACTIVE', keyword: keyword || undefined, size: 50 }),
     enabled: isOpen,
   })
 
-  // Lọc theo loại bữa ăn và vùng miền
-  const filteredCombos = useMemo(() => {
-    if (!combosPage?.content) return []
-    let list = combosPage.content
+  const stripAccents = (s: string) =>
+    s
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[đĐ]/g, 'd')
 
-    if (selectedFilter !== 'ALL') {
-      list = list.filter((c: BuildCombo) => c.mealType === selectedFilter)
+  const getAllergenConflict = (combo: BuildCombo): string | null => {
+    const allergens = profile?.allergens || []
+    if (allergens.length === 0) return null
+    const text = stripAccents(
+      `${combo.comboName || ''} ${combo.description || ''} ${(combo as any).productCombos?.map((pc: any) => pc.product?.productName || '').join(' ') || ''}`,
+    )
+    for (const a of allergens) {
+      const tokens = a.name
+        .split(/[,;/\n]+/)
+        .map((t) => stripAccents(t.trim()))
+        .filter((t) => t.length >= 2)
+      for (const token of tokens) {
+        if (text.includes(token)) {
+          return a.name
+        }
+      }
     }
+    return null
+  }
 
-    if (selectedRegion !== 'ALL') {
-      list = list.filter(
-        (c: BuildCombo) =>
-          c.region === selectedRegion || (selectedRegion === 'MIEN_TRUNG' && c.region === 'DA_LAT'),
-      )
-    }
-
-    return list
-  }, [combosPage, selectedFilter, selectedRegion])
-
-  // Kiểm tra tính tương thích loại bữa ăn
   const checkCompatibility = (comboMealType?: string, target?: string) => {
     if (!target || !comboMealType) return { ok: true, reason: '' }
     if (comboMealType === target) return { ok: true, reason: '' }
-    // Bữa Trưa và Bữa Tối có thể linh hoạt dùng chung mâm cơm gia đình
     if (
       (target === 'LUNCH' && comboMealType === 'DINNER') ||
       (target === 'DINNER' && comboMealType === 'LUNCH')
@@ -88,19 +96,64 @@ export default function SwapComboModal({
     if (target === 'BREAKFAST') {
       return {
         ok: false,
-        reason: 'Vì là bữa sáng nên bạn cần chọn combo ở bữa sáng (món nhẹ, súp, cháo, sinh tố) để đảm bảo dinh dưỡng và tiêu hóa!',
+        reason:
+          'Bữa sáng nên chọn các combo nhẹ (cháo, súp, khoai, sinh tố) để dễ tiêu hóa và cân bằng năng lượng.',
       }
     }
     return {
       ok: false,
-      reason: `Bữa ${target === 'LUNCH' ? 'trưa' : 'tối'} là bữa chính, không thể chọn combo của bữa sáng!`,
+      reason: `Bữa ${target === 'LUNCH' ? 'trưa' : 'tối'} là bữa chính, không nên chọn combo dành riêng cho bữa sáng.`,
     }
   }
 
+  const filteredCombos = useMemo(() => {
+    if (!combosPage?.content) return []
+    let list = [...combosPage.content]
+
+    if (selectedFilter !== 'ALL') {
+      list = list.filter((c: BuildCombo) => c.mealType === selectedFilter)
+    }
+
+    if (selectedRegion !== 'ALL') {
+      list = list.filter(
+        (c: BuildCombo) =>
+          c.region === selectedRegion ||
+          (selectedRegion === 'MIEN_TRUNG' && c.region === 'DA_LAT'),
+      )
+    }
+
+    // Ưu tiên đẩy combo còn hàng, không trùng dị ứng và tương thích loại bữa lên đầu
+    list.sort((a, b) => {
+      const aStock = Math.max(0, (a.totalQuantity ?? 0) - (a.soldQuantity ?? 0)) > 0 ? 1 : 0
+      const bStock = Math.max(0, (b.totalQuantity ?? 0) - (b.soldQuantity ?? 0)) > 0 ? 1 : 0
+      if (aStock !== bStock) return bStock - aStock
+
+      const aSafe = getAllergenConflict(a) ? 0 : 1
+      const bSafe = getAllergenConflict(b) ? 0 : 1
+      if (aSafe !== bSafe) return bSafe - aSafe
+
+      const aComp = checkCompatibility(a.mealType, targetMealType).ok ? 1 : 0
+      const bComp = checkCompatibility(b.mealType, targetMealType).ok ? 1 : 0
+      return bComp - aComp
+    })
+
+    return list
+  }, [combosPage, selectedFilter, selectedRegion, profile, targetMealType])
+
   const handleChooseCombo = (combo: BuildCombo) => {
+    const conflict = getAllergenConflict(combo)
+    if (conflict) {
+      useUiStore
+        .getState()
+        .showToast(
+          `Combo này chứa thành phần dị ứng (${conflict}) trong Hồ sơ sức khỏe của bạn.`,
+          'warning',
+        )
+      return
+    }
     const check = checkCompatibility(combo.mealType, targetMealType)
     if (!check.ok) {
-      useUiStore.getState().showToast(check.reason)
+      useUiStore.getState().showToast(check.reason, 'warning')
       return
     }
     onSelectCombo(combo.comboId)
@@ -112,61 +165,60 @@ export default function SwapComboModal({
     targetMealType === 'BREAKFAST'
       ? 'Bữa Sáng'
       : targetMealType === 'LUNCH'
-      ? 'Bữa Trưa'
-      : targetMealType === 'DINNER'
-      ? 'Bữa Tối'
-      : ''
+        ? 'Bữa Trưa'
+        : targetMealType === 'DINNER'
+          ? 'Bữa Tối'
+          : ''
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs" onClick={onClose} />
+      <div className="fixed inset-0 bg-ink/55 backdrop-blur-xs" onClick={onClose} />
 
-      {/* Modal Dialog */}
-      <div className="relative z-10 flex max-h-[85vh] w-full max-w-2xl flex-col rounded-3xl bg-white shadow-2xl overflow-hidden border border-slate-100">
+      <div className="relative z-10 flex max-h-[86vh] w-full max-w-2xl flex-col overflow-hidden rounded-panel border border-line bg-white shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4 bg-gradient-to-r from-emerald-50 via-teal-50/40 to-white">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-700 text-white">
-              <Sparkles size={16} className="text-amber-300" />
+        <div className="flex items-center justify-between border-b border-line bg-paper-warm px-6 py-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-card bg-leaf-600 text-white shadow-card">
+              <Sparkles size={18} className="text-sun-300" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-slate-800">{title}</h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-base font-bold text-ink">{title}</h3>
                 {targetLabel && (
-                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                  <span className="rounded-full bg-leaf-100 px-2.5 py-0.5 text-xs font-bold text-leaf-800">
                     {targetLabel}
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-slate-500">
-                Lựa chọn combo nông sản trực tiếp từ danh mục để điều chỉnh theo sở thích riêng
+              <p className="text-xs text-ink-muted">
+                Chọn combo nông sản trực tiếp từ danh mục đang còn hàng
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
+            aria-label="Đóng"
+            className="rounded-full p-2 text-ink-muted transition hover:bg-line/50 hover:text-ink"
           >
             <X size={18} />
           </button>
         </div>
 
-        {/* Search & Filter Bar */}
-        <div className="border-b border-slate-100 p-4 space-y-3 bg-slate-50/50">
+        {/* Search & Filters */}
+        <div className="space-y-3 border-b border-line bg-paper p-4">
           <div className="relative">
-            <Search size={16} className="absolute left-3.5 top-3 text-slate-400" />
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-subtle" />
             <input
               type="text"
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
               placeholder="Tìm theo tên combo hoặc thành phần (canh, rau, xào, chay...)"
-              className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-hidden"
+              className="w-full rounded-xl border border-line-strong bg-white py-2.5 pl-10 pr-4 text-sm text-ink placeholder:text-ink-subtle focus:border-leaf-600 focus:outline-hidden"
             />
           </div>
 
-          {/* Meal Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <div className="scrollbar-none flex items-center gap-1.5 overflow-x-auto pb-0.5">
             {MEAL_FILTERS.map((f) => {
               const active = selectedFilter === f.key
               return (
@@ -174,10 +226,10 @@ export default function SwapComboModal({
                   key={f.key}
                   type="button"
                   onClick={() => setSelectedFilter(f.key)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
+                  className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                     active
-                      ? 'bg-emerald-700 text-white shadow-2xs'
-                      : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                      ? 'bg-leaf-600 text-white shadow-xs'
+                      : 'border border-line bg-white text-ink-muted hover:border-leaf-500 hover:text-leaf-700'
                   }`}
                 >
                   {f.label}
@@ -186,8 +238,7 @@ export default function SwapComboModal({
             })}
           </div>
 
-          {/* Regional Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <div className="scrollbar-none flex items-center gap-1.5 overflow-x-auto pb-0.5">
             {REGION_FILTERS.map((rf) => {
               const active = selectedRegion === rf.key
               return (
@@ -195,10 +246,10 @@ export default function SwapComboModal({
                   key={rf.key}
                   type="button"
                   onClick={() => setSelectedRegion(rf.key)}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
+                  className={`whitespace-nowrap rounded-lg px-3 py-1 text-xs font-semibold transition ${
                     active
-                      ? 'bg-amber-600 text-white shadow-2xs'
-                      : 'bg-white text-amber-900 border border-amber-200/80 hover:bg-amber-50'
+                      ? 'bg-soil-600 text-white shadow-xs'
+                      : 'border border-soil-100 bg-soil-50/70 text-soil-800 hover:bg-soil-100'
                   }`}
                 >
                   {rf.label}
@@ -207,19 +258,18 @@ export default function SwapComboModal({
             })}
           </div>
 
-          {/* Quick Dietary Guidance */}
-          <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/60 p-2.5 text-[11px] text-emerald-900 leading-relaxed flex items-start gap-2">
-            <Sparkles size={14} className="shrink-0 text-emerald-700 mt-0.5" />
-            <div>
-              <b>Lưu ý chọn món:</b> Bữa sáng chỉ nên chọn các combo bữa sáng nhẹ (cháo, súp, sinh tố...). Bữa trưa và Bữa tối có thể linh hoạt chọn các mâm cơm gia đình dùng chung.
-            </div>
+          <div className="flex items-start gap-2 rounded-xl border border-leaf-200 bg-leaf-50 px-3 py-2 text-xs leading-relaxed text-leaf-900">
+            <Sparkles size={14} className="mt-0.5 shrink-0 text-leaf-700" />
+            <span>
+              <strong>Gợi ý:</strong> Bữa sáng nên chọn combo bữa sáng nhẹ; Bữa trưa và Bữa tối có thể dùng linh hoạt mâm cơm gia đình.
+            </span>
           </div>
         </div>
 
         {/* List Combos */}
-        <div className="flex-1 overflow-y-auto p-4 divide-y divide-slate-100">
+        <div className="scrollbar-modal flex-1 divide-y divide-line overflow-y-auto p-4">
           {isLoading ? (
-            <div className="py-12 text-center text-xs text-slate-400">
+            <div className="py-12 text-center text-sm text-ink-muted">
               Đang tải danh mục combo nông sản...
             </div>
           ) : filteredCombos.length > 0 ? (
@@ -228,14 +278,15 @@ export default function SwapComboModal({
               const sold = combo.soldQuantity ?? 0
               const stock = Math.max(0, total - sold)
               const comp = checkCompatibility(combo.mealType, targetMealType)
+              const allergenHit = getAllergenConflict(combo)
 
               return (
                 <div
                   key={combo.comboId}
-                  className="flex items-start sm:items-center justify-between gap-3 py-3.5 hover:bg-slate-50/80 rounded-2xl px-3 transition"
+                  className="flex items-start justify-between gap-3 rounded-xl px-3 py-3.5 transition hover:bg-paper sm:items-center"
                 >
-                  <div className="flex items-start sm:items-center gap-3.5 flex-1 min-w-0">
-                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-slate-100 border border-slate-200">
+                  <div className="flex min-w-0 flex-1 items-start gap-3.5 sm:items-center">
+                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-line bg-paper-warm">
                       {combo.imageUrl ? (
                         <img
                           src={combo.imageUrl}
@@ -244,81 +295,91 @@ export default function SwapComboModal({
                           loading="lazy"
                         />
                       ) : (
-                        <div className="flex h-full w-full items-center justify-center text-slate-400">
+                        <div className="flex h-full w-full items-center justify-center text-ink-subtle">
                           <Utensils size={18} />
                         </div>
                       )}
                     </div>
 
-                    <div className="flex-1 min-w-0 space-y-1">
+                    <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs font-bold text-slate-900 truncate">
+                        <span className="truncate text-sm font-bold text-ink">
                           {combo.comboName}
                         </span>
                         {combo.mealType && (
-                          <span className={`rounded-md px-1.5 py-0.2 text-[10px] font-semibold border ${
-                            combo.mealType === 'BREAKFAST'
-                              ? 'bg-amber-50 text-amber-800 border-amber-200'
-                              : combo.mealType === 'LUNCH'
-                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                              : 'bg-indigo-50 text-indigo-800 border-indigo-200'
-                          }`}>
+                          <span
+                            className={`rounded-md border px-2 py-0.5 text-xs font-semibold ${
+                              combo.mealType === 'BREAKFAST'
+                                ? 'border-sun-500/40 bg-sun-100 text-soil-800'
+                                : 'border-leaf-200 bg-leaf-50 text-leaf-800'
+                            }`}
+                          >
                             {combo.mealType === 'BREAKFAST'
                               ? 'Sáng'
                               : combo.mealType === 'LUNCH'
-                              ? 'Trưa'
-                              : 'Tối'}
+                                ? 'Trưa'
+                                : 'Tối'}
+                          </span>
+                        )}
+                        {allergenHit && (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-sale/30 bg-sale-soft px-2 py-0.5 text-xs font-bold text-sale">
+                            <ShieldAlert size={11} /> Dị ứng: {allergenHit}
                           </span>
                         )}
                         {!comp.ok && (
-                          <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-50 px-1.5 py-0.2 text-[10px] font-semibold text-amber-700 border border-amber-200">
-                            <AlertCircle size={10} /> Khác bữa
+                          <span className="inline-flex items-center gap-1 rounded-md border border-sun-500/45 bg-sun-100 px-2 py-0.5 text-xs font-semibold text-soil-800">
+                            <AlertCircle size={11} /> Khác bữa
                           </span>
                         )}
                       </div>
 
-                      {/* Region Badge & Combo Type */}
                       <div className="flex flex-wrap items-center gap-1.5">
                         {(combo.regionDisplayName || combo.region) && (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-900 border border-amber-200/80">
-                            {combo.regionDisplayName || (
-                              combo.region === 'MIEN_BAC' ? '🏮 Miền Bắc' :
-                              combo.region === 'MIEN_TRUNG' || combo.region === 'DA_LAT' ? '🌶️ Miền Trung' :
-                              combo.region === 'MIEN_NAM' ? '🌴 Miền Nam' :
-                              combo.region === 'MIEN_TAY' ? '🌾 Miền Tây' : combo.region
-                            )}
+                          <span className="rounded-md border border-soil-100 bg-soil-50 px-2 py-0.5 text-xs font-semibold text-soil-700">
+                            {combo.regionDisplayName ||
+                              (combo.region === 'MIEN_BAC'
+                                ? 'Miền Bắc'
+                                : combo.region === 'MIEN_TRUNG' || combo.region === 'DA_LAT'
+                                  ? 'Miền Trung'
+                                  : combo.region === 'MIEN_NAM'
+                                    ? 'Miền Nam'
+                                    : combo.region === 'MIEN_TAY'
+                                      ? 'Miền Tây'
+                                      : combo.region)}
                           </span>
                         )}
                         {combo.type && (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800 border border-sky-200/80">
-                            🏷️ {combo.type}
+                          <span className="rounded-md border border-line bg-paper px-2 py-0.5 text-xs font-medium text-ink-muted">
+                            {combo.type.toUpperCase() === 'BULK'
+                              ? 'Gói Gia Đình'
+                              : combo.type.toLowerCase().includes('eat clean')
+                                ? 'Rau Trộn Ăn Sạch'
+                                : combo.type}
                           </span>
                         )}
                       </div>
 
                       {combo.description && (
-                        <p className="text-[11px] text-slate-500 line-clamp-1">
-                          {combo.description}
-                        </p>
+                        <p className="line-clamp-1 text-xs text-ink-muted">{combo.description}</p>
                       )}
 
                       {combo.cookingSuggestion && (
-                        <div className="rounded-md bg-orange-50/80 border border-orange-200/70 px-2 py-1 text-[11px] text-slate-700 leading-snug">
-                          <span className="font-bold text-orange-900">💡 Gợi ý nấu kèm: </span>
+                        <div className="rounded-md border border-soil-100 bg-soil-50/70 px-2.5 py-1 text-xs leading-snug text-ink">
+                          <span className="font-bold text-soil-700">Gợi ý nấu kèm: </span>
                           <span>{combo.cookingSuggestion}</span>
                         </div>
                       )}
 
-                      <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
-                        <span className="font-bold text-emerald-700">
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-ink-muted">
+                        <span className="text-sm font-bold text-leaf-700">
                           {(combo.price || 0).toLocaleString('vi-VN')}đ
                         </span>
                         {combo.shop?.shopName && (
-                          <span className="inline-flex items-center gap-1 text-slate-400">
-                            <Store size={11} /> {combo.shop.shopName}
+                          <span className="inline-flex items-center gap-1">
+                            <Store size={12} /> {combo.shop.shopName}
                           </span>
                         )}
-                        <span className={stock > 0 ? 'text-slate-400' : 'text-rose-500 font-semibold'}>
+                        <span className={stock > 0 ? 'text-ink-muted' : 'font-bold text-sale'}>
                           {stock > 0 ? `Còn ${stock} combo` : 'Tạm hết'}
                         </span>
                       </div>
@@ -327,22 +388,30 @@ export default function SwapComboModal({
 
                   <button
                     type="button"
-                    disabled={stock <= 0 || isSubmitting}
+                    disabled={stock <= 0 || isSubmitting || Boolean(allergenHit)}
                     onClick={() => handleChooseCombo(combo)}
-                    className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold transition shadow-xs ${
-                      !comp.ok
-                        ? 'bg-slate-100 text-slate-600 hover:bg-amber-100 hover:text-amber-900 border border-slate-200'
-                        : 'bg-emerald-700 text-white hover:bg-emerald-800 disabled:opacity-40'
+                    className={`min-h-[38px] shrink-0 rounded-xl px-4 py-2 text-xs font-bold transition disabled:opacity-40 ${
+                      allergenHit
+                        ? 'border border-sale/30 bg-sale-soft text-sale'
+                        : !comp.ok
+                          ? 'border border-line-strong bg-paper text-ink-muted hover:border-soil-400 hover:bg-soil-50 hover:text-soil-800'
+                          : 'bg-leaf-600 text-white shadow-xs hover:bg-leaf-700'
                     }`}
                   >
-                    {isSubmitting ? 'Đang đổi...' : comp.ok ? 'Chọn combo' : 'Xem lưu ý'}
+                    {isSubmitting
+                      ? 'Đang đổi...'
+                      : allergenHit
+                        ? 'Tránh dị ứng'
+                        : comp.ok
+                          ? 'Chọn combo'
+                          : 'Xem lưu ý'}
                   </button>
                 </div>
               )
             })
           ) : (
-            <div className="py-12 text-center text-xs text-slate-400">
-              Không tìm thấy combo phù hợp với tiêu chí lọc
+            <div className="py-12 text-center text-sm text-ink-muted">
+              Không tìm thấy combo phù hợp với tiêu chí lọc.
             </div>
           )}
         </div>

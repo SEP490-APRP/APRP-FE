@@ -4,7 +4,7 @@ import { Wallet as WalletIcon, Banknote, TrendingUp, RefreshCw, Clock, ShieldChe
 import { Button } from '@/components/ui/Button'
 import { formatVnd } from '@/services/wallet.service'
 import { getErrorMessage } from '@/utils/errors'
-import { useConfirmTopup, useMyWallet, useMyWalletTransactions } from '../hooks/useWalletQueries'
+import { useConfirmTopup, useMyWallet, useMyWalletTransactions, useMyWithdrawals } from '../hooks/useWalletQueries'
 import { WalletTransactionList } from './WalletTransactionList'
 import { WithdrawDialog } from './WithdrawDialog'
 import { MyWithdrawalList } from './MyWithdrawalList'
@@ -16,13 +16,18 @@ import { TopupDialog } from './TopupDialog'
  */
 export function ShipperWalletPanel() {
   const walletQuery = useMyWallet()
-  const txQuery = useMyWalletTransactions(0, 15)
+  const txQuery = useMyWalletTransactions(0, 30)
+  const withdrawalsQuery = useMyWithdrawals()
   const confirmTopup = useConfirmTopup()
   const [searchParams, setSearchParams] = useSearchParams()
   const w = walletQuery.data
   const negative = (w?.balance ?? 0) < 0
+  const pendingWithdrawTotal = (withdrawalsQuery.data ?? [])
+    .filter((item) => item.status === 'PENDING')
+    .reduce((sum, item) => sum + Number(item.amount || 0), 0)
   const [withdrawOpen, setWithdrawOpen] = useState(false)
   const [topupOpen, setTopupOpen] = useState(false)
+  const [historyTab, setHistoryTab] = useState<'tx' | 'withdraw'>('tx')
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null)
   const handledCode = useRef<string | null>(null)
 
@@ -69,6 +74,7 @@ export function ShipperWalletPanel() {
             onClick={() => {
               void walletQuery.refetch()
               void txQuery.refetch()
+              void withdrawalsQuery.refetch()
             }}
           >
             <RefreshCw className={`size-5 ${walletQuery.isFetching ? 'animate-spin' : ''}`} />
@@ -103,22 +109,27 @@ export function ShipperWalletPanel() {
             <p className="mt-1 text-caption opacity-90">
               {negative ? 'Âm vì còn tiền COD chưa nộp về sàn' : `Tổng số dư ${formatVnd(w?.balance)}`}
             </p>
+            {pendingWithdrawTotal > 0 && (
+              <p className="mt-1 text-[11px] font-semibold text-amber-200">
+                Đang chờ duyệt rút: {formatVnd(pendingWithdrawTotal)}
+              </p>
+            )}
           </div>
-          <div className="rounded-card border border-sun-500/40 bg-sun-300/30 p-5">
-            <div className="flex items-center justify-between text-caption font-bold text-leaf-900">
+          <div className="rounded-card border border-indigo-200 bg-indigo-50/60 p-5">
+            <div className="flex items-center justify-between text-caption font-bold text-indigo-900">
               <span>ĐANG KÝ QUỸ COD</span>
               <ShieldCheck size={18} />
             </div>
-            <div className="mt-3 text-2xl font-extrabold text-leaf-900">{formatVnd(w?.codReserved ?? 0)}</div>
-            <p className="mt-1 text-caption text-leaf-900/80">Trả lại khi giao xong hoặc giao thất bại</p>
+            <div className="mt-3 text-2xl font-extrabold text-indigo-900">{formatVnd(w?.codReserved ?? 0)}</div>
+            <p className="mt-1 text-caption text-indigo-900/75">Giữ chỗ đơn COD · trả lại khi giao xong / thất bại</p>
           </div>
-          <div className="rounded-card border border-leaf-200 bg-leaf-50 p-5">
-            <div className="flex items-center justify-between text-caption font-bold text-leaf-700">
+          <div className="rounded-card border border-amber-200 bg-amber-50/70 p-5">
+            <div className="flex items-center justify-between text-caption font-bold text-amber-900">
               <span>CƯỚC ĐANG TẠM GIỮ</span>
               <Clock size={18} />
             </div>
-            <div className="mt-3 text-2xl font-extrabold text-leaf-700">{formatVnd(w?.frozenBalance ?? 0)}</div>
-            <p className="mt-1 text-caption text-leaf-700/80">Vào số dư khi đơn hoàn tất</p>
+            <div className="mt-3 text-2xl font-extrabold text-amber-900">{formatVnd(w?.frozenBalance ?? 0)}</div>
+            <p className="mt-1 text-caption text-amber-900/75">Vào số dư chính khi đơn hoàn tất</p>
           </div>
           <div className="rounded-card border border-line p-5">
             <div className="flex items-center justify-between text-caption font-bold text-ink-muted">
@@ -135,14 +146,40 @@ export function ShipperWalletPanel() {
         </div>
       )}
 
-      <div>
-        <h4 className="mb-1 text-sm font-extrabold text-ink">Lệnh rút tiền gần đây</h4>
-        <MyWithdrawalList />
-      </div>
+      <div className="space-y-4">
+        <div className="inline-flex rounded-xl border border-line bg-slate-100 p-1">
+          <button
+            type="button"
+            onClick={() => setHistoryTab('tx')}
+            className={`rounded-lg px-4 py-1.5 text-xs font-bold transition cursor-pointer ${
+              historyTab === 'tx' ? 'bg-white text-leaf-800 shadow-2xs' : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            Biến động số dư
+          </button>
+          <button
+            type="button"
+            onClick={() => setHistoryTab('withdraw')}
+            className={`rounded-lg px-4 py-1.5 text-xs font-bold transition cursor-pointer ${
+              historyTab === 'withdraw' ? 'bg-white text-leaf-800 shadow-2xs' : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            Lịch sử rút tiền
+          </button>
+        </div>
 
-      <div>
-        <h4 className="mb-2 text-sm font-extrabold text-ink">Lịch sử biến động ví</h4>
-        <WalletTransactionList items={txQuery.data?.content ?? []} isLoading={txQuery.isLoading} emptyText="Chưa có giao dịch nào." />
+        {historyTab === 'tx' ? (
+          <WalletTransactionList
+            items={txQuery.data?.content ?? []}
+            withdrawals={withdrawalsQuery.data}
+            isLoading={txQuery.isLoading}
+            showHoldTab={true}
+            showReserveTab={true}
+            emptyText="Chưa có giao dịch nào."
+          />
+        ) : (
+          <MyWithdrawalList limit={10} />
+        )}
       </div>
 
       <WithdrawDialog open={withdrawOpen} onClose={() => setWithdrawOpen(false)} onSuccess={(text) => setNotice({ text })} />

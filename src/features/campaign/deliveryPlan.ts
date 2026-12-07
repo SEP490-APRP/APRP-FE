@@ -1,4 +1,4 @@
-import type { DeliveryHub, HubFeeConfig, HubTrip, PreOrderResponse } from '@/services'
+import type { CampaignHubOption, HubFeeConfig, HubTrip, PreOrderResponse } from '@/services'
 
 /**
  * Kế hoạch xe chở hàng từ điểm tập kết ra các hub (chặng giữa, không giao tới nhà người mua):
@@ -51,12 +51,12 @@ export const MAX_LAST_MILE_KM = 20
 export interface FarOrder {
   order: PreOrderResponse
   /** Hub gần nhất và khoảng cách tới đó (km) */
-  hub: DeliveryHub
+  hub: CampaignHubOption
   km: number
 }
 
 export interface HubLoad {
-  hub: DeliveryHub
+  hub: CampaignHubOption
   orders: PreOrderResponse[]
   totalKg: number
   /** Khoảng cách điểm tập kết -> hub (km, ước tính) */
@@ -64,7 +64,7 @@ export interface HubLoad {
 }
 
 export interface VehicleStop {
-  hub: DeliveryHub
+  hub: CampaignHubOption
   orders: PreOrderResponse[]
   kg: number
 }
@@ -114,25 +114,25 @@ export function haversineKm(a: LatLng, b: LatLng) {
 const coordOf = (o: PreOrderResponse): LatLng | null =>
   o.shippingLatitude != null && o.shippingLongitude != null ? [Number(o.shippingLatitude), Number(o.shippingLongitude)] : null
 
-const hubPoint = (h: DeliveryHub): LatLng => [h.latitude, h.longitude]
+const hubPoint = (h: CampaignHubOption): LatLng => [h.latitude, h.longitude]
 
 /** Đơn đưa vào kế hoạch: giao tận nơi, đã cọc / đã đóng gói / đã ra hub mà chưa có shipper lấy */
 export const plannable = (o: PreOrderResponse) =>
   o.fulfillmentMethod !== 'PICKUP' &&
   (o.status === 'DEPOSIT_PAID' || o.status === 'PROCESSING' || (o.status === 'READY' && !o.shipperId && !o.pickedUpAt))
 
-function nearestHub(at: LatLng | null, hubs: DeliveryHub[]): DeliveryHub | null {
+function nearestHub(at: LatLng | null, hubs: CampaignHubOption[]): CampaignHubOption | null {
   if (!at || !hubs.length) return null
   return hubs.reduce((best, h) => (haversineKm(hubPoint(h), at) < haversineKm(hubPoint(best), at) ? h : best))
 }
 
 /** Hub gợi ý cho đơn: gần người mua nhất; thiếu toạ độ thì hub gần điểm tập kết */
-export function suggestHub(o: PreOrderResponse, hubs: DeliveryHub[], site: LatLng | null): DeliveryHub | null {
+export function suggestHub(o: PreOrderResponse, hubs: CampaignHubOption[], site: LatLng | null): CampaignHubOption | null {
   return nearestHub(coordOf(o), hubs) ?? nearestHub(site, hubs) ?? hubs[0] ?? null
 }
 
 /** Quãng đường điểm tập kết -> các hub theo thứ tự ghé (km), cùng cách tính với BE */
-export function routeKmOf(site: LatLng | null, hubs: DeliveryHub[]): number | null {
+export function routeKmOf(site: LatLng | null, hubs: CampaignHubOption[]): number | null {
   if (!site || !hubs.length) return null
   let km = 0
   let at = site
@@ -206,8 +206,9 @@ export function planUnits(loads: HubLoad[], site: LatLng | null, groups: number[
   }
   for (const l of loads) if (!used.has(l.hub.hubId)) members.push([l])
   const first = (xs: HubLoad[]) => Math.min(...xs.map((l) => l.hub.hubId))
+  const minUrgency = (xs: HubLoad[]) => Math.min(...xs.map((l) => loadUrgency(l)))
   return members
-    .sort((a, b) => first(a) - first(b))
+    .sort((a, b) => minUrgency(a) - minUrgency(b) || first(a) - first(b))
     .map((xs) => ({
       key: xs.map((l) => l.hub.hubId).sort((a, b) => a - b).join('-'),
       loads: bestRoute(xs, site),
@@ -276,11 +277,15 @@ export function packVehicles(
   splitUrgentWave = true,
   groupFn?: (subset: HubLoad[]) => number[][],
 ): PlanVehicle[] {
-  if (!splitUrgentWave) return packBucket(loads, site, capacityKg, groups, 0)
+  if (!splitUrgentWave) {
+    const effectiveGroups = groups.length ? groups : groupFn ? groupFn(loads) : []
+    return packBucket(loads, site, capacityKg, effectiveGroups, 0)
+  }
   const urgentLoads = filterLoadsByUrgency(loads, true)
   const standardLoads = filterLoadsByUrgency(loads, false)
   if (!urgentLoads.length || !standardLoads.length) {
-    return packBucket(loads, site, capacityKg, groups, 0)
+    const effectiveGroups = groups.length ? groups : groupFn ? groupFn(loads) : []
+    return packBucket(loads, site, capacityKg, effectiveGroups, 0)
   }
   const urgentGroups = groupFn ? groupFn(urgentLoads) : groups
   const standardGroups = groupFn ? groupFn(standardLoads) : groups
@@ -292,7 +297,7 @@ export function packVehicles(
 /** Lập kế hoạch: overrides ghi đè hub theo mã đơn (admin đổi tay) */
 export function buildDeliveryPlan(
   orders: PreOrderResponse[],
-  hubs: DeliveryHub[],
+  hubs: CampaignHubOption[],
   site: LatLng | null,
   params: PlanParams,
   overrides: Record<number, number> = {},
@@ -362,7 +367,7 @@ export interface Fleet extends DeliveryPlan {
  */
 export function composeFleet(
   orders: PreOrderResponse[],
-  hubs: DeliveryHub[],
+  hubs: CampaignHubOption[],
   site: LatLng | null,
   trips: HubTrip[],
   opts: {
@@ -391,7 +396,7 @@ export function composeFleet(
       stops.push({
         hub:
           hubs.find((h) => h.hubId === s.hubId) ??
-          ({ hubId: s.hubId ?? 0, name: s.hubName ?? 'Hub', address: s.hubAddress ?? '', latitude: s.hubLatitude ?? 0, longitude: s.hubLongitude ?? 0 } as DeliveryHub),
+          ({ hubId: s.hubId ?? 0, name: s.hubName ?? 'Hub', address: s.hubAddress ?? '', latitude: s.hubLatitude ?? 0, longitude: s.hubLongitude ?? 0 } as CampaignHubOption),
         orders: live,
         kg: moved || own.length === 0 ? Number(s.kg ?? 0) : live.reduce((sum, o) => sum + Number(o.totalKg ?? 0), 0),
       })
@@ -513,14 +518,14 @@ export interface HubSpot {
   /** Tên gợi ý, lấy theo phường của đơn gần tâm nhất */
   name: string
   /** Hub đang có gần điểm này (trong bán kính), nếu có thì không cần thêm hub mới */
-  coveredBy: { hub: DeliveryHub; km: number } | null
+  coveredBy: { hub: CampaignHubOption; km: number } | null
 }
 
 /**
  * Gom đơn thành các cụm trong bán kính radiusKm để gợi ý điểm đặt hub:
  * lần lượt chọn điểm bao được nhiều kg nhất trong bán kính, lấy cụm đó ra, lặp lại tới khi hết đơn.
  */
-export function suggestHubSpots(orders: PreOrderResponse[], hubs: DeliveryHub[], radiusKm: number): HubSpot[] {
+export function suggestHubSpots(orders: PreOrderResponse[], hubs: CampaignHubOption[], radiusKm: number): HubSpot[] {
   let left = orders.map((o) => ({ o, at: coordOf(o) })).filter((x): x is { o: PreOrderResponse; at: LatLng } => !!x.at)
   const spots: HubSpot[] = []
   const kgOf = (o: PreOrderResponse) => Number(o.totalKg ?? 0)
@@ -561,7 +566,7 @@ export function suggestHubSpots(orders: PreOrderResponse[], hubs: DeliveryHub[],
 }
 
 /** Đơn chưa nằm trong bán kính phục vụ của hub nào: chỉ những đơn này cần gợi ý đặt thêm hub */
-export function outsideHubs(orders: PreOrderResponse[], hubs: DeliveryHub[], radiusKm: number) {
+export function outsideHubs(orders: PreOrderResponse[], hubs: CampaignHubOption[], radiusKm: number) {
   return orders.filter((o) => {
     const at = coordOf(o)
     return !!at && !hubs.some((h) => haversineKm(hubPoint(h), at) <= radiusKm)
@@ -686,7 +691,7 @@ export function forecast(orders: PreOrderResponse[], plan: DeliveryPlan, cfg: Hu
   const goods = sum(sold.map((o) => Number(o.totalAmount ?? 0)))
   const commission = Math.round(goods * cfg.farmerFeeRate)
   const shipCollected = sum(sold.map((o) => Math.max(0, Number(o.shippingFee ?? 0) - Number(o.shippingDiscountAmount ?? 0))))
-  const hubOf = new Map<number, DeliveryHub>()
+  const hubOf = new Map<number, CampaignHubOption>()
   for (const l of plan.hubLoads) for (const o of l.orders) hubOf.set(o.preOrderId, l.hub)
   const lastMile = sold
     .filter((o) => o.fulfillmentMethod !== 'PICKUP')
@@ -717,7 +722,7 @@ export function forecast(orders: PreOrderResponse[], plan: DeliveryPlan, cfg: Hu
 
 export interface FarOption {
   /** Hub đang có hàng để gộp đơn vào; null = đặt hub mới ngay tại nhà người mua */
-  hub: DeliveryHub | null
+  hub: CampaignHubOption | null
   /** Quãng đường hub -> người mua (km) */
   km: number
   /** Số đơn hub đang phục vụ trong kế hoạch */
@@ -743,14 +748,14 @@ const FAR_CANDIDATES = 6
 export function farOrderOptions(
   far: FarOrder,
   current: Fleet,
-  input: { orders: PreOrderResponse[]; hubs: DeliveryHub[]; site: LatLng | null; trips: HubTrip[]; opts: Parameters<typeof composeFleet>[4]; cfg: HubFeeConfig },
+  input: { orders: PreOrderResponse[]; hubs: CampaignHubOption[]; site: LatLng | null; trips: HubTrip[]; opts: Parameters<typeof composeFleet>[4]; cfg: HubFeeConfig },
 ): FarOption[] {
   const { orders, hubs, site, trips, opts, cfg } = input
   const at = coordOf(far.order)
   if (!at) return []
   const base = forecast(orders, current, cfg, opts.vehicleKg)
-  const kmTo = (h: DeliveryHub) => haversineKm(hubPoint(h), at) * ROAD_FACTOR
-  const evaluate = (hub: DeliveryHub | null, hubOrders: number, hubList: DeliveryHub[], overrides: Record<number, number>): FarOption => {
+  const kmTo = (h: CampaignHubOption) => haversineKm(hubPoint(h), at) * ROAD_FACTOR
+  const evaluate = (hub: CampaignHubOption | null, hubOrders: number, hubList: CampaignHubOption[], overrides: Record<number, number>): FarOption => {
     const fleet = composeFleet(orders, hubList, site, trips, { ...opts, overrides })
     const f = forecast(orders, fleet, cfg, opts.vehicleKg)
     const tripDelta = f.tripCost - base.tripCost
@@ -775,7 +780,7 @@ export function farOrderOptions(
     .map(({ hub, n }) => evaluate(hub, n, hubs, { ...opts.overrides, [far.order.preOrderId]: hub.hubId }))
     .sort((a, b) => a.addedCost - b.addedCost || a.km - b.km)
     .slice(0, 2)
-  const spot = { hubId: -far.order.preOrderId, name: 'Hub mới', address: far.order.shippingAddress ?? '', latitude: at[0], longitude: at[1], active: true } as DeliveryHub
+  const spot = { hubId: -far.order.preOrderId, name: 'Hub mới', address: far.order.shippingAddress ?? '', latitude: at[0], longitude: at[1], active: true } as CampaignHubOption
   const list = [...existing, evaluate(null, 0, [...hubs, spot], opts.overrides ?? {})]
   const perOrder = (o: FarOption) => o.addedCost / o.served
   const cheapest = list.reduce((a, b) => (perOrder(b) < perOrder(a) ? b : a))
@@ -812,19 +817,26 @@ export function compareVehicleSizes(
   sizes: number[],
   input: {
     orders: PreOrderResponse[]
-    hubs: DeliveryHub[]
+    hubs: CampaignHubOption[]
     site: LatLng | null
     trips: HubTrip[]
     cfg: HubFeeConfig
     overrides?: Record<number, number>
     replan?: boolean
+    splitUrgentWave?: boolean
     /** Sức chở của từng tài xế đang gọi được (đúng bán kính, chưa nhận xe nào) */
     driverCaps: number[]
   },
 ): SizeOption[] {
-  const { orders, hubs, site, trips, cfg, overrides, replan, driverCaps } = input
+  const { orders, hubs, site, trips, cfg, overrides, replan, splitUrgentWave, driverCaps } = input
   const list = sizes.map((kg) => {
-    const fleet = composeFleet(orders, hubs, site, trips, { vehicleKg: kg, replan, overrides, group: (loads) => suggestGroups(loads, site, cfg, kg) })
+    const fleet = composeFleet(orders, hubs, site, trips, {
+      vehicleKg: kg,
+      replan,
+      overrides,
+      splitUrgentWave,
+      group: (loads) => suggestGroups(loads, site, cfg, kg),
+    })
     const f = forecast(orders, fleet, cfg, kg)
     const open = fleet.vehicles.filter((v) => v.trip?.driverId == null)
     return { kg, vehicles: fleet.vehicles.length, tripCost: f.tripCost, profit: f.profit, noDriver: vehiclesWithoutDriver(open.map((v) => v.totalKg), driverCaps), best: false }

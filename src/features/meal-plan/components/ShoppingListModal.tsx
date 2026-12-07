@@ -14,8 +14,14 @@ import {
   ArrowRight,
 } from 'lucide-react'
 import { useShoppingList } from '../hooks/useMealPlanQueries'
+import {
+  buildPlanItemsSignature,
+  useAddedMealPlansStore,
+} from '../stores/useAddedMealPlansStore'
+import { useMyCart } from '@/features/cart'
 import { cartService } from '@/services'
 import { useUiStore } from '@/stores/useUiStore'
+import { getErrorMessage } from '@/utils'
 import { useQueryClient } from '@tanstack/react-query'
 
 interface ShoppingListModalProps {
@@ -28,22 +34,48 @@ export default function ShoppingListModal({ isOpen, onClose, planId }: ShoppingL
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { data: shoppingList, isLoading } = useShoppingList(planId)
+  const { data: cart, isFetched: isCartFetched } = useMyCart()
+  const addedPlans = useAddedMealPlansStore((s) => s.addedPlans)
+  const markPlanAdded = useAddedMealPlansStore((s) => s.markPlanAdded)
+  const clearPlanAdded = useAddedMealPlansStore((s) => s.clearPlanAdded)
 
-  // Local state for interactive quantity customization
+  const inCartByComboId = useMemo(() => {
+    const map: Record<number, number> = {}
+    cart?.shopCarts?.forEach((sc) => {
+      sc.items?.forEach((item) => {
+        if (item.itemType === 'BUILD_COMBO') {
+          const comboId = item.buildComboId ?? item.itemId
+          if (comboId) {
+            map[comboId] = (map[comboId] ?? 0) + (item.quantity || 0)
+          }
+        }
+      })
+    })
+    return map
+  }, [cart])
+
   const [quantities, setQuantities] = useState<Record<number, number>>({})
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
   const [isAdding, setIsAdding] = useState(false)
   const [successMsg, setSuccessMsg] = useState('')
 
-  // Sync state whenever shoppingList is loaded
+  useEffect(() => {
+    setSuccessMsg('')
+  }, [isOpen, planId])
+
   useEffect(() => {
     if (shoppingList?.items) {
       const initQty: Record<number, number> = {}
       const initSelected = new Set<number>()
 
       shoppingList.items.forEach((item) => {
-        initQty[item.comboId] = item.totalQuantity
-        if (item.inStock) {
+        const canBuy = item.inStock || item.stockAvailable > 0
+        const initialQty =
+          item.stockAvailable > 0
+            ? Math.min(item.totalQuantity, item.stockAvailable)
+            : item.totalQuantity
+        initQty[item.comboId] = Math.max(1, initialQty)
+        if (canBuy) {
           initSelected.add(item.comboId)
         }
       })
@@ -53,7 +85,6 @@ export default function ShoppingListModal({ isOpen, onClose, planId }: ShoppingL
     }
   }, [shoppingList])
 
-  // Toggle item selection
   const toggleSelect = (comboId: number) => {
     const next = new Set(selectedIds)
     if (next.has(comboId)) {
@@ -64,16 +95,15 @@ export default function ShoppingListModal({ isOpen, onClose, planId }: ShoppingL
     setSelectedIds(next)
   }
 
-  // Adjust quantity
-  const handleQuantityChange = (comboId: number, delta: number) => {
+  const handleQuantityChange = (comboId: number, delta: number, maxStock?: number) => {
     setQuantities((prev) => {
       const current = prev[comboId] || 1
-      const nextVal = Math.max(1, current + delta)
+      const rawNext = Math.max(1, current + delta)
+      const nextVal = maxStock && maxStock > 0 ? Math.min(maxStock, rawNext) : rawNext
       return { ...prev, [comboId]: nextVal }
     })
   }
 
-  // Group items by shop for Farm Clustering optimization
   const groupedByShop = useMemo(() => {
     if (!shoppingList?.items) return {}
     const groups: Record<string, typeof shoppingList.items> = {}
@@ -85,51 +115,130 @@ export default function ShoppingListModal({ isOpen, onClose, planId }: ShoppingL
     return groups
   }, [shoppingList])
 
-  // Calculate customized total
-  const { customizedTotal, selectedCount } = useMemo(() => {
-    if (!shoppingList?.items) return { customizedTotal: 0, selectedCount: 0 }
+  const {
+    customizedTotal,
+    selectedCount,
+    selectedPurchasableItems,
+    selectedItemsMap,
+    selectedSignature,
+    missingToAdd,
+  } = useMemo(() => {
+    if (!shoppingList?.items) {
+      return {
+        customizedTotal: 0,
+        selectedCount: 0,
+        selectedPurchasableItems: [] as NonNullable<typeof shoppingList>['items'],
+        selectedItemsMap: {} as Record<number, number>,
+        selectedSignature: '',
+        missingToAdd: [] as { item: NonNullable<typeof shoppingList>['items'][number]; deltaQty: number }[],
+      }
+    }
 
     let total = 0
     let count = 0
+    const purchasable: typeof shoppingList.items = []
+    const selectedMap: Record<number, number> = {}
+    const missing: { item: (typeof shoppingList.items)[number]; deltaQty: number }[] = []
 
     shoppingList.items.forEach((item) => {
       if (selectedIds.has(item.comboId)) {
         const qty = quantities[item.comboId] ?? item.totalQuantity
         total += (item.unitPrice || 0) * qty
         count += qty
+
+        const canBuy = item.inStock || item.stockAvailable > 0
+        if (canBuy) {
+          purchasable.push(item)
+          const targetQty =
+            item.stockAvailable > 0 ? Math.min(qty, item.stockAvailable) : qty
+          selectedMap[item.comboId] = targetQty
+          const inCartQty = inCartByComboId[item.comboId] ?? 0
+          const deltaQty = Math.max(0, targetQty - inCartQty)
+          if (deltaQty > 0) {
+            missing.push({ item, deltaQty })
+          }
+        }
       }
     })
 
-    return { customizedTotal: total, selectedCount: count }
-  }, [shoppingList, selectedIds, quantities])
+    return {
+      customizedTotal: total,
+      selectedCount: count,
+      selectedPurchasableItems: purchasable,
+      selectedItemsMap: selectedMap,
+      selectedSignature: buildPlanItemsSignature(selectedMap),
+      missingToAdd: missing,
+    }
+  }, [shoppingList, selectedIds, quantities, inCartByComboId])
+
+  const addedRecord = planId ? addedPlans[planId] : undefined
+
+  // Nếu người dùng đã xóa hết món của thực đơn này khỏi giỏ hoặc đã thanh toán xong -> gỡ dấu đã thêm
+  useEffect(() => {
+    if (!planId || !isCartFetched || !addedRecord) return
+    const anyStillInCart = Object.keys(addedRecord.items).some(
+      (cid) => (inCartByComboId[Number(cid)] ?? 0) > 0,
+    )
+    if (!anyStillInCart) {
+      clearPlanAdded(planId)
+    }
+  }, [planId, isCartFetched, addedRecord, inCartByComboId, clearPlanAdded])
+
+  const allThisPlanInCart =
+    Boolean(addedRecord) &&
+    selectedPurchasableItems.length > 0 &&
+    addedRecord?.signature === selectedSignature &&
+    missingToAdd.length === 0
+
+  const planUpdatedAfterAdd = Boolean(addedRecord) && missingToAdd.length > 0
 
   if (!isOpen || !planId) return null
 
-  const handleAddToCart = async () => {
+  const handleAddToCart = async (onlyMissing = false) => {
     if (!shoppingList?.items || selectedIds.size === 0) return
 
     setSuccessMsg('')
     setIsAdding(true)
 
     try {
-      const itemsToAdd = shoppingList.items.filter((item) => selectedIds.has(item.comboId) && item.inStock)
-
-      await Promise.all(
-        itemsToAdd.map((item) =>
-          cartService.addToCart({
-            itemType: 'BUILD_COMBO',
-            itemId: item.comboId,
-            quantity: quantities[item.comboId] ?? item.totalQuantity,
+      const entries = onlyMissing
+        ? missingToAdd.map((m) => ({ item: m.item, qty: m.deltaQty }))
+        : selectedPurchasableItems.map((item) => {
+            const desiredQty = quantities[item.comboId] ?? item.totalQuantity
+            const safeQty =
+              item.stockAvailable > 0 ? Math.min(desiredQty, item.stockAvailable) : desiredQty
+            return { item, qty: Math.max(1, safeQty) }
           })
-        )
-      )
 
-      queryClient.invalidateQueries({ queryKey: ['cart'] })
-      setSuccessMsg(`Đã thêm ${itemsToAdd.length} combo vào giỏ hàng thành công!`)
-      useUiStore.getState().showToast(`Đã thêm ${itemsToAdd.length} combo vào giỏ hàng!`)
-    } catch (e: any) {
+      if (entries.length === 0) return
+
+      for (const entry of entries) {
+        await cartService.addToCart({
+          itemType: 'BUILD_COMBO',
+          itemId: entry.item.comboId,
+          quantity: entry.qty,
+        })
+      }
+
+      await queryClient.refetchQueries({ queryKey: ['cart'] })
+      markPlanAdded(planId, selectedSignature, selectedItemsMap)
+      setSuccessMsg(
+        onlyMissing
+          ? `Đã cập nhật thêm ${entries.length} combo mới vào giỏ hàng thành công!`
+          : `Đã thêm ${entries.length} combo vào giỏ hàng thành công!`,
+      )
+      useUiStore.getState().showToast(`Đã thêm ${entries.length} combo vào giỏ hàng!`, 'success', {
+        action: {
+          label: 'Xem giỏ',
+          onClick: () => {
+            onClose()
+            useUiStore.getState().openCart()
+          },
+        },
+      })
+    } catch (e: unknown) {
       console.error(e)
-      useUiStore.getState().showToast(e?.message || 'Có lỗi khi thêm vào giỏ hàng')
+      useUiStore.getState().showToast(getErrorMessage(e, 'Có lỗi khi thêm vào giỏ hàng'), 'error')
     } finally {
       setIsAdding(false)
     }
@@ -137,41 +246,41 @@ export default function ShoppingListModal({ isOpen, onClose, planId }: ShoppingL
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs" onClick={onClose} />
+      <div className="fixed inset-0 bg-ink/55 backdrop-blur-xs" onClick={onClose} />
 
-      {/* Modal Dialog */}
-      <div className="relative z-10 flex max-h-[90vh] w-full max-w-2xl flex-col rounded-3xl bg-white shadow-2xl overflow-hidden border border-slate-100">
+      <div className="relative z-10 flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-panel border border-line bg-white shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4 bg-gradient-to-r from-emerald-50 via-teal-50/50 to-white">
+        <div className="flex items-center justify-between border-b border-line bg-paper-warm px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-700 text-white shadow-md shadow-emerald-700/20">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-card bg-leaf-600 text-white shadow-card">
               <ShoppingBag size={20} />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-800">
-                Danh Sách Đi Chợ (Shopping List)
-              </h3>
-              <p className="text-xs text-slate-500">
-                Tự do tăng/giảm số lượng hoặc bỏ chọn combo đã có sẵn ở nhà trước khi mua
+              <h3 className="text-base sm:text-lg font-bold text-ink">Danh Sách Đi Chợ</h3>
+              <p className="text-xs text-ink-muted">
+                Tùy chỉnh số lượng hoặc bỏ chọn combo đã có sẵn ở nhà trước khi thêm vào giỏ
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
+            aria-label="Đóng"
+            className="rounded-full p-2 text-ink-muted transition hover:bg-line/50 hover:text-ink"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-5">
-          {successMsg && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-xs font-semibold text-emerald-900 shadow-xs">
+        <div className="scrollbar-modal flex-1 space-y-4 overflow-y-auto p-6">
+          {(successMsg || allThisPlanInCart) && (
+            <div className="flex flex-col justify-between gap-3 rounded-card border border-leaf-200 bg-leaf-50 p-4 text-xs font-semibold text-leaf-900 sm:flex-row sm:items-center">
               <div className="flex items-center gap-2">
-                <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
-                <span>{successMsg}</span>
+                <CheckCircle2 size={18} className="shrink-0 text-leaf-600" />
+                <span className="text-sm">
+                  {successMsg || 'Các combo của thực đơn này hiện đã có trong giỏ hàng.'}
+                </span>
               </div>
               <button
                 type="button"
@@ -179,107 +288,114 @@ export default function ShoppingListModal({ isOpen, onClose, planId }: ShoppingL
                   onClose()
                   navigate('/cart')
                 }}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-black text-white hover:bg-emerald-800 transition shadow-sm shrink-0"
+                className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-leaf-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-leaf-700"
               >
                 <ShoppingCart size={14} />
-                <span>Đến Giỏ Hàng & Thanh Toán Ngay</span>
-                <ArrowRight size={13} />
+                <span>Đến Giỏ Hàng</span>
+                <ArrowRight size={14} />
               </button>
             </div>
           )}
 
           {isLoading ? (
-            <div className="flex flex-col items-center justify-center py-12 gap-3 text-slate-400">
-              <RefreshCw size={24} className="animate-spin text-emerald-600" />
-              <span className="text-xs">Đang kiểm tra tồn kho tại các nhà vườn...</span>
+            <div className="flex flex-col items-center justify-center gap-3 py-12 text-ink-muted">
+              <RefreshCw size={24} className="animate-spin text-leaf-600" />
+              <span className="text-sm">Đang kiểm tra tồn kho tại các nhà vườn...</span>
             </div>
           ) : shoppingList ? (
             <>
-              {/* Tình trạng tồn kho tổng thể */}
+              {/* Tình trạng tồn kho */}
               <div
-                className={`flex items-center gap-2 rounded-2xl p-3 text-xs font-semibold border ${
+                className={`flex items-center gap-2.5 rounded-card border p-3.5 text-xs font-semibold ${
                   shoppingList.allInStock
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                    : 'border-amber-200 bg-amber-50 text-amber-900'
+                    ? 'border-leaf-200 bg-leaf-50 text-leaf-900'
+                    : 'border-sun-500/45 bg-sun-100/70 text-soil-900'
                 }`}
               >
                 {shoppingList.allInStock ? (
                   <>
-                    <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
-                    <span>Toàn bộ {shoppingList.totalCombosCount} combo đều còn hàng sẵn sàng giao.</span>
+                    <CheckCircle2 size={17} className="shrink-0 text-leaf-600" />
+                    <span>
+                      Toàn bộ {shoppingList.totalCombosCount} combo đều còn hàng, sẵn sàng giao.
+                    </span>
                   </>
                 ) : (
                   <>
-                    <AlertTriangle size={16} className="text-amber-600 shrink-0" />
-                    <span>Một số combo tạm thời thiếu hàng tại nhà vườn (đã tự động bỏ chọn). Vui lòng kiểm tra bên dưới.</span>
+                    <AlertTriangle size={17} className="shrink-0 text-soil-700" />
+                    <span>
+                      Một số combo không đủ tồn kho theo kế hoạch tại nhà vườn (đã tự động điều chỉnh
+                      theo số suất còn lại hoặc bỏ chọn món đã hết).
+                    </span>
                   </>
                 )}
               </div>
 
-              {/* Case 8: Farm Clustering Optimization Indicator */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-teal-50/70 border border-teal-200/80 px-4 py-2.5 text-xs text-teal-950">
+              {/* Gom nhà vườn */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-paper px-4 py-3 text-xs text-ink">
                 <div className="flex items-center gap-2">
-                  <Store size={15} className="text-teal-700 shrink-0" />
+                  <Store size={15} className="shrink-0 text-leaf-700" />
                   <span>
-                    Gom đơn từ: <b>{Object.keys(groupedByShop).length} nhà vườn</b>
+                    Gom đơn từ: <strong>{Object.keys(groupedByShop).length} nhà vườn</strong>
                   </span>
                 </div>
                 {Object.keys(groupedByShop).length <= 2 ? (
-                  <span className="rounded-full bg-emerald-600 text-white font-bold px-2.5 py-0.5 text-[10px] shadow-xs">
-                    🌾 Gom 1-2 kiện nông sản: Tiết kiệm ~70% phí ship!
+                  <span className="rounded-full bg-leaf-600 px-3 py-0.5 text-xs font-bold text-white">
+                    Gom gọn 1–2 kiện · Tiết kiệm phí giao hàng
                   </span>
                 ) : (
-                  <span className="text-slate-500 text-[11px]">
+                  <span className="text-xs text-ink-muted">
                     Đóng gói theo từng nhà vườn riêng biệt
                   </span>
                 )}
               </div>
 
-              {/* Danh sách các Combo cần mua phân nhóm theo Nhà Vườn */}
+              {/* Danh sách phân nhóm theo Nhà Vườn */}
               <div className="space-y-4">
                 {Object.entries(groupedByShop).map(([shopName, items]) => (
-                  <div key={shopName} className="rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-2xs">
-                    {/* Header Nhà Vườn */}
-                    <div className="flex items-center justify-between bg-slate-50/90 px-4 py-2.5 border-b border-slate-100 text-xs font-bold text-slate-700">
+                  <div
+                    key={shopName}
+                    className="overflow-hidden rounded-card border border-line bg-white shadow-xs"
+                  >
+                    <div className="flex items-center justify-between border-b border-line bg-paper-warm px-4 py-2.5 text-xs font-bold text-ink">
                       <div className="flex items-center gap-2">
-                        <Store size={14} className="text-emerald-700" />
-                        <span className="text-slate-900">{shopName}</span>
+                        <Store size={15} className="text-leaf-700" />
+                        <span>{shopName}</span>
                       </div>
-                      <span className="text-emerald-700 bg-emerald-50 border border-emerald-200/60 font-semibold px-2 py-0.5 rounded-full text-[10px]">
+                      <span className="rounded-full border border-leaf-200 bg-leaf-50 px-2.5 py-0.5 text-xs font-semibold text-leaf-700">
                         {items.length} combo
                       </span>
                     </div>
 
-                    {/* Danh sách combo thuộc nhà vườn này */}
-                    <div className="divide-y divide-slate-100">
+                    <div className="divide-y divide-line">
                       {items.map((item) => {
                         const isChecked = selectedIds.has(item.comboId)
-                        const qty = quantities[item.comboId] ?? item.totalQuantity
+                        const hasPartialStock = !item.inStock && item.stockAvailable > 0
+                        const canPurchase = item.inStock || item.stockAvailable > 0
+                        const qty = quantities[item.comboId] ?? Math.min(item.totalQuantity, Math.max(1, item.stockAvailable || item.totalQuantity))
                         const itemSubtotal = (item.unitPrice || 0) * qty
 
                         return (
                           <div
                             key={item.comboId}
                             className={`flex items-center gap-3.5 p-3.5 transition ${
-                              isChecked ? 'bg-white' : 'bg-slate-50/60 opacity-60'
+                              isChecked ? 'bg-white' : 'bg-paper/70 opacity-60'
                             }`}
                           >
-                            {/* Checkbox chọn mua */}
                             <button
                               type="button"
-                              disabled={!item.inStock}
+                              disabled={!canPurchase}
                               onClick={() => toggleSelect(item.comboId)}
-                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
+                              aria-label={`Chọn ${item.comboName}`}
+                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition disabled:opacity-40 ${
                                 isChecked
-                                  ? 'border-emerald-600 bg-emerald-600 text-white'
-                                  : 'border-slate-300 bg-white hover:border-slate-400'
-                              } disabled:opacity-40`}
+                                  ? 'border-leaf-600 bg-leaf-600 text-white'
+                                  : 'border-line-strong bg-white hover:border-leaf-600'
+                              }`}
                             >
                               {isChecked && <Check size={13} strokeWidth={3} />}
                             </button>
 
-                            {/* Ảnh */}
-                            <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-slate-100 border border-slate-200">
+                            <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-line bg-paper-warm">
                               {item.imageUrl ? (
                                 <img
                                   src={item.imageUrl}
@@ -287,86 +403,98 @@ export default function ShoppingListModal({ isOpen, onClose, planId }: ShoppingL
                                   className="h-full w-full object-cover"
                                 />
                               ) : (
-                                <div className="flex h-full w-full items-center justify-center text-slate-400">
+                                <div className="flex h-full w-full items-center justify-center text-ink-subtle">
                                   <ShoppingBag size={18} />
                                 </div>
                               )}
                             </div>
 
-                            {/* Chi tiết */}
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-2">
-                                <span className="truncate text-sm font-bold text-slate-800">
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="truncate text-sm font-bold text-ink">
                                   {item.comboName}
                                 </span>
                                 {item.inStock ? (
-                                  <span className="rounded-full bg-emerald-100 px-2 py-0.2 text-[10px] font-bold text-emerald-800">
+                                  <span className="rounded-full bg-leaf-100 px-2 py-0.5 text-xs font-bold text-leaf-800">
                                     Còn {item.stockAvailable}
                                   </span>
+                                ) : hasPartialStock ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full border border-sun-500/40 bg-sun-100 px-2 py-0.5 text-xs font-bold text-soil-800">
+                                    <AlertTriangle size={11} /> Chỉ còn {item.stockAvailable}/{item.totalQuantity} suất
+                                  </span>
                                 ) : (
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.2 text-[10px] font-bold text-rose-800 border border-rose-200">
-                                    <AlertTriangle size={10} /> Hết hàng
+                                  <span className="inline-flex items-center gap-1 rounded-full border border-sale/30 bg-sale-soft px-2 py-0.5 text-xs font-bold text-sale">
+                                    <AlertTriangle size={11} /> Hết hàng
                                   </span>
                                 )}
                               </div>
 
-                              {/* Region & Type */}
-                              <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
                                 {(item.regionDisplayName || item.region) && (
-                                  <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.2 text-[10px] font-bold text-amber-900 border border-amber-200/80">
+                                  <span className="rounded-md border border-soil-100 bg-soil-50 px-2 py-0.5 text-xs font-semibold text-soil-700">
                                     {item.regionDisplayName || item.region}
                                   </span>
                                 )}
                                 {item.comboType && (
-                                  <span className="inline-flex items-center gap-1 rounded-md bg-sky-50 px-1.5 py-0.2 text-[10px] font-semibold text-sky-800 border border-sky-200/80">
-                                    🏷️ {item.comboType}
+                                  <span className="rounded-md border border-line bg-paper px-2 py-0.5 text-xs font-medium text-ink-muted">
+                                    {item.comboType}
+                                  </span>
+                                )}
+                                {(inCartByComboId[item.comboId] ?? 0) > 0 && (
+                                  <span className="inline-flex items-center gap-1 rounded-md border border-leaf-200 bg-leaf-50 px-2 py-0.5 text-xs font-bold text-leaf-700">
+                                    <CheckCircle2 size={11} />
+                                    Đã có ×{inCartByComboId[item.comboId]} trong giỏ
                                   </span>
                                 )}
                               </div>
 
-                              {/* Gợi ý nấu kèm ngoài sàn */}
                               {item.cookingSuggestion && (
-                                <div className="mt-1 rounded-md bg-orange-50/70 border border-orange-200/60 px-2 py-1 text-[11px] text-slate-700 leading-snug">
-                                  <span className="font-bold text-orange-900">💡 Gợi ý nấu kèm: </span>
+                                <div className="rounded-md border border-soil-100 bg-soil-50/70 px-2.5 py-1 text-xs leading-snug text-ink">
+                                  <span className="font-bold text-soil-700">Gợi ý nấu kèm: </span>
                                   <span>{item.cookingSuggestion}</span>
                                 </div>
                               )}
 
-                              <div className="mt-1 flex items-center gap-3 text-xs text-slate-500">
-                                <span>
-                                  Đơn giá: <b className="text-slate-700">{(item.unitPrice || 0).toLocaleString('vi-VN')}đ</b>
-                                </span>
+                              <div className="text-xs text-ink-muted">
+                                Đơn giá:{' '}
+                                <strong className="text-ink">
+                                  {(item.unitPrice || 0).toLocaleString('vi-VN')}đ
+                                </strong>
                               </div>
                             </div>
 
-                            {/* Stepper điều chỉnh số lượng */}
-                            {item.inStock && isChecked && (
-                              <div className="flex items-center rounded-lg border border-slate-200 bg-white shadow-2xs shrink-0">
+                            {canPurchase && isChecked && (
+                              <div className="flex shrink-0 items-center rounded-lg border border-line bg-white">
                                 <button
                                   type="button"
                                   disabled={qty <= 1}
-                                  onClick={() => handleQuantityChange(item.comboId, -1)}
-                                  className="p-1 text-slate-500 hover:text-slate-800 disabled:opacity-40"
+                                  onClick={() =>
+                                    handleQuantityChange(item.comboId, -1, item.stockAvailable)
+                                  }
+                                  aria-label="Giảm số lượng"
+                                  className="p-1.5 text-ink-muted hover:text-ink disabled:opacity-40"
                                 >
                                   <Minus size={12} />
                                 </button>
-                                <span className="px-1.5 text-xs font-bold text-slate-800">
+                                <span className="min-w-[24px] text-center text-xs font-bold text-ink">
                                   {qty}
                                 </span>
                                 <button
                                   type="button"
                                   disabled={qty >= item.stockAvailable}
-                                  onClick={() => handleQuantityChange(item.comboId, 1)}
-                                  className="p-1 text-slate-500 hover:text-slate-800 disabled:opacity-40"
+                                  onClick={() =>
+                                    handleQuantityChange(item.comboId, 1, item.stockAvailable)
+                                  }
+                                  aria-label="Tăng số lượng"
+                                  className="p-1.5 text-ink-muted hover:text-ink disabled:opacity-40"
                                 >
                                   <Plus size={12} />
                                 </button>
                               </div>
                             )}
 
-                            {/* Thành tiền */}
-                            <div className="text-right shrink-0 min-w-[80px]">
-                              <div className="text-sm font-bold text-emerald-800">
+                            <div className="min-w-[84px] shrink-0 text-right">
+                              <div className="text-sm font-bold text-leaf-700">
                                 {itemSubtotal.toLocaleString('vi-VN')}đ
                               </div>
                             </div>
@@ -378,27 +506,27 @@ export default function ShoppingListModal({ isOpen, onClose, planId }: ShoppingL
                 ))}
               </div>
 
-              {/* Tổng cộng & Nút Thêm Giỏ Hàng */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl bg-slate-50 p-4 border border-slate-200">
+              {/* Tổng cộng & Thêm vào giỏ */}
+              <div className="flex flex-col justify-between gap-3 rounded-card border border-line bg-paper-warm p-4 sm:flex-row sm:items-center">
                 <div>
-                  <span className="text-xs text-slate-500">
+                  <span className="text-xs text-ink-muted">
                     Tổng chi phí ({selectedCount} combo được chọn)
                   </span>
-                  <div className="text-lg font-black text-slate-900">
+                  <div className="text-lg font-extrabold text-leaf-700">
                     {customizedTotal.toLocaleString('vi-VN')}đ
                   </div>
                 </div>
 
-                {successMsg ? (
+                {successMsg || allThisPlanInCart ? (
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={handleAddToCart}
+                      onClick={() => handleAddToCart(false)}
                       disabled={isAdding || selectedIds.size === 0}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-100 border border-slate-200 px-3.5 py-3 text-xs font-bold text-slate-700 hover:bg-slate-200 disabled:opacity-50 transition"
+                      className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-line-strong bg-white px-4 py-2 text-xs font-bold text-ink transition hover:bg-paper disabled:opacity-50"
                     >
-                      <RefreshCw size={13} className={isAdding ? 'animate-spin' : ''} />
-                      <span>{isAdding ? 'Đang thêm...' : 'Thêm Lại'}</span>
+                      <RefreshCw size={14} className={isAdding ? 'animate-spin' : ''} />
+                      <span>{isAdding ? 'Đang thêm...' : 'Thêm thêm suất'}</span>
                     </button>
                     <button
                       type="button"
@@ -406,28 +534,47 @@ export default function ShoppingListModal({ isOpen, onClose, planId }: ShoppingL
                         onClose()
                         navigate('/cart')
                       }}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-700 to-teal-700 px-5 py-3 text-xs font-black text-white shadow-md shadow-emerald-700/25 hover:brightness-105 transition"
+                      className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-leaf-600 px-5 py-2 text-sm font-bold text-white shadow-card transition hover:bg-leaf-700"
                     >
                       <ShoppingCart size={15} />
-                      <span>Đi Đến Giỏ Hàng Thanh Toán</span>
-                      <ArrowRight size={14} />
+                      <span>Đi Đến Giỏ Hàng</span>
+                      <ArrowRight size={15} />
                     </button>
                   </div>
-                ) : (
+                ) : planUpdatedAfterAdd ? (
                   <button
                     type="button"
-                    onClick={handleAddToCart}
+                    onClick={() => handleAddToCart(true)}
                     disabled={isAdding || selectedIds.size === 0}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-xs font-bold text-white shadow-md shadow-emerald-700/20 hover:bg-emerald-800 disabled:opacity-50 transition"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-leaf-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-leaf-700 disabled:opacity-50"
                   >
                     {isAdding ? (
                       <>
-                        <RefreshCw size={14} className="animate-spin" />
-                        <span>Đang thêm giỏ hàng...</span>
+                        <RefreshCw size={15} className="animate-spin" />
+                        <span>Đang cập nhật...</span>
                       </>
                     ) : (
                       <>
-                        <ShoppingCart size={15} />
+                        <ShoppingCart size={16} />
+                        <span>Cập Nhật Giỏ Hàng</span>
+                      </>
+                    )}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleAddToCart(false)}
+                    disabled={isAdding || selectedIds.size === 0}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-leaf-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-leaf-700 disabled:opacity-50"
+                  >
+                    {isAdding ? (
+                      <>
+                        <RefreshCw size={15} className="animate-spin" />
+                        <span>Đang thêm vào giỏ...</span>
+                      </>
+                    ) : (
+                      <>
+                        <ShoppingCart size={16} />
                         <span>Thêm Vào Giỏ Hàng</span>
                       </>
                     )}

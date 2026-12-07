@@ -93,7 +93,7 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
           </button>
         </div>
 
-        <div className="overflow-y-auto max-h-[65vh] px-6 py-4 space-y-4">
+        <div className="overflow-y-auto scrollbar-modal max-h-[65vh] px-6 py-4 space-y-4">
 
           {/* Khách hàng */}
           <Section label="Khách hàng">
@@ -122,7 +122,7 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
                     )}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <p className="text-sm font-bold text-gray-800 truncate">{name}</p>
+                        <p className="text-sm font-bold text-gray-800 leading-snug break-words">{name}</p>
                         {item.isRequestedReturn && (
                           <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-100 text-rose-700 border border-rose-200 shrink-0">
                             <RotateCcw size={9} /> Đã hoàn trả
@@ -142,13 +142,52 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
             </div>
           </Section>
 
-          {/* Tổng tiền */}
-          <div className="bg-emerald-50 border border-emerald-100 rounded-2xl px-4 py-3 flex justify-between items-center">
-            <span className="text-sm font-bold text-gray-600">Tổng cộng</span>
-            <span className="text-lg font-black text-emerald-700">
-              {order.totalAmount.toLocaleString('vi-VN')}đ
-            </span>
-          </div>
+          {/* Chi tiết thanh toán rõ tiền hàng, phí ship, voucher, tổng khách trả */}
+          {(() => {
+            const itemsSubtotal = (order.items || []).reduce((sum, item) => {
+              const qty = item.quantityKg ?? item.quantity
+              const price = item.pricePerKg ?? item.unitPrice
+              return sum + Number(item.subtotal ?? qty * price)
+            }, 0)
+            const shippingFee = Number(order.shippingFee ?? 0)
+            const voucherDiscount = Number(order.voucherDiscountAmount ?? 0)
+            const paymentLabel =
+              (order.paymentMethod ?? '').toUpperCase() === 'PAYOS'
+                ? 'Chuyển khoản VietQR (PayOS)'
+                : (order.paymentMethod ?? '').toUpperCase() === 'WALLET'
+                  ? 'Ví CapNong'
+                  : 'Thanh toán tiền mặt (COD)'
+            return (
+              <div className="bg-emerald-50/80 border border-emerald-100 rounded-2xl px-4 py-3 space-y-1.5 text-xs">
+                <div className="flex justify-between items-center text-gray-600">
+                  <span>Tiền hàng ({(order.items || []).length} mặt hàng)</span>
+                  <span className="font-bold text-gray-900 tabular-nums">{itemsSubtotal.toLocaleString('vi-VN')} đ</span>
+                </div>
+                <div className="flex justify-between items-center text-gray-600">
+                  <span>Phí vận chuyển</span>
+                  <span className="font-bold text-gray-900 tabular-nums">
+                    {shippingFee > 0 ? `+${shippingFee.toLocaleString('vi-VN')} đ` : '0 đ'}
+                  </span>
+                </div>
+                {voucherDiscount > 0 && (
+                  <div className="flex justify-between items-center text-rose-600 font-semibold">
+                    <span>Giảm giá voucher</span>
+                    <span className="tabular-nums">-{voucherDiscount.toLocaleString('vi-VN')} đ</span>
+                  </div>
+                )}
+                <div className="pt-2 mt-1 border-t border-emerald-200/70 flex justify-between items-center">
+                  <span className="text-sm font-bold text-gray-800">Tổng khách thanh toán</span>
+                  <span className="text-lg font-black text-emerald-700 tabular-nums">
+                    {Number(order.totalAmount || 0).toLocaleString('vi-VN')} đ
+                  </span>
+                </div>
+                <div className="flex justify-between items-center text-[11px] text-gray-500 pt-0.5">
+                  <span>Hình thức thanh toán</span>
+                  <span className="font-bold text-gray-700">{paymentLabel}</span>
+                </div>
+              </div>
+            )
+          })()}
 
           {/* Chia tiền về ví (dự kiến hoặc đã quyết toán) */}
           {orderId &&
@@ -255,7 +294,7 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
               onClick={handleReady}
               disabled={isProcessing}
               className="w-full py-3 rounded-2xl font-black text-sm
-                bg-purple-500 text-white hover:bg-purple-600 transition-all
+                bg-[#326318] text-white hover:bg-[#254b12] transition-all
                 disabled:opacity-40"
             >
               {readyMutation.isPending ? (

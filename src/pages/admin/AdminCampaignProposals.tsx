@@ -289,8 +289,8 @@ function DetailDialog({ p, onClose, onApprove }: { p: CampaignProposal; onClose:
             </InfoGroup>
             <InfoGroup title="Thời gian" icon={CalendarDays} tone="blue">
               <InfoRow label="Thu hoạch">Từ {fmtDate(p.harvestFrom)} đến {fmtDate(p.harvestTo)}</InfoRow>
-              <InfoRow label="Đề xuất mở chiến dịch">{fmtDate(p.proposedOpenDate)}</InfoRow>
-              <InfoRow label="Đề xuất kết thúc">{fmtDate(p.proposedCloseDate)}</InfoRow>
+              <InfoRow label="Đề xuất mở điểm tập kết">{fmtDate(p.proposedOpenDate)}</InfoRow>
+              <InfoRow label="Kết thúc điểm tập kết">{fmtDate(p.proposedCloseDate)}</InfoRow>
             </InfoGroup>
             <InfoGroup title="Giá" icon={BadgeDollarSign} tone="amber">
               <InfoRow label="Giá mong muốn">{p.desiredPricePerKg ? `${formatVnd(p.desiredPricePerKg)}/kg` : '—'}</InfoRow>
@@ -345,6 +345,84 @@ function DetailDialog({ p, onClose, onApprove }: { p: CampaignProposal; onClose:
         </div>
         {pending && (
           <div className="space-y-3 border-t border-gray-100 bg-gray-50 px-5 py-4">
+            <details className="rounded-xl border border-orange-200 bg-orange-50/60 px-3.5 py-2.5 text-xs">
+              <summary className="cursor-pointer font-bold text-orange-900">
+                Đề nghị shop điều chỉnh giá / ngày / địa điểm (tuỳ chọn khi trả về bổ sung)
+              </summary>
+              <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+                <label className="flex flex-col gap-1 font-bold text-gray-700">
+                  Giá đề nghị (đ/kg)
+                  <input
+                    type="number"
+                    min={0}
+                    placeholder={p.desiredPricePerKg != null ? String(p.desiredPricePerKg) : 'vd 15000'}
+                    onChange={(e) => {
+                      const v = e.target.value.trim()
+                      if (!v) return
+                      const line = `Giá đề nghị: ${Number(v).toLocaleString('vi-VN')}đ/kg`
+                      setNote((prev) => {
+                        const cleaned = prev.replace(/Giá đề nghị: [^;\n]+;?\s*/g, '').trim()
+                        return cleaned ? `${line}; ${cleaned}` : line
+                      })
+                      setNeedNote(null)
+                    }}
+                    className="rounded-lg border border-orange-200 bg-white px-2.5 py-1.5 text-xs font-normal"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 font-bold text-gray-700">
+                  Địa điểm tập kết đề nghị
+                  <input
+                    type="text"
+                    placeholder={p.siteName || 'vd Chợ đầu mối Thủ Đức'}
+                    onBlur={(e) => {
+                      const v = e.target.value.trim()
+                      if (!v) return
+                      const line = `Địa điểm đề nghị: ${v}`
+                      setNote((prev) => {
+                        const cleaned = prev.replace(/Địa điểm đề nghị: [^;\n]+;?\s*/g, '').trim()
+                        return cleaned ? `${line}; ${cleaned}` : line
+                      })
+                      setNeedNote(null)
+                    }}
+                    className="rounded-lg border border-orange-200 bg-white px-2.5 py-1.5 text-xs font-normal"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 font-bold text-gray-700">
+                  Ngày mở điểm tập kết đề nghị
+                  <input
+                    type="date"
+                    onChange={(e) => {
+                      const v = e.target.value
+                      if (!v) return
+                      const line = `Mở tập kết: ${fmtDate(v)}`
+                      setNote((prev) => {
+                        const cleaned = prev.replace(/Mở tập kết: [^;\n]+;?\s*/g, '').trim()
+                        return cleaned ? `${line}; ${cleaned}` : line
+                      })
+                      setNeedNote(null)
+                    }}
+                    className="rounded-lg border border-orange-200 bg-white px-2.5 py-1.5 text-xs font-normal"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 font-bold text-gray-700">
+                  Ngày kết thúc tập kết đề nghị
+                  <input
+                    type="date"
+                    onChange={(e) => {
+                      const v = e.target.value
+                      if (!v) return
+                      const line = `Kết thúc tập kết: ${fmtDate(v)}`
+                      setNote((prev) => {
+                        const cleaned = prev.replace(/Kết thúc tập kết: [^;\n]+;?\s*/g, '').trim()
+                        return cleaned ? `${line}; ${cleaned}` : line
+                      })
+                      setNeedNote(null)
+                    }}
+                    className="rounded-lg border border-orange-200 bg-white px-2.5 py-1.5 text-xs font-normal"
+                  />
+                </label>
+              </div>
+            </details>
             <label className="block text-xs font-bold text-gray-600">
               Lý do / ghi chú cho shop <span className="font-normal text-gray-500">(bắt buộc khi từ chối hoặc trả về bổ sung)</span>
               <textarea
@@ -415,8 +493,8 @@ export function ProposalSourcePanel({ proposals }: { proposals: CampaignProposal
             </InfoGroup>
             <InfoGroup title="Thời gian" icon={CalendarDays} tone="blue">
               <InfoRow label="Thu hoạch">Từ {fmtDate(p.harvestFrom)} đến {fmtDate(p.harvestTo)}</InfoRow>
-              <InfoRow label="Đề xuất mở chiến dịch">{fmtDate(p.proposedOpenDate)}</InfoRow>
-              <InfoRow label="Đề xuất kết thúc">{fmtDate(p.proposedCloseDate)}</InfoRow>
+              <InfoRow label="Đề xuất mở điểm tập kết">{fmtDate(p.proposedOpenDate)}</InfoRow>
+              <InfoRow label="Kết thúc điểm tập kết">{fmtDate(p.proposedCloseDate)}</InfoRow>
             </InfoGroup>
             <InfoGroup title="Giá" icon={BadgeDollarSign} tone="amber">
               <InfoRow label="Giá mong muốn">{p.desiredPricePerKg ? `${formatVnd(p.desiredPricePerKg)}/kg` : '—'}</InfoRow>

@@ -79,8 +79,11 @@ const REGISTRATION_FILTERS = [
 type RegFilterKey = (typeof REGISTRATION_FILTERS)[number]['id']
 
 /** Kênh Nhà Vườn › Chiến dịch giải cứu: xem lời kêu gọi, đăng ký lô hàng, theo dõi duyệt / cân / chi trả */
-export default function Campaigns({ onInfo }: { onInfo?: (msg: string) => void }) {
-  const [view, setView] = useState<'calls' | 'mine' | 'propose'>('calls')
+export default function Campaigns({ onInfo, initialView }: { onInfo?: (msg: string) => void; initialView?: 'calls' | 'mine' | 'propose' }) {
+  const [view, setView] = useState<'calls' | 'mine' | 'propose'>(initialView ?? 'calls')
+  useEffect(() => {
+    if (initialView) setView(initialView)
+  }, [initialView])
   const [regFilter, setRegFilter] = useState<RegFilterKey>('ALL')
   const [registering, setRegistering] = useState<CampaignResponse | null>(null)
   const calls = useQuery({ queryKey: keys.calls, queryFn: () => campaignService.getOpenFarmCalls(), retry: 1 })
@@ -101,17 +104,23 @@ export default function Campaigns({ onInfo }: { onInfo?: (msg: string) => void }
     retry: 1,
   })
   const [adjustingProposal, setAdjustingProposal] = useState<CampaignProposal | null>(null)
+  const [editProposal, setEditProposal] = useState<CampaignProposal | null>(null)
   const pendingAdjustmentProposals = useMemo(() => {
-    return (myProposals.data ?? []).filter(
+    const merged = new Map<number, CampaignProposal>()
+    for (const p of myProposals.data ?? []) merged.set(p.proposalId, p)
+    for (const p of invites.data ?? []) {
+      if ((p.myInvite?.status === 'ACCEPTED' || p.myMemberStatus === 'ACCEPTED') && !merged.has(p.proposalId)) {
+        merged.set(p.proposalId, p)
+      }
+    }
+    return [...merged.values()].filter(
       (p) =>
-        p.status === 'APPROVED' &&
-        (p.adjustments?.length ?? 0) > 0 &&
-        !p.alreadyRegistered &&
-        !p.adjustmentDeclined &&
+        ((p.status === 'APPROVED' && (p.adjustments?.length ?? 0) > 0 && !p.alreadyRegistered && !p.adjustmentDeclined) ||
+          (p.status === 'NEEDS_CHANGES' && !!p.adminNote?.trim())) &&
         p.myMemberStatus !== 'DECLINED' &&
         !localStorage.getItem(`declined_adj_proposal_${p.proposalId}`),
     )
-  }, [myProposals.data, dismissTick])
+  }, [myProposals.data, invites.data, dismissTick])
 
   useEffect(() => {
     if (pendingAdjustmentProposals.length > 0 && !adjustingProposal) {
@@ -175,7 +184,7 @@ export default function Campaigns({ onInfo }: { onInfo?: (msg: string) => void }
       />
 
       {/* 3 việc khác nhau: mỗi thẻ có biểu tượng, tên và một dòng giải thích để shop phân biệt */}
-      <div role="tablist" aria-label="Chiến dịch giải cứu" className="grid gap-3 sm:grid-cols-3">
+      <div id="tour-campaigns-tabs" role="tablist" aria-label="Chiến dịch giải cứu" className="grid gap-3 sm:grid-cols-3">
         {(
           [
             { id: 'calls', icon: Megaphone, title: 'Đang kêu gọi', desc: 'Chiến dịch CapNong đang cần hàng, đăng ký góp lô', n: calls.data?.length ?? 0, alert: 0 },
@@ -272,8 +281,9 @@ export default function Campaigns({ onInfo }: { onInfo?: (msg: string) => void }
         </button>
       )}
 
+      <div id="tour-campaigns-content">
       {view === 'propose' ? (
-        <CampaignProposals onInfo={onInfo} />
+        <CampaignProposals onInfo={onInfo} initialEditing={editProposal} />
       ) : view === 'calls' ? (
         calls.isLoading ? (
           <Skeleton />
@@ -337,6 +347,7 @@ export default function Campaigns({ onInfo }: { onInfo?: (msg: string) => void }
           )}
         </div>
       )}
+      </div>
 
       {invitePopup && pendingAdminInvites.length > 0 && (
         <AdminInvitePopup
@@ -363,6 +374,11 @@ export default function Campaigns({ onInfo }: { onInfo?: (msg: string) => void }
         <ProposalAdjustmentModal
           proposal={adjustingProposal}
           onClose={() => setAdjustingProposal(null)}
+          onEditForChanges={(prop) => {
+            setAdjustingProposal(null)
+            setEditProposal(prop)
+            setView('propose')
+          }}
           onAcceptSuccess={() => {
             setAdjustingProposal(null)
             setView('mine')

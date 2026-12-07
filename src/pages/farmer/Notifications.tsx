@@ -14,6 +14,7 @@ import {
   Wallet,
   ArrowRight,
   Filter,
+  Flame,
 } from 'lucide-react'
 import { useNotificationStore } from '@/stores'
 import { ShopPageHeader } from '@/features/shop'
@@ -23,6 +24,7 @@ interface NotificationsProps {
   onOpenOrderPrep?: (orderId: string) => void
   onNavigateTab?: (tabId: string) => void
   onNavigateToProducts?: (keyword?: string) => void
+  onNavigateToCampaigns?: (view?: 'calls' | 'mine' | 'propose') => void
 }
 
 function formatRelativeTime(dateStr?: string): string {
@@ -56,25 +58,91 @@ function formatRelativeTime(dateStr?: string): string {
 
 /** Trích xuất mã đơn, mã sản phẩm hoặc gợi ý hành động từ nội dung thông báo */
 function parseNotificationAction(nt: NotificationItem) {
+  const typeUpper = (nt.type || '').toUpperCase()
   const text = `${nt.title || ''} ${nt.message || ''}`.toLowerCase()
   const orderMatch = text.match(/#(\d+)/) || text.match(/đơn\s*(?:hàng)?\s*(?:#)?(\d+)/i)
   const orderId = nt.referenceId ? String(nt.referenceId) : orderMatch ? orderMatch[1] : null
 
+  if (
+    typeUpper.includes('CAMPAIGN') ||
+    text.includes('chiến dịch') ||
+    text.includes('đề xuất') ||
+    text.includes('giải cứu') ||
+    text.includes('điểm tập kết') ||
+    text.includes('lô hàng')
+  ) {
+    const isProposalOrInvite =
+      typeUpper.includes('PROPOSAL') ||
+      text.includes('đề xuất') ||
+      text.includes('cùng đề xuất') ||
+      (text.includes('lời mời') && !text.includes('capnong mời'))
+    const isMyLot =
+      text.includes('lô hàng') ||
+      text.includes('tập kết') ||
+      text.includes('cân thực tế') ||
+      text.includes('được phân bổ') ||
+      text.includes('duyệt lô') ||
+      text.includes('từ chối lô')
+    const campaignView: 'calls' | 'mine' | 'propose' = isProposalOrInvite ? 'propose' : isMyLot ? 'mine' : 'calls'
+    return {
+      type: 'CAMPAIGN' as const,
+      label: isProposalOrInvite
+        ? 'Mở Đề xuất chiến dịch'
+        : isMyLot
+          ? 'Xem lô đã đăng ký'
+          : 'Mở Chiến dịch giải cứu',
+      targetTab: 'campaigns',
+      campaignView,
+    }
+  }
+
   if (text.includes('đổi trả') || text.includes('khiếu nại') || text.includes('hoàn tiền')) {
     return {
-      type: 'DISPUTE',
+      type: 'DISPUTE' as const,
       label: orderId ? `Xử lý khiếu nại #${orderId}` : 'Kiểm tra khiếu nại',
       targetTab: 'disputes',
       orderId,
     }
   }
 
-  if (text.includes('quyết toán') || text.includes('ví') || text.includes('doanh thu')) {
+  if (text.includes('quyết toán') || text.includes('ví') || text.includes('doanh thu') || text.includes('rút tiền')) {
     return {
-      type: 'WALLET',
-      label: 'Xem biến động ví',
+      type: 'WALLET' as const,
+      label: 'Xem ví tiền',
       targetTab: 'wallet',
       orderId: null,
+    }
+  }
+
+  if (text.includes('đánh giá')) {
+    return {
+      type: 'REVIEWS' as const,
+      label: 'Xem đánh giá',
+      targetTab: 'reviews',
+    }
+  }
+
+  if (text.includes('tin nhắn')) {
+    return {
+      type: 'MESSAGES' as const,
+      label: 'Mở tin nhắn',
+      targetTab: 'messages',
+    }
+  }
+
+  if (text.includes('voucher') || text.includes('mã giảm giá')) {
+    return {
+      type: 'VOUCHERS' as const,
+      label: 'Xem voucher',
+      targetTab: 'vouchers',
+    }
+  }
+
+  if (text.includes('kyc') || text.includes('xác minh') || text.includes('hồ sơ')) {
+    return {
+      type: 'PROFILE' as const,
+      label: 'Xem hồ sơ shop',
+      targetTab: 'profile',
     }
   }
 
@@ -127,6 +195,7 @@ export default function Notifications({
   onOpenOrderPrep,
   onNavigateTab,
   onNavigateToProducts,
+  onNavigateToCampaigns,
 }: NotificationsProps) {
   const {
     notifications,
@@ -162,23 +231,28 @@ export default function Notifications({
       })
   }, [notifications, activeFilter])
 
-  const handleActionClick = (
-    e: React.MouseEvent,
-    action: ReturnType<typeof parseNotificationAction>,
-    ntId: number,
-  ) => {
-    e.stopPropagation()
-    markAsRead(ntId)
-
+  const navigateAction = (action: ReturnType<typeof parseNotificationAction>, ntId: number, isRead?: boolean) => {
+    if (!isRead) markAsRead(ntId)
     if (!action) return
 
-    if (action.type === 'ORDER' && action.orderId && action.openPrep && onOpenOrderPrep) {
+    if (action.type === 'CAMPAIGN' && onNavigateToCampaigns) {
+      onNavigateToCampaigns(action.campaignView)
+    } else if (action.type === 'ORDER' && action.orderId && action.openPrep && onOpenOrderPrep) {
       onOpenOrderPrep(action.orderId)
     } else if (action.type === 'PRODUCT' && onNavigateToProducts) {
       onNavigateToProducts(action.productName)
     } else if (action.targetTab && onNavigateTab) {
       onNavigateTab(action.targetTab)
     }
+  }
+
+  const handleActionClick = (
+    e: React.MouseEvent,
+    action: ReturnType<typeof parseNotificationAction>,
+    ntId: number,
+  ) => {
+    e.stopPropagation()
+    navigateAction(action, ntId)
   }
 
   return (
@@ -222,7 +296,7 @@ export default function Notifications({
       />
 
       {/* Filter Sub-Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
+      <div id="tour-notifications-filters" className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
         <button
           type="button"
           onClick={() => setActiveFilter('ALL')}
@@ -273,7 +347,7 @@ export default function Notifications({
       </div>
 
       {/* Main Notification Card List */}
-      <div className="bg-white rounded-2xl border border-[#e8ece3] shadow-xs overflow-hidden">
+      <div id="tour-notifications-list" className="bg-white rounded-2xl border border-[#e8ece3] shadow-xs overflow-hidden">
         {isLoading && notifications.length === 0 ? (
           <div className="py-16 text-center text-xs text-[#555d4e] space-y-2">
             <div className="inline-block size-6 border-2 border-[#2b5619] border-t-transparent rounded-full animate-spin" />
@@ -308,6 +382,11 @@ export default function Notifications({
           <div className="divide-y divide-[#f1f4ed]">
             {filteredNotifications.map((nt) => {
               const textLower = `${nt.title || ''} ${nt.message || ''}`.toLowerCase()
+              const isCampaign =
+                (nt.type || '').toUpperCase().includes('CAMPAIGN') ||
+                textLower.includes('chiến dịch') ||
+                textLower.includes('đề xuất') ||
+                textLower.includes('giải cứu')
               const isOrder = textLower.includes('đơn hàng') || textLower.includes('giao hàng')
               const isDispute = textLower.includes('đổi trả') || textLower.includes('khiếu nại')
               const isApproved = textLower.includes('phê duyệt') || nt.type === 'PRODUCT_APPROVED'
@@ -319,9 +398,7 @@ export default function Notifications({
               return (
                 <div
                   key={nt.id}
-                  onClick={() => {
-                    if (!nt.isRead) markAsRead(nt.id)
-                  }}
+                  onClick={() => navigateAction(action, nt.id, nt.isRead)}
                   className={`p-4 sm:p-5 flex items-start gap-3.5 transition-all cursor-pointer group ${
                     nt.isRead
                       ? 'bg-white hover:bg-[#fafcf9]'
@@ -331,7 +408,9 @@ export default function Notifications({
                   {/* Category Icon Badge */}
                   <div
                     className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 border ${
-                      isApproved
+                      isCampaign
+                        ? 'bg-orange-50 text-orange-600 border-orange-200'
+                        : isApproved
                         ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                         : isRejected
                         ? 'bg-rose-50 text-rose-700 border-rose-200'
@@ -344,7 +423,9 @@ export default function Notifications({
                         : 'bg-gray-50 text-gray-600 border-gray-200'
                     }`}
                   >
-                    {isApproved ? (
+                    {isCampaign ? (
+                      <Flame size={18} />
+                    ) : isApproved ? (
                       <CheckCircle2 size={18} />
                     ) : isRejected ? (
                       <XCircle size={18} />

@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, BellRing, CheckCircle2, ChevronDown, Loader2, Lock, Map as MapIcon, PackageCheck, Phone, RotateCcw, Truck, UserCheck, Warehouse } from 'lucide-react'
 import {
   adminCampaignService,
-  adminHubService,
   adminHubTripService,
   type CampaignResponse,
   type DispatchShipper,
@@ -30,6 +29,7 @@ import {
   type LatLng,
 } from '@/features/campaign/deliveryPlan'
 import { formatKg, formatVnd, vehicleCapacity, vehicleLabel } from '@/features/campaign/utils'
+import { useAuth } from '@/stores/useAuthStore'
 import { getErrorMessage } from '@/utils'
 import AfterWeighPanel from './AfterWeighPanel'
 import DeliveryForecast from './CampaignDeliveryForecast'
@@ -43,6 +43,17 @@ const addIsoDays = (iso: string, days: number) => {
   const d = new Date(`${iso}T00:00:00`)
   d.setDate(d.getDate() + days)
   return isoDay(d)
+}
+function formatOrderCrates(o: Pick<PreOrderResponse, 'crateQuantity' | 'crateKg' | 'crateWeights'>): string {
+  const ws = o.crateWeights
+  if (!ws?.length) return `${o.crateQuantity} thùng × ${o.crateKg} kg`
+  const counts = new Map<number, number>()
+  for (const w of ws) counts.set(w, (counts.get(w) ?? 0) + 1)
+  if (counts.size === 1) {
+    const [w, q] = [...counts.entries()][0]
+    return `${q} thùng × ${w} kg`
+  }
+  return [...counts.entries()].sort((a, b) => b[0] - a[0]).map(([w, q]) => `${q}×${w}kg`).join(' + ')
 }
 // Theo 3 hạng trong bảng giá xe tải
 const VEHICLE_PRESETS = [
@@ -82,7 +93,9 @@ export default function CampaignDeliveryPlanner({
 }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const qc = useQueryClient()
-  const hubsQ = useQuery({ queryKey: ['admin-hubs', 'active'], queryFn: () => adminHubService.list(true), staleTime: 60_000 })
+  const { user } = useAuth()
+  const canCreateHub = !(user?.role === 'admin' && user.managedCampaignId != null)
+  const hubsQ = useQuery({ queryKey: ['admin-campaigns', 'hub-options'], queryFn: () => adminCampaignService.hubOptions(), staleTime: 60_000 })
   const boardQ = useQuery({ queryKey: ['admin-campaigns', 'dispatch', c.campaignId], queryFn: () => adminCampaignService.dispatchBoard(c.campaignId) })
   const hubs = useMemo(() => hubsQ.data ?? [], [hubsQ.data])
   const drivers = boardQ.data?.shippers ?? []
@@ -232,7 +245,8 @@ export default function CampaignDeliveryPlanner({
     setOverrides((o) => ({ ...o, [orderId]: hubId }))
   }
 
-  const tripDateOf = (v: FleetVehicle) => v.trip?.pickupDate ?? (v.wave === 'URGENT' ? urgentDate || callDate : callDate)
+  const tripDateOf = (v: FleetVehicle) =>
+    v.trip?.pickupDate ?? (v.wave === 'URGENT' || v.wave === 'MIXED' ? urgentDate || callDate : callDate)
 
   /** Kế hoạch xe hiện tại dạng chuyến để lưu; assign = tài xế admin gắn tay cho một xe; confirmNos = chốt riêng các xe đã đóng gói đủ */
   const syncBody = (confirmed: boolean, assign?: { tripNo: number; driverId: number }, confirmNos?: Set<number>): HubTripSyncRequest => ({
@@ -242,7 +256,7 @@ export default function CampaignDeliveryPlanner({
       tripNo: v.tripNo,
       totalKg: v.totalKg,
       vehicleKg: v.trip?.vehicleKg ?? vehicleKg,
-      pickupDate: v.wave === 'URGENT' ? urgentDate || callDate : callDate,
+      pickupDate: v.wave === 'URGENT' || v.wave === 'MIXED' ? urgentDate || callDate : callDate,
       confirmed: confirmNos ? confirmNos.has(v.tripNo) : confirmed,
       driverId: assign?.tripNo === v.tripNo ? assign.driverId : undefined,
       stops: v.stops.map((st) => ({
@@ -287,6 +301,7 @@ export default function CampaignDeliveryPlanner({
             cfg,
             overrides,
             replan: called,
+            splitUrgentWave,
             driverCaps: driversFor(0)
               .filter(({ d }) => !busy.has(d.id))
               .map(({ d }) => d.vehicleCapacityKg ?? vehicleCapacity(d.vehicleType)),
@@ -563,7 +578,7 @@ export default function CampaignDeliveryPlanner({
                             <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${stLabel.cls}`}>{stLabel.text}</span>
                           </div>
                           <span className="text-[11px] text-gray-600">
-                            {o.crateQuantity} thùng × {o.crateKg} kg = {formatKg(o.totalKg)}
+                            {formatOrderCrates(o)} = {formatKg(o.totalKg)}
                             {o.shipperName ? ` · Shipper: ${o.shipperName}` : ''}
                           </span>
                           {(issueCrates > 0 || o.hubIssueNote) && (
@@ -846,7 +861,7 @@ export default function CampaignDeliveryPlanner({
               {x && (
                 <>
                   <span className="text-gray-600">{x.vehicles} xe · tiền xe {formatVnd(x.tripCost)}</span>
-                  <span className="text-gray-600">Sàn còn lại <b className={x.profit < 0 ? 'text-red-700' : 'text-[#326318]'}>{formatVnd(x.profit)}</b></span>
+                  <span className="text-gray-600">Tiền sàn nhận <b className={x.profit < 0 ? 'text-red-700' : 'text-[#326318]'}>{formatVnd(x.profit)}</b></span>
                   <span className={`font-bold ${x.noDriver ? 'text-red-600' : 'text-gray-500'}`}>{x.noDriver ? `Thiếu tài xế cho ${x.noDriver} xe` : 'Đủ tài xế'}</span>
                 </>
               )}
@@ -856,7 +871,7 @@ export default function CampaignDeliveryPlanner({
       </div>
       {sizeOptions && (
         <p className="-mt-1 text-xs text-gray-500">
-          Tối ưu nhất = đủ tài xế {radius == null ? '(mọi khoảng cách)' : `trong ${radius} km`} và sàn còn lại nhiều nhất.
+          Tối ưu nhất = đủ tài xế {radius == null ? '(mọi khoảng cách)' : `trong ${radius} km`} và tiền sàn nhận được nhiều nhất.
         </p>
       )}
 
@@ -908,22 +923,20 @@ export default function CampaignDeliveryPlanner({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {splitUrgentWave && (
-              <label className="flex items-center gap-1.5 font-bold text-rose-900">
-                Ngày xe Đợt 1
-                {called ? (
-                  <span className="rounded-lg bg-white px-2 py-1 text-xs font-black text-rose-900 border border-rose-200">{shortDay(urgentDate)}</span>
-                ) : (
-                  <input
-                    type="date"
-                    value={urgentDate}
-                    max={callDate || undefined}
-                    onChange={(e) => setUrgentDate(e.target.value)}
-                    className="rounded-lg border border-rose-300 bg-white px-2 py-1 text-xs font-bold text-rose-950"
-                  />
-                )}
-              </label>
-            )}
+            <label className="flex items-center gap-1.5 font-bold text-rose-900">
+              {splitUrgentWave ? 'Ngày xe Đợt 1' : 'Ngày xe có hàng gấp'}
+              {called ? (
+                <span className="rounded-lg bg-white px-2 py-1 text-xs font-black text-rose-900 border border-rose-200">{shortDay(urgentDate)}</span>
+              ) : (
+                <input
+                  type="date"
+                  value={urgentDate}
+                  max={callDate || undefined}
+                  onChange={(e) => setUrgentDate(e.target.value)}
+                  className="rounded-lg border border-rose-300 bg-white px-2 py-1 text-xs font-bold text-rose-950"
+                />
+              )}
+            </label>
             {!called && hasBothWaves && (
               <button
                 type="button"
@@ -1032,7 +1045,7 @@ export default function CampaignDeliveryPlanner({
     <div className="flex flex-col items-center gap-3 rounded-3xl border border-dashed border-amber-300 bg-amber-50 px-6 py-12 text-center">
       <Warehouse size={36} className="text-amber-600" />
       <p className="font-black text-amber-900">Chưa có hub nào</p>
-      {mode === 'full' && (
+      {mode === 'full' && canCreateHub && (
         <button type="button" onClick={() => setPickedView('map')} className="inline-flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2 text-sm font-bold text-white">
           <MapIcon size={16} /> Đặt hub trên bản đồ
         </button>

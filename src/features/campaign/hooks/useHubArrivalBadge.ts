@@ -1,15 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
 import { adminHubService } from '@/services'
 
-/** Số đơn xe tải đã giao tới hub mà chưa ai xác nhận nhận hàng; xác nhận xong thì số mất */
-export function useHubArrivalBadge() {
+/** Số đơn xe tải đã giao tới hub chưa xác nhận (gồm cả đơn đang chờ đối chất sự cố); xử lý xong thì số mất */
+export function useHubArrivalBadge(enabled = true) {
   const hubs = useQuery({
     queryKey: ['admin-hubs'],
     queryFn: () => adminHubService.list(false),
-    refetchInterval: 30_000,
-    refetchOnWindowFocus: true,
+    enabled,
+    refetchInterval: enabled ? 30_000 : false,
+    refetchOnWindowFocus: enabled,
     retry: 1,
   })
-  const count = (hubs.data ?? []).reduce((s, h) => s + (h.unconfirmedOrders ?? 0), 0)
+  const count = enabled
+    ? (hubs.data ?? []).reduce((s, h) => s + (h.unconfirmedOrders ?? 0) + (h.issueOrders ?? 0), 0)
+    : 0
   return { hubs, count }
 }

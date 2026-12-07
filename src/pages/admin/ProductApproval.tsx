@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import {
   Check,
   X,
@@ -10,7 +10,7 @@ import {
   RefreshCw,
   Package,
   Star,
-  Sparkles,
+  ScanEye,
   ShieldCheck,
   Search,
 } from 'lucide-react'
@@ -23,7 +23,45 @@ import {
   useApproveProductImage,
 } from '@/features/product'
 import { globalShowAlert, globalShowConfirm } from '@/components/common/Popup'
+import { CustomSelect } from '@/components/common/CustomSelect'
 import { getErrorMessage } from '@/utils'
+
+type ProductSortOption =
+  | 'newest'
+  | 'oldest'
+  | 'expiry-asc'
+  | 'price-asc'
+  | 'price-desc'
+  | 'name-asc'
+
+const SORT_OPTIONS: { value: ProductSortOption; label: string }[] = [
+  { value: 'newest', label: 'Mới nhất' },
+  { value: 'oldest', label: 'Cũ nhất' },
+  { value: 'expiry-asc', label: 'Hạn sử dụng gần nhất' },
+  { value: 'price-asc', label: 'Giá thấp đến cao' },
+  { value: 'price-desc', label: 'Giá cao đến thấp' },
+  { value: 'name-asc', label: 'Tên A – Z' },
+]
+
+function parseTimestampMs(val: unknown): number {
+  if (!val) return 0
+  if (Array.isArray(val) && val.length >= 3) {
+    const [y, m, d, hh = 0, mm = 0, ss = 0] = val.map(Number)
+    return new Date(y, m - 1, d, hh, mm, ss).getTime() || 0
+  }
+  if (typeof val === 'string') {
+    const ms = Date.parse(val)
+    return Number.isNaN(ms) ? 0 : ms
+  }
+  return 0
+}
+
+function getEffectivePrice(p: ProductResponse): number {
+  if (p.discountPercent != null && p.discountPercent > 0) {
+    return p.salePrice ?? Math.round((p.sellingPrice || 0) * (1 - p.discountPercent / 100))
+  }
+  return p.sellingPrice ?? p.price ?? 0
+}
 
 const ProductApproval: React.FC = () => {
   const [selectedProduct, setSelectedProduct] = useState<ProductResponse | null>(null)
@@ -32,7 +70,9 @@ const ProductApproval: React.FC = () => {
   const [rejectingProductId, setRejectingProductId] = useState<number | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [aiFilter, setAiFilter] = useState<'all' | 'flagged' | 'clean'>('all')
+  const [sortBy, setSortBy] = useState<ProductSortOption>('newest')
   const [zoomImageUrl, setZoomImageUrl] = useState<string | null>(null)
+  const [expandedLabelsForId, setExpandedLabelsForId] = useState<number | null>(null)
   // Ảnh đang xem gắn với sản phẩm: đổi sản phẩm thì tự quay về ảnh đầu.
   const [preview, setPreview] = useState<{ productId?: number; idx: number }>({ idx: 0 })
 
@@ -103,17 +143,49 @@ const ProductApproval: React.FC = () => {
   const cleanCount = products.filter((p) => getAiStatus(p) === 'clean').length
 
   const normalizedQuery = searchQuery.trim().toLowerCase()
-  const filtered = products.filter((p) => {
-    if (aiFilter === 'flagged' && getAiStatus(p) !== 'flagged') return false
-    if (aiFilter === 'clean' && getAiStatus(p) !== 'clean') return false
-    if (!normalizedQuery) return true
-    const shopText = (p.shopName || `Shop #${p.shopOwnerId || p.shopId || ''}`).toLowerCase()
-    return (
-      p.productName.toLowerCase().includes(normalizedQuery) ||
-      p.id.toString().includes(normalizedQuery) ||
-      shopText.includes(normalizedQuery)
-    )
-  })
+  const filtered = useMemo(() => {
+    const list = products.filter((p) => {
+      if (aiFilter === 'flagged' && getAiStatus(p) !== 'flagged') return false
+      if (aiFilter === 'clean' && getAiStatus(p) !== 'clean') return false
+      if (!normalizedQuery) return true
+      const shopText = (p.shopName || `Shop #${p.shopOwnerId || p.shopId || ''}`).toLowerCase()
+      return (
+        p.productName.toLowerCase().includes(normalizedQuery) ||
+        p.id.toString().includes(normalizedQuery) ||
+        shopText.includes(normalizedQuery)
+      )
+    })
+
+    return [...list].sort((a, b) => {
+      if (sortBy === 'newest') {
+        const diff =
+          parseTimestampMs(b.updatedAt ?? b.createdAt) -
+          parseTimestampMs(a.updatedAt ?? a.createdAt)
+        return diff !== 0 ? diff : b.id - a.id
+      }
+      if (sortBy === 'oldest') {
+        const diff =
+          parseTimestampMs(a.updatedAt ?? a.createdAt) -
+          parseTimestampMs(b.updatedAt ?? b.createdAt)
+        return diff !== 0 ? diff : a.id - b.id
+      }
+      if (sortBy === 'expiry-asc') {
+        const aExp = normalizeExpiryDate(a.expiryDate) || '9999-12-31'
+        const bExp = normalizeExpiryDate(b.expiryDate) || '9999-12-31'
+        const cmp = aExp.localeCompare(bExp)
+        return cmp !== 0 ? cmp : b.id - a.id
+      }
+      if (sortBy === 'price-asc') {
+        const diff = getEffectivePrice(a) - getEffectivePrice(b)
+        return diff !== 0 ? diff : b.id - a.id
+      }
+      if (sortBy === 'price-desc') {
+        const diff = getEffectivePrice(b) - getEffectivePrice(a)
+        return diff !== 0 ? diff : b.id - a.id
+      }
+      return a.productName.localeCompare(b.productName, 'vi')
+    })
+  }, [products, aiFilter, normalizedQuery, sortBy])
 
   if (isLoading) {
     return (
@@ -387,9 +459,9 @@ const ProductApproval: React.FC = () => {
             <div className="bg-white rounded-2xl border border-gray-200/80 shadow-xs p-6">
               <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="size-4 text-primary" />
+                  <ScanEye className="size-[18px] text-primary" />
                   <h3 className="text-base font-extrabold text-slate-900">
-                    Thẩm Định AI (Google Cloud Vision)
+                    Thẩm Định Hình Ảnh AI
                   </h3>
                 </div>
                 {selectedProduct.moderationResult == null ? (
@@ -398,7 +470,7 @@ const ProductApproval: React.FC = () => {
                   </span>
                 ) : isAiFlagged ? (
                   <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 flex items-center gap-1.5">
-                    <AlertTriangle size={12} /> Cần Admin soi mắt
+                    <AlertTriangle size={12} /> Cần kiểm tra
                   </span>
                 ) : (
                   <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 flex items-center gap-1.5">
@@ -414,9 +486,11 @@ const ProductApproval: React.FC = () => {
                     <span>Cảnh Báo Từ Hệ Thống AI:</span>
                   </div>
                   <p className="font-semibold text-amber-800 pl-6">
-                    {selectedProduct.moderationResult?.flagReason ||
+                    {(
+                      selectedProduct.moderationResult?.flagReason ||
                       galleryImages.find((img) => img.isFlagged || img.flagReason)?.flagReason ||
-                      'Ảnh sản phẩm có dấu hiệu bất thường hoặc nghi ngờ lệch loại nông sản. Đề nghị Admin kiểm tra kỹ trước khi duyệt.'}
+                      'Ảnh có dấu hiệu lệch loại nông sản so với tên sản phẩm.'
+                    ).replace(/\s*Đề nghị Admin kiểm tra mắt thường\.?/gi, '')}
                   </p>
                 </div>
               )}
@@ -425,7 +499,7 @@ const ProductApproval: React.FC = () => {
                 <div className="space-y-4">
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
-                      <span>Độ tin cậy tổng thể</span>
+                      <span>{isAiFlagged ? 'Độ tự tin nhận diện AI' : 'Độ tin cậy tổng thể'}</span>
                       <span className="text-slate-900 font-extrabold">
                         {confidenceVal.toFixed(2).replace(/\.00$/, '')}%
                       </span>
@@ -440,33 +514,47 @@ const ProductApproval: React.FC = () => {
                     </div>
                   </div>
                   {selectedProduct.moderationResult.moderationLabels &&
-                    selectedProduct.moderationResult.moderationLabels.length > 0 && (
-                      <div>
-                        <p className="text-[11px] font-semibold text-slate-500 mb-2">
-                          Nhãn AI nhận diện được (
-                          {selectedProduct.moderationResult.moderationLabels.length} nhãn)
-                        </p>
-                        <div className="flex flex-wrap gap-2">
-                          {selectedProduct.moderationResult.moderationLabels.map((lbl) => (
-                            <span
-                              key={lbl.id}
-                              title={`${lbl.labelNameVi || lbl.labelName} (${lbl.labelName}): ${lbl.confidence}%`}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700"
-                            >
-                              <span>{lbl.labelNameVi || lbl.labelName}</span>
-                              <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded">
-                                {lbl.confidence}%
+                    selectedProduct.moderationResult.moderationLabels.length > 0 && (() => {
+                      const allLabels = selectedProduct.moderationResult!.moderationLabels!
+                      const showAll = expandedLabelsForId === selectedProduct.id
+                      const visibleLabels = showAll ? allLabels : allLabels.slice(0, 5)
+                      const hiddenCount = allLabels.length - visibleLabels.length
+                      return (
+                        <div>
+                          <p className="text-[11px] font-semibold text-slate-500 mb-2">
+                            Nhãn AI chính ({allLabels.length} nhãn)
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {visibleLabels.map((lbl) => (
+                              <span
+                                key={lbl.id}
+                                title={`${lbl.labelNameVi || lbl.labelName} (${lbl.labelName}): ${lbl.confidence}%`}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700"
+                              >
+                                <span>{lbl.labelNameVi || lbl.labelName}</span>
+                                <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded">
+                                  {lbl.confidence}%
+                                </span>
                               </span>
-                            </span>
-                          ))}
+                            ))}
+                            {allLabels.length > 5 && (
+                              <button
+                                type="button"
+                                onClick={() => setExpandedLabelsForId(showAll ? null : selectedProduct.id)}
+                                className="inline-flex items-center px-2.5 py-1 rounded-lg bg-white border border-dashed border-slate-300 hover:border-slate-400 text-xs font-bold text-slate-600 cursor-pointer transition-colors"
+                              >
+                                {showAll ? 'Thu gọn' : `+${hiddenCount} nhãn khác`}
+                              </button>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      )
+                    })()}
                 </div>
               ) : (
                 <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/70 text-xs text-slate-600">
                   <p className="font-bold text-slate-800">
-                    Chưa có kết quả thẩm định tự động từ Google Cloud Vision.
+                    Chưa có kết quả thẩm định tự động từ hệ thống AI.
                   </p>
                   <p className="mt-1 text-slate-500">
                     Sản phẩm này chưa có bản ghi cờ cảnh báo. Vui lòng kiểm tra kỹ hình ảnh và
@@ -666,7 +754,7 @@ const ProductApproval: React.FC = () => {
           </div>
         )}
 
-        <div className="bg-white rounded-2xl border border-gray-200/80 shadow-xs overflow-hidden">
+        <div className="bg-white rounded-2xl border border-gray-200/80 shadow-xs">
           <div className="p-4 sm:px-6 border-b border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="relative w-full md:max-w-sm">
               <Search className="size-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -690,50 +778,60 @@ const ProductApproval: React.FC = () => {
               )}
             </div>
 
-            <div
-              role="tablist"
-              aria-label="Lọc theo kết quả thẩm định AI"
-              className="inline-flex items-center p-1 rounded-xl bg-slate-100/80 border border-gray-200/60 self-start md:self-auto"
-            >
-              {(
-                [
-                  { id: 'all', label: 'Tất cả', count: products.length },
-                  { id: 'flagged', label: 'Cần soi mắt', count: flaggedCount },
-                  { id: 'clean', label: 'AI đạt chuẩn', count: cleanCount },
-                ] as const
-              ).map((tab) => {
-                const active = aiFilter === tab.id
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setAiFilter(tab.id)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
-                      active
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    <span>{tab.label}</span>
-                    <span
-                      className={`px-1.5 py-0.2 rounded-full text-[11px] font-bold ${
+            <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto">
+              <div className="w-[195px] shrink-0">
+                <CustomSelect<ProductSortOption>
+                  value={sortBy}
+                  onChange={setSortBy}
+                  options={SORT_OPTIONS}
+                />
+              </div>
+
+              <div
+                role="tablist"
+                aria-label="Lọc theo kết quả thẩm định AI"
+                className="inline-flex items-center p-1 rounded-xl bg-slate-100/80 border border-gray-200/60"
+              >
+                {(
+                  [
+                    { id: 'all', label: 'Tất cả', count: products.length },
+                    { id: 'flagged', label: 'Cần kiểm tra', count: flaggedCount },
+                    { id: 'clean', label: 'AI đạt chuẩn', count: cleanCount },
+                  ] as const
+                ).map((tab) => {
+                  const active = aiFilter === tab.id
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setAiFilter(tab.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
                         active
-                          ? tab.id === 'flagged' && tab.count > 0
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-slate-100 text-slate-700'
-                          : 'text-slate-400'
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-500 hover:text-slate-800'
                       }`}
                     >
-                      {tab.count}
-                    </span>
-                  </button>
-                )
-              })}
+                      <span>{tab.label}</span>
+                      <span
+                        className={`px-1.5 py-0.2 rounded-full text-[11px] font-bold ${
+                          active
+                            ? tab.id === 'flagged' && tab.count > 0
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-slate-100 text-slate-700'
+                            : 'text-slate-400'
+                        }`}
+                      >
+                        {tab.count}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
             </div>
           </div>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto rounded-b-2xl">
             <table className="w-full text-left">
               <thead className="bg-slate-50/70 border-b border-gray-100">
                 <tr>
@@ -866,7 +964,7 @@ const ProductApproval: React.FC = () => {
                           {aiStatus === 'flagged' ? (
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200/80 whitespace-nowrap">
                               <span className="size-1.5 rounded-full bg-amber-500" />
-                              Cần soi mắt
+                              Cần kiểm tra
                             </span>
                           ) : aiStatus === 'clean' ? (
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80 whitespace-nowrap">

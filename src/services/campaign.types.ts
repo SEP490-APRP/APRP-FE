@@ -191,6 +191,9 @@ export interface ShippingQuote {
   totalKg: number
   distanceKm?: number | null
   baseFee?: number | null
+  weightFee?: number | null
+  longHaulFee?: number | null
+  freeDistanceKm?: number | null
   shippingFee?: number | null
   discountPercent: number
   nextTierKg?: number | null
@@ -328,6 +331,12 @@ export interface PreOrderResponse {
   shipperId?: number | null
   shipperName?: string | null
   shipperPhone?: string | null
+  /** Tài xế xe tải chở đơn từ điểm tập kết ra hub */
+  tripNo?: number | null
+  tripDriverName?: string | null
+  tripDriverPhone?: string | null
+  tripDriverVehicle?: string | null
+  tripStatus?: string | null
   /** Xem hàng tại hub: xe tải chưa chở đơn tới nơi */
   onTheWay?: boolean | null
   /** Hub xác nhận đã nhận đơn (ai, lúc nào) hoặc báo thiếu / hư */
@@ -356,21 +365,27 @@ export interface PreOrderResponse {
 
 /* ─────────────── Điểm trung chuyển (hub) ─────────────── */
 
-/** Xe CapNong chở thùng đã đóng gói từ điểm tập kết tới hub gần khu dân cư, shipper lấy hàng tại hub */
-export interface DeliveryHub {
+/** Thông tin định vị tối giản của Hub đang hoạt động phục vụ lập kế hoạch giao hàng chiến dịch */
+export interface CampaignHubOption {
   hubId: number
   name: string
   address: string
   latitude: number
   longitude: number
+  active: boolean
+}
+
+/** Xe CapNong chở thùng đã đóng gói từ điểm tập kết tới hub gần khu dân cư, shipper lấy hàng tại hub */
+export interface DeliveryHub extends CampaignHubOption {
   phone?: string | null
   openHours?: string | null
   note?: string | null
-  active: boolean
   /** Số đơn đang nằm ở hub chờ shipper */
   waitingOrders: number
   /** Đơn xe tải đã giao tới mà hub chưa xác nhận nhận hàng */
   unconfirmedOrders?: number | null
+  /** Đơn tại hub đang được báo thiếu / hư, chờ đối chất hoặc chốt nhận thực tế */
+  issueOrders?: number | null
   createdAt?: string | null
 }
 
@@ -383,6 +398,42 @@ export interface DeliveryHubRequest {
   openHours?: string
   note?: string
   active?: boolean
+}
+
+export type SubAdminScopeType = 'HUB' | 'CAMPAIGN'
+
+export interface HubManager {
+  userId: number
+  email: string
+  fullName: string
+  phoneNumber?: string | null
+  status: 'ACTIVE' | 'LOCKED' | 'INACTIVE' | 'PENDING'
+  scopeType?: SubAdminScopeType
+  hubId?: number | null
+  hubName?: string | null
+  campaignId?: number | null
+  campaignCode?: string | null
+  campaignTitle?: string | null
+  createdAt?: string | null
+}
+
+export interface HubManagerCreateRequest {
+  email: string
+  password: string
+  fullName: string
+  phoneNumber?: string
+  scopeType?: SubAdminScopeType
+  hubId?: number
+  campaignId?: number
+}
+
+export interface HubManagerUpdateRequest {
+  fullName?: string
+  phoneNumber?: string
+  scopeType?: SubAdminScopeType
+  hubId?: number
+  campaignId?: number
+  status?: 'ACTIVE' | 'LOCKED'
 }
 
 /* ─────────────── Xe chở hàng từ điểm tập kết ra hub ─────────────── */

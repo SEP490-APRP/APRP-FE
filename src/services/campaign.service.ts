@@ -8,7 +8,7 @@ import type {
   CampaignResponse,
   CampaignPage, PreOrderCreateRequest, PreOrderResponse,
   CampaignIntakeRequest, CampaignUpsertRequest, CampaignBannerRequest, ShippingQuote, DispatchBoard, DamageClaim,
-  CampaignShopRow, AdminFarmRegistrationRequest, AdminSupplementRequest, PackageTrace, HomeBannerConfig, DeliveryHub, DeliveryHubRequest, HubTrip, HubTripSyncRequest, HubFeeConfig, ShipperCallResult, ShipperCapacity, ShortfallPreview } from './campaign.types'
+  CampaignShopRow, AdminFarmRegistrationRequest, AdminSupplementRequest, PackageTrace, HomeBannerConfig, CampaignHubOption, DeliveryHub, DeliveryHubRequest, HubManager, HubManagerCreateRequest, HubManagerUpdateRequest, HubTrip, HubTripSyncRequest, HubFeeConfig, ShipperCallResult, ShipperCapacity, ShortfallPreview } from './campaign.types'
 
 export type * from './campaign.types'
 
@@ -272,6 +272,10 @@ export const adminCampaignService = {
   async action(id: number, action: string, note?: string): Promise<CampaignResponse> {
     return unwrap(await axiosInstance.post(`/admin/campaigns/${id}/${action}`, note ? { note } : undefined))
   },
+  /** Danh sách Hub đang hoạt động (tối giản toạ độ & địa chỉ) phục vụ lập kế hoạch giao hàng */
+  async hubOptions(): Promise<CampaignHubOption[]> {
+    return unwrap(await axiosInstance.get('/admin/campaigns/hub-options'))
+  },
 }
 
 /** Xe chở hàng ra hub của chiến dịch (admin): xem tài xế đã nhận, đồng bộ / chốt kế hoạch xe */
@@ -363,6 +367,23 @@ export const adminHubService = {
   /** Ngưng dùng hub (không xoá, đơn cũ vẫn trỏ tới) */
   async deactivate(id: number): Promise<DeliveryHub> {
     return unwrap(await axiosInstance.delete(`/admin/hubs/${id}`))
+  },
+  /** Danh sách tài khoản Admin con (Hub & Chiến dịch) (Admin tổng) */
+  async listManagers(params?: number | { hubId?: number; campaignId?: number; scopeType?: 'HUB' | 'CAMPAIGN' }): Promise<HubManager[]> {
+    const query = typeof params === 'number' ? { hubId: params } : params
+    return unwrap(await axiosInstance.get('/admin/hubs/managers', { params: query }))
+  },
+  /** Tạo tài khoản Admin con (Hub hoặc Chiến dịch) (Admin tổng) */
+  async createManager(body: HubManagerCreateRequest): Promise<HubManager> {
+    return unwrap(await axiosInstance.post('/admin/hubs/managers', body))
+  },
+  /** Cập nhật phạm vi phụ trách hoặc khoá/mở tài khoản Admin con (Admin tổng) */
+  async updateManager(userId: number, body: HubManagerUpdateRequest): Promise<HubManager> {
+    return unwrap(await axiosInstance.put(`/admin/hubs/managers/${userId}`, body))
+  },
+  /** Xoá hẳn tài khoản nhân sự vận hành khi đã khoá hoặc chiến dịch/hub đã đóng (Admin tổng) */
+  async deleteManager(userId: number): Promise<void> {
+    await axiosInstance.delete(`/admin/hubs/managers/${userId}`)
   },
 }
 

@@ -16,48 +16,46 @@ export default function NutritionalSummaryBar({
   label = 'Chỉ số dinh dưỡng ước tính',
 }: NutritionalSummaryBarProps) {
   return (
-    <div className="rounded-2xl border border-emerald-900/10 bg-gradient-to-br from-emerald-50/60 via-white to-amber-50/40 p-4 shadow-xs">
-      <div className="mb-3 flex items-center justify-between">
-        <span className="text-xs font-semibold uppercase tracking-wider text-emerald-800">
-          {label}
-        </span>
-        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100/80 px-2.5 py-0.5 text-xs font-bold text-emerald-900">
-          <Flame size={13} className="text-amber-500 fill-amber-500" />
-          {calories.toLocaleString('vi-VN')} kcal
+    <div className="rounded-card border border-line bg-paper-warm p-4 shadow-card">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-bold text-ink">{label}</span>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-leaf-200 bg-leaf-50 px-3 py-1 text-xs font-bold text-leaf-700">
+          <Flame size={14} className="text-soil-600" />
+          {Math.round(calories).toLocaleString('vi-VN')} calo
         </span>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         {/* Protein */}
-        <div className="flex items-center gap-2 rounded-xl bg-white/80 p-2.5 border border-slate-100 shadow-2xs">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-100 text-rose-600">
-            <Beef size={16} />
+        <div className="flex items-center gap-3 rounded-xl border border-line bg-white p-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-leaf-50 text-leaf-700">
+            <Beef size={17} />
           </div>
           <div>
-            <div className="text-[11px] font-medium text-slate-500">Đạm (Protein)</div>
-            <div className="text-sm font-bold text-slate-800">{protein.toFixed(1)}g</div>
+            <div className="text-xs font-medium text-ink-muted">Chất đạm</div>
+            <div className="text-sm font-bold text-ink">{protein.toFixed(1)}g</div>
           </div>
         </div>
 
         {/* Carbs */}
-        <div className="flex items-center gap-2 rounded-xl bg-white/80 p-2.5 border border-slate-100 shadow-2xs">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100 text-amber-600">
-            <Wheat size={16} />
+        <div className="flex items-center gap-3 rounded-xl border border-line bg-white p-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sun-100 text-soil-700">
+            <Wheat size={17} />
           </div>
           <div>
-            <div className="text-[11px] font-medium text-slate-500">Đường bột (Carbs)</div>
-            <div className="text-sm font-bold text-slate-800">{carbs.toFixed(1)}g</div>
+            <div className="text-xs font-medium text-ink-muted">Chất bột đường</div>
+            <div className="text-sm font-bold text-ink">{carbs.toFixed(1)}g</div>
           </div>
         </div>
 
         {/* Fat */}
-        <div className="flex items-center gap-2 rounded-xl bg-white/80 p-2.5 border border-slate-100 shadow-2xs">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-100 text-blue-600">
-            <Droplets size={16} />
+        <div className="flex items-center gap-3 rounded-xl border border-line bg-white p-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-soil-50 text-soil-700">
+            <Droplets size={17} />
           </div>
           <div>
-            <div className="text-[11px] font-medium text-slate-500">Chất béo (Fat)</div>
-            <div className="text-sm font-bold text-slate-800">{fat.toFixed(1)}g</div>
+            <div className="text-xs font-medium text-ink-muted">Chất béo</div>
+            <div className="text-sm font-bold text-ink">{fat.toFixed(1)}g</div>
           </div>
         </div>
       </div>

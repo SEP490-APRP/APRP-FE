@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { Calendar, CheckCircle2 } from 'lucide-react'
 import type { BuildPlanResponse, MealType } from '@/services'
 import PlanMealSlot from './PlanMealSlot'
@@ -13,6 +13,11 @@ interface PlanDayViewProps {
 
 export default function PlanDayView({ plan, onOpenSwap, onOpenAdd }: PlanDayViewProps) {
   const [activeDayIndex, setActiveDayIndex] = useState<number>(1)
+
+  // Reset về Ngày 1 mỗi khi đổi sang thực đơn khác
+  useEffect(() => {
+    setActiveDayIndex(1)
+  }, [plan.planId])
 
   const activeDay = useMemo(() => {
     return plan.planDays?.find((d) => d.dayIndex === activeDayIndex) || plan.planDays?.[0]
@@ -48,10 +53,22 @@ export default function PlanDayView({ plan, onOpenSwap, onOpenAdd }: PlanDayView
 
   const isReadOnly = plan.status === 'ARCHIVED'
 
+  const totalNeededByComboId = useMemo(() => {
+    const map: Record<number, number> = {}
+    for (const day of plan.planDays || []) {
+      for (const meal of day.planMeals || []) {
+        for (const item of meal.planMealItems || []) {
+          map[item.comboId] = (map[item.comboId] || 0) + (item.quantity || 1)
+        }
+      }
+    }
+    return map
+  }, [plan.planDays])
+
   return (
     <div className="space-y-6">
       {/* Thanh chọn ngày (Day Selector Tabs) */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+      <div className="scrollbar-none flex items-center gap-2 overflow-x-auto pb-1">
         {plan.planDays?.map((day) => {
           const isSelected = day.dayIndex === (activeDay?.dayIndex || 1)
           const isAllCompleted =
@@ -62,19 +79,20 @@ export default function PlanDayView({ plan, onOpenSwap, onOpenAdd }: PlanDayView
           return (
             <button
               key={day.id || day.dayIndex}
+              type="button"
               onClick={() => setActiveDayIndex(day.dayIndex)}
-              className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all ${
+              className={`flex min-h-[40px] shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition-all ${
                 isSelected
-                  ? 'bg-emerald-700 text-white shadow-md shadow-emerald-700/20 scale-[1.02]'
-                  : 'bg-white text-slate-700 border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
+                  ? 'bg-leaf-600 text-white shadow-card'
+                  : 'border border-line bg-white text-ink-muted hover:border-leaf-500 hover:bg-leaf-50 hover:text-leaf-700'
               }`}
             >
-              <Calendar size={14} className={isSelected ? 'text-white' : 'text-slate-400'} />
+              <Calendar size={15} className={isSelected ? 'text-sun-300' : 'text-ink-subtle'} />
               <span>Ngày {day.dayIndex}</span>
               {isAllCompleted && (
                 <CheckCircle2
-                  size={14}
-                  className={isSelected ? 'text-emerald-200 fill-emerald-200' : 'text-emerald-600'}
+                  size={15}
+                  className={isSelected ? 'text-sun-300' : 'text-leaf-600'}
                 />
               )}
             </button>
@@ -101,12 +119,13 @@ export default function PlanDayView({ plan, onOpenSwap, onOpenAdd }: PlanDayView
               planId={plan.planId}
               isReadOnly={isReadOnly}
               planStatus={plan.status}
+              totalNeededByComboId={totalNeededByComboId}
               onOpenSwap={onOpenSwap}
               onOpenAdd={onOpenAdd}
             />
           ))
         ) : (
-          <div className="col-span-full rounded-2xl border border-dashed border-slate-200 p-8 text-center text-slate-400">
+          <div className="col-span-full rounded-card border border-dashed border-line-strong bg-white p-8 text-center text-sm text-ink-muted">
             Chưa có bữa ăn nào được lên lịch cho ngày này.
           </div>
         )}

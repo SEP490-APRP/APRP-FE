@@ -9,10 +9,12 @@ export const cartKeys = {
 
 export function useMyCart() {
   const token = useAuthStore((s) => s.token)
+  const user = useAuthStore((s) => s.user)
+  const isNonBuyerAdmin = user?.role === 'admin'
   return useQuery({
     queryKey: cartKeys.all,
     queryFn: () => cartService.getMyCart(),
-    enabled: !!token,
+    enabled: !!token && !isNonBuyerAdmin,
   })
 }
 
@@ -25,7 +27,7 @@ export function useAddToCart() {
     },
     onError: (err: any) => {
       const msg = err?.response?.data?.message || err?.message || 'Không thể thêm sản phẩm vào giỏ hàng'
-      useUiStore.getState().showToast(msg)
+      useUiStore.getState().showToast(msg, 'error')
     },
   })
 }
@@ -39,7 +41,7 @@ export function useUpdateCartItem() {
     },
     onError: (err: any) => {
       const msg = err?.response?.data?.message || err?.message || 'Số lượng trong kho không đủ để cập nhật'
-      useUiStore.getState().showToast(msg)
+      useUiStore.getState().showToast(msg, 'error')
     },
   })
 }

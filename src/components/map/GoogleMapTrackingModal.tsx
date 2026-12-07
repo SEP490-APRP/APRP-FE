@@ -545,9 +545,9 @@ export const GoogleMapTrackingModal: React.FC<GoogleMapTrackingModalProps> = ({
       return '🏪 Bạn đã tới quán! Đang nhận hàng';
     }
     if (curPhase === 'TO_BUYER') {
-      if (role === 'SHOP') return '✅ Shipper đã nhận hàng và đang trên đường giao đến khách';
-      if (role === 'BUYER') return '🚀 Tài xế đã lấy món và đang trên đường giao đến bạn';
-      return '🏠 Bạn đang di chuyển giao hàng đến khách';
+      if (role === 'SHOP') return 'Shipper đã nhận hàng và đang trên đường giao đến khách';
+      if (role === 'BUYER') return 'Tài xế đã lấy hàng và đang trên đường giao đến bạn';
+      return 'Bạn đang di chuyển giao hàng đến khách';
     }
     if (curPhase === 'DELIVERED') {
       if (role === 'SHOP') return '🎉 Đơn hàng đã được giao thành công!';
@@ -569,15 +569,15 @@ export const GoogleMapTrackingModal: React.FC<GoogleMapTrackingModalProps> = ({
 
     // At shop
     if (distToShop <= 0.0015) {
-      if (role === 'SHOP') return '🏪 Shipper đã tới quán! Đang nhận hàng';
-      if (role === 'BUYER') return '🏪 Tài xế đang kiểm tra và nhận món tại quán';
-      return '🏪 Bạn đã tới quán! Đang lấy hàng';
+      if (role === 'SHOP') return 'Shipper đã tới vườn, đang nhận hàng';
+      if (role === 'BUYER') return 'Tài xế đang kiểm tra và nhận hàng tại vườn';
+      return 'Bạn đã tới vườn! Đang lấy hàng';
     }
 
     // Delivering to buyer
-    if (role === 'SHOP') return '✅ Shipper đã rời quán và đang đi giao cho khách';
-    if (role === 'BUYER') return '🚀 Tài xế đã lấy món và đang trên đường giao đến bạn';
-    return '🏠 Bạn đang di chuyển giao hàng đến khách';
+    if (role === 'SHOP') return 'Shipper đã rời vườn và đang đi giao cho khách';
+    if (role === 'BUYER') return 'Tài xế đã lấy hàng và đang trên đường giao đến bạn';
+    return 'Bạn đang di chuyển giao hàng đến khách';
   };
 
   // Ensure Shipper Marker exists on map (only if visible for role)
@@ -893,7 +893,7 @@ export const GoogleMapTrackingModal: React.FC<GoogleMapTrackingModalProps> = ({
       if (shLat && shLng) {
         bounds.push([shLat, shLng]);
         const shopIcon = L.divIcon({
-          html: `<div style="background:#7c3aed;color:white;width:38px;height:38px;border-radius:12px;border:3px solid white;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,0.3);font-size:18px;">🏪</div>`,
+          html: `<div style="background:#326318;color:white;width:38px;height:38px;border-radius:12px;border:3px solid white;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,0.3);font-size:18px;">🌿</div>`,
           className: '',
           iconSize: [38, 38],
           iconAnchor: [19, 19],
@@ -1013,7 +1013,7 @@ export const GoogleMapTrackingModal: React.FC<GoogleMapTrackingModalProps> = ({
             map,
             title: activeData?.shopName || 'Cửa hàng',
             icon: {
-              url: 'https://maps.google.com/mapfiles/ms/icons/purple-dot.png',
+              url: 'https://maps.google.com/mapfiles/ms/icons/green-dot.png',
               scaledSize: new window.google.maps.Size(42, 42),
             },
           });
@@ -1409,16 +1409,44 @@ export const GoogleMapTrackingModal: React.FC<GoogleMapTrackingModalProps> = ({
     }
   };
 
+  const handleFitAllBounds = () => {
+    userInteractingRef.current = true;
+    followShipperRef.current = false;
+    setFollowShipper(false);
+
+    const shLat = locationDataRef.current?.shopLatitude || initialShopLat || DEFAULT_SHOP_LAT;
+    const shLng = locationDataRef.current?.shopLongitude || initialShopLng || DEFAULT_SHOP_LNG;
+    const dLat = locationDataRef.current?.destinationLatitude || initialDestLat || DEFAULT_DEST_LAT;
+    const dLng = locationDataRef.current?.destinationLongitude || initialDestLng || DEFAULT_DEST_LNG;
+    const curPos = currentRenderedPosRef.current;
+
+    if (!isFallbackModeRef.current && googleMapRef.current && window.google?.maps) {
+      const bounds = new window.google.maps.LatLngBounds();
+      if (shLat && shLng) bounds.extend({ lat: shLat, lng: shLng });
+      if (dLat && dLng && role !== 'SHOP') bounds.extend({ lat: dLat, lng: dLng });
+      if (curPos) bounds.extend({ lat: curPos.lat, lng: curPos.lng });
+      googleMapRef.current.fitBounds(bounds, { top: 64, bottom: 64, left: 64, right: 64 });
+    } else if (isFallbackModeRef.current && leafletMapRef.current) {
+      const pts: [number, number][] = [];
+      if (shLat && shLng) pts.push([shLat, shLng]);
+      if (dLat && dLng && role !== 'SHOP') pts.push([dLat, dLng]);
+      if (curPos) pts.push([curPos.lat, curPos.lng]);
+      if (pts.length >= 2) {
+        leafletMapRef.current.fitBounds(pts, { padding: [64, 64] });
+      }
+    }
+  };
+
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 md:p-6 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white rounded-3xl shadow-2xl w-full max-w-5xl h-[88vh] flex flex-col overflow-hidden border border-gray-100">
         {/* Modal Header */}
-        <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gradient-to-r from-gray-50 to-white">
-          <div className="flex items-center gap-3">
-            <div className="size-11 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold shadow-sm">
+        <div className="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between gap-3 bg-gradient-to-r from-[#f8faf6] to-white">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="size-10 shrink-0 rounded-2xl bg-[#f1f8ec] text-[#326318] flex items-center justify-center font-bold shadow-xs">
               <Navigation className="size-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="font-black text-gray-900 uppercase tracking-tight text-base">
                   Lộ Trình Đơn Hàng {orderCode || `#ORD-${orderId}`}
@@ -1428,36 +1456,30 @@ export const GoogleMapTrackingModal: React.FC<GoogleMapTrackingModalProps> = ({
                     isGpsPaused
                       ? 'bg-rose-100 text-rose-700'
                       : wsConnected
-                      ? 'bg-emerald-100 text-emerald-700'
+                      ? 'bg-[#f1f8ec] text-[#326318]'
                       : 'bg-amber-100 text-amber-700'
                   }`}
                 >
                   <span
-                    className={`size-2 rounded-full ${
-                      isGpsPaused ? 'bg-rose-500' : wsConnected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
+                    className={`size-1.5 rounded-full ${
+                      isGpsPaused ? 'bg-rose-500' : wsConnected ? 'bg-[#326318] animate-pulse' : 'bg-amber-500'
                     }`}
                   />
-                  {isGpsPaused ? 'GPS Tạm Dừng' : wsConnected ? 'Live Tracking Realtime' : 'Đang kết nối...'}
-                </span>
-                <span className="px-2 py-0.5 rounded-lg bg-gray-100 text-gray-600 text-[10px] font-bold uppercase">
-                  Vai trò: {role}
+                  {isGpsPaused ? 'Tạm dừng GPS' : wsConnected ? 'Trực tiếp' : 'Đang kết nối...'}
                 </span>
               </div>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
-                <p className="text-xs text-emerald-800 font-bold">
-                  {getJourneyStatus()}
-                </p>
-              </div>
-              {formatEta(locationData?.distanceKm, locationData?.estimatedMinutes) && (
-                <p className="text-sm font-extrabold text-leaf-700 mt-0.5">
-                  {formatEta(locationData?.distanceKm, locationData?.estimatedMinutes)}
-                </p>
-              )}
+              <p className="text-xs text-[#326318] font-semibold mt-0.5 truncate">
+                {getJourneyStatus()}
+              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
+            {formatEta(locationData?.distanceKm, locationData?.estimatedMinutes) && (
+              <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#f1f8ec] border border-[#cfe6c4] text-[#254b12] text-xs font-extrabold">
+                <span>{formatEta(locationData?.distanceKm, locationData?.estimatedMinutes)}</span>
+              </div>
+            )}
             <button
               onClick={fetchInitialLocation}
               title="Làm mới vị trí"
@@ -1467,6 +1489,7 @@ export const GoogleMapTrackingModal: React.FC<GoogleMapTrackingModalProps> = ({
             </button>
             <button
               onClick={onClose}
+              title="Đóng bản đồ"
               className="p-2 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all cursor-pointer"
             >
               <X className="size-5" />
@@ -1490,52 +1513,59 @@ export const GoogleMapTrackingModal: React.FC<GoogleMapTrackingModalProps> = ({
         )}
 
         {/* Info Banner */}
-        <div className="px-6 py-3 bg-gray-50/90 border-b border-gray-100 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+        <div className="px-5 py-2.5 bg-[#f8faf6] border-b border-gray-100 grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
           {/* Shipper info */}
-          <div className="flex items-center gap-2.5 bg-white p-2.5 rounded-2xl border border-gray-100 shadow-sm">
-            <div className="size-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-black">
-              🛵
+          <div className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-2xl border border-gray-100 shadow-xs">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="size-8 shrink-0 rounded-xl bg-[#f1f8ec] text-[#326318] flex items-center justify-center font-black">
+                🛵
+              </div>
+              <div className="min-w-0">
+                <p className="font-black text-gray-800 truncate">
+                  {locationData?.shipperName || 'Tài xế giao hàng'}
+                </p>
+                <p className="text-[11px] text-gray-500 font-medium truncate">
+                  {locationData?.vehicleNumber ? `Biển số: ${locationData.vehicleNumber}` : 'Shipper CapNong'}
+                </p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <p className="font-black text-gray-800 truncate">
-                {locationData?.shipperName || 'Tài xế giao hàng'}
-              </p>
-              <p className="text-[10px] text-gray-500 font-medium flex items-center gap-1">
-                {locationData?.shipperPhone && (
-                  <span className="flex items-center gap-0.5 text-emerald-600 font-bold">
-                    <Phone className="size-2.5" /> {locationData.shipperPhone}
-                  </span>
-                )}
-                {locationData?.vehicleNumber && <span>• Biển số: {locationData.vehicleNumber}</span>}
-              </p>
-            </div>
+            {locationData?.shipperPhone && (
+              <a
+                href={`tel:${locationData.shipperPhone}`}
+                className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#f1f8ec] hover:bg-[#e3f1da] text-[#326318] font-bold text-[11px] transition-colors"
+                title={`Gọi ${locationData.shipperPhone}`}
+              >
+                <Phone className="size-3" />
+                <span>Gọi</span>
+              </a>
+            )}
           </div>
 
           {/* Shop info */}
-          <div className="flex items-center gap-2.5 bg-white p-2.5 rounded-2xl border border-gray-100 shadow-sm">
-            <div className="size-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center font-black">
+          <div className="flex items-center gap-2.5 bg-white px-3 py-2 rounded-2xl border border-gray-100 shadow-xs">
+            <div className="size-8 shrink-0 rounded-xl bg-[#f1f8ec] text-[#326318] flex items-center justify-center font-black">
               <Store className="size-4" />
             </div>
             <div className="min-w-0">
               <p className="font-black text-gray-800 truncate">
                 {locationData?.shopName || 'Cửa hàng nông sản'}
               </p>
-              <p className="text-[10px] text-gray-400 truncate">
+              <p className="text-[11px] text-gray-400 truncate">
                 {locationData?.shopAddress || 'Địa chỉ kho cửa hàng'}
               </p>
             </div>
           </div>
 
           {/* Destination info */}
-          <div className="flex items-center gap-2.5 bg-white p-2.5 rounded-2xl border border-gray-100 shadow-sm">
-            <div className="size-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-black">
+          <div className="flex items-center gap-2.5 bg-white px-3 py-2 rounded-2xl border border-gray-100 shadow-xs">
+            <div className="size-8 shrink-0 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-black">
               <Home className="size-4" />
             </div>
             <div className="min-w-0">
               <p className="font-black text-gray-800 truncate">
                 {locationData?.recipientName || 'Người nhận hàng'}
               </p>
-              <p className="text-[10px] text-gray-400 truncate">
+              <p className="text-[11px] text-gray-400 truncate">
                 {locationData?.destinationAddress || 'Địa chỉ giao hàng'}
               </p>
             </div>
@@ -1632,8 +1662,8 @@ export const GoogleMapTrackingModal: React.FC<GoogleMapTrackingModalProps> = ({
             </div>
           )}
 
-          {/* Floating Top-Right Controls */}
-          <div className="absolute top-4 right-4 z-10 flex flex-col gap-2">
+          {/* Floating Top-Right Controls (chừa chỗ cho nút Fullscreen của Google Maps) */}
+          <div className="absolute top-3 right-14 z-10 flex items-center gap-2">
             <button
               onClick={() => {
                 if (!followShipper) {
@@ -1644,34 +1674,23 @@ export const GoogleMapTrackingModal: React.FC<GoogleMapTrackingModalProps> = ({
                   userInteractingRef.current = true;
                 }
               }}
-              className={`flex items-center gap-2 px-3.5 py-2.5 rounded-2xl shadow-xl border text-xs font-black backdrop-blur-md transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-3 py-2 rounded-xl shadow-md border text-xs font-bold backdrop-blur-md transition-all cursor-pointer ${
                 followShipper
-                  ? 'bg-emerald-600 text-white border-emerald-500 shadow-emerald-600/30 ring-2 ring-emerald-400/40'
-                  : 'bg-white/95 text-emerald-800 border-2 border-emerald-500 hover:bg-emerald-50 shadow-emerald-500/20'
+                  ? 'bg-[#326318] text-white border-[#326318]'
+                  : 'bg-white/95 text-[#326318] border-[#cfe6c4] hover:bg-[#f1f8ec]'
               }`}
             >
-              <span className={`size-2.5 rounded-full ${followShipper ? 'bg-white animate-pulse' : 'bg-emerald-500'}`} />
-              <span>
-                {followShipper
-                  ? isShipperVisibleForRole(role, locationData?.deliveryPhase, currentRenderedPosRef.current?.lat, currentRenderedPosRef.current?.lng)
-                    ? '🎯 Đang bám theo xe'
-                    : '🎯 Đang theo dõi tuyến'
-                  : '🎯 Bấm để bám theo xe'}
-              </span>
+              <span className={`size-2 rounded-full ${followShipper ? 'bg-white animate-pulse' : 'bg-[#326318]'}`} />
+              <span>{followShipper ? 'Đang bám theo xe' : 'Bám theo xe'}</span>
             </button>
 
             <button
-              onClick={handleCenterOnShipper}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-2xl shadow-md border border-gray-200 bg-white/95 hover:bg-gray-50 text-gray-800 text-xs font-black backdrop-blur-md transition-all cursor-pointer"
+              onClick={handleFitAllBounds}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl shadow-md border border-gray-200 bg-white/95 hover:bg-gray-50 text-gray-700 text-xs font-bold backdrop-blur-md transition-all cursor-pointer"
+              title="Thu phóng để thấy toàn bộ tuyến đường"
             >
-              <Navigation className="size-3.5 text-emerald-600" />
-              <span>
-                {isShipperVisibleForRole(role, locationData?.deliveryPhase, currentRenderedPosRef.current?.lat, currentRenderedPosRef.current?.lng)
-                  ? 'Về vị trí xe'
-                  : role === 'BUYER'
-                  ? 'Xem tuyến Shop - Khách'
-                  : 'Về vị trí quán'}
-              </span>
+              <Navigation className="size-3.5 text-[#326318]" />
+              <span>Toàn tuyến</span>
             </button>
           </div>
 
@@ -1839,63 +1858,39 @@ export const GoogleMapTrackingModal: React.FC<GoogleMapTrackingModalProps> = ({
             </div>
           )}
 
-          {/* Dynamic Bottom Legend: Tailored to Role & Platform Standards */}
-          <div className="absolute bottom-4 left-4 z-10 bg-white/95 backdrop-blur-md px-4 py-3 rounded-2xl shadow-xl border border-gray-200 text-xs flex flex-col gap-1.5 max-w-sm">
-            <div className="text-[11px] font-black uppercase tracking-wider text-gray-400 border-b border-gray-100 pb-1">
-              Chú Thích Tuyến Đường ({role})
-            </div>
-
-            {/* 🟠 Chặng 1: Shipper -> Shop */}
+          {/* Compact Bottom Legend */}
+          <div className="absolute bottom-4 left-4 z-10 bg-white/95 backdrop-blur-md px-3.5 py-2.5 rounded-2xl shadow-lg border border-gray-200 text-xs flex flex-col gap-1 max-w-xs">
             {(role === 'SHIPPER' || role === 'SHOP') && (
-              <div className="flex items-center gap-2 font-bold text-gray-800">
-                <span className="w-5 h-1.5 rounded-full bg-[#EA580C] shadow-xs" />
-                <span>🟠 Tuyến Shipper ➔ Shop (Lấy hàng)</span>
+              <div className="flex items-center gap-2 font-semibold text-gray-700">
+                <span className="w-4 h-1 rounded-full bg-[#EA580C]" />
+                <span>Shipper tới vườn lấy hàng</span>
               </div>
             )}
 
-            {/* 🟢 Chặng 2: Shop -> Buyer */}
             {(role === 'SHIPPER' || role === 'BUYER') && (
-              <div className="flex items-center gap-2 font-bold text-gray-800">
-                <span className="w-5 h-1.5 rounded-full bg-[#00B14F] shadow-xs" />
-                <span>🟢 Tuyến Shop ➔ Khách (Giao hàng)</span>
+              <div className="flex items-center gap-2 font-semibold text-gray-700">
+                <span className="w-4 h-1 rounded-full bg-[#00B14F]" />
+                <span>Tuyến giao hàng tới khách</span>
               </div>
             )}
 
-            <div className="flex items-center gap-2 text-[11px] font-medium text-gray-600 pt-0.5">
+            <div className="flex items-center gap-2 text-[11px] font-medium text-gray-500">
               <span
                 className={`size-2 rounded-full ${
                   isShipperVisibleForRole(role, locationData?.deliveryPhase, currentRenderedPosRef.current?.lat, currentRenderedPosRef.current?.lng)
-                    ? 'bg-emerald-500'
+                    ? 'bg-[#326318]'
                     : 'bg-amber-500'
                 }`}
               />
               <span>
                 {isShipperVisibleForRole(role, locationData?.deliveryPhase, currentRenderedPosRef.current?.lat, currentRenderedPosRef.current?.lng)
-                  ? `🛵 Vị trí xe ${lastUpdated ? `(${lastUpdated})` : ''}`
+                  ? `Cập nhật vị trí ${lastUpdated || 'trực tiếp'}`
                   : role === 'BUYER'
-                  ? '⏳ Xe sẽ hiển thị khi tài xế lấy món rời quán'
-                  : '✅ Tài xế đã hoàn thành lấy hàng tại quán'}
+                  ? 'Xe sẽ hiển thị khi tài xế rời vườn'
+                  : 'Tài xế đã lấy hàng tại vườn'}
               </span>
             </div>
           </div>
-        </div>
-
-        {/* Modal Footer */}
-        <div className="px-6 py-3 border-t border-gray-100 flex items-center justify-between bg-gray-50">
-          <div className="flex items-center gap-2 text-xs text-gray-500 font-medium">
-            <span className="text-emerald-600 font-bold">
-              {isFallbackMode ? '🗺️ OpenStreetMap & OSRM Routing' : '🛡️ Google Maps JavaScript API'}
-            </span>
-            <span>•</span>
-            <span>Đồng bộ 2 chiều WebSocket Realtime</span>
-          </div>
-
-          <button
-            onClick={onClose}
-            className="px-5 py-2 rounded-xl text-xs font-black uppercase tracking-wider bg-gray-900 text-white hover:bg-gray-800 transition-all cursor-pointer"
-          >
-            Đóng bản đồ
-          </button>
         </div>
       </div>
       {resultModal && (

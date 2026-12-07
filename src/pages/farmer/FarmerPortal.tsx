@@ -150,6 +150,7 @@ export default function FarmerPortal({
     searchParams.get('tab') === 'products' ? (searchParams.get('search') || '') : ''
   )
   const [selectedOrderIdForPrep, setSelectedOrderIdForPrep] = useState<string | null>(null)
+  const [campaignInitialView, setCampaignInitialView] = useState<'calls' | 'mine' | 'propose' | undefined>(undefined)
 
   const handleNavigateToProductInventory = (productName?: string) => {
     if (productName) {
@@ -661,12 +662,7 @@ export default function FarmerPortal({
             </h2>
             <p className="text-xs text-[#737c6e] font-medium mt-0.5">
               Chào buổi sáng, hôm nay bạn có{' '}
-              <strong className="text-[#326318]">
-                {realShopOrders.length > 0
-                  ? pendingOrdersCount
-                  : orders.filter((o) => o.statusCode === 'PENDING').length}
-              </strong>{' '}
-              đơn hàng cần xử lý.
+              <strong className="text-[#326318]">{pendingOrdersCount}</strong> đơn hàng cần xử lý.
             </p>
           </div>
 
@@ -708,10 +704,10 @@ export default function FarmerPortal({
             <button
               type="button"
               onClick={() => {
+                setSelectedOrderIdForPrep(null)
                 setShowTour(true)
-                handleTabChange('overview')
               }}
-              title="Xem lại hướng dẫn cho nông dân"
+              title="Xem hướng dẫn cho nhà vườn"
               className="px-3.5 py-2 rounded-full bg-[#f4f7f1] hover:bg-[#e4ede0] text-xs font-bold text-[#326318] flex items-center gap-1.5 transition-colors cursor-pointer border border-[#d6dcce]"
             >
               <HelpCircle size={15} />
@@ -768,7 +764,7 @@ export default function FarmerPortal({
               onInfo={handleInfo}
             />
           ) : currentTab === 'campaigns' ? (
-            <FarmerCampaigns onInfo={handleInfo} />
+            <FarmerCampaigns onInfo={handleInfo} initialView={campaignInitialView} />
           ) : currentTab === 'disputes' ? (
             <FarmerDisputes />
           ) : currentTab === 'blogs' ? (
@@ -788,6 +784,10 @@ export default function FarmerPortal({
               }}
               onNavigateTab={(tab) => handleTabChange(tab)}
               onNavigateToProducts={(name) => handleNavigateToProductInventory(name)}
+              onNavigateToCampaigns={(view) => {
+                setCampaignInitialView(view)
+                handleTabChange('campaigns')
+              }}
             />
           ) : currentTab === 'profile' ? (
             <Profile user={user} shopProfile={shopProfile} onInfo={handleInfo} />
@@ -824,6 +824,7 @@ export default function FarmerPortal({
       {/* ========================================================================= */}
       <OnboardingTour
         isOpen={showTour}
+        initialTab={currentTab}
         onNavigate={(path) => handleTabChange(path)}
         onClose={() => {
           setShowTour(false)

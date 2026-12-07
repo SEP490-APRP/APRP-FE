@@ -226,10 +226,14 @@ export default function Fresh({ query, setQuery, onAdd, onInfo, cart }: FreshPro
     }
 
     let filtered = apiProducts.map((p) => {
-      const price = p.sellingPrice ?? p.price ?? 0
-      const original = p.discountPercent
-        ? Math.round(price / (1 - p.discountPercent / 100))
-        : price
+      const original = p.sellingPrice ?? p.price ?? 0
+      const discount = p.discountPercent ?? 0
+      const price =
+        p.salePrice != null && p.salePrice > 0
+          ? p.salePrice
+          : discount > 0
+            ? Math.round(original * (1 - discount / 100))
+            : original
       const image = p.primaryImageUrl || p.imageUrl || p.image || ''
       const catName =
         typeof p.category === 'object' && p.category

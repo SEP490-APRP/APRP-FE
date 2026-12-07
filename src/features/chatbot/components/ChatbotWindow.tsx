@@ -76,7 +76,7 @@ export const ChatbotWindow: React.FC = () => {
           <div>
             <div className="flex items-center gap-1.5">
               <h3 className="font-bold text-sm leading-tight text-white tracking-wide">
-                CapNong Copilot
+                Trợ Lý AI CapNong
               </h3>
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#ffba41]/20 border border-[#ffba41]/40 text-[#ffea79] font-bold">
                 Trợ lý AI

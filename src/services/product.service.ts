@@ -215,7 +215,13 @@ export const productService = {
 
   async getPendingProducts(): Promise<ApiResponse<ProductResponse[]>> {
     const res = await axiosInstance.get<ApiResponse<PageResponse<any>>>('/products', {
-      params: { status: 'PENDING', page: 1, size: 50 },
+      params: {
+        status: 'PENDING',
+        page: 1,
+        size: 100,
+        sortBy: 'newest',
+        sortDirection: 'desc',
+      },
     })
     return {
       code: 1000,

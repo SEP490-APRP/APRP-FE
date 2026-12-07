@@ -115,18 +115,24 @@ export default function Header({
       : '/'
 
   const userId = (user as { id?: string | number } | null | undefined)?.id
+  const isSubAdmin =
+    user?.role === 'admin' && (user.managedHubId != null || user.managedCampaignId != null)
 
   useEffect(() => {
     if (user && token && userId) {
-      initRealtime(token)
-      loadConversations()
-      loadUnreadCount()
-      connectRealtime(userId, token)
+      if (!isSubAdmin) {
+        initRealtime(token)
+        loadConversations()
+        loadUnreadCount()
+      }
+      connectRealtime(userId, token, { role: user.role, isSubAdmin })
       fetchNotifications()
       fetchUnreadCount()
     }
   }, [
     userId,
+    user?.role,
+    isSubAdmin,
     token,
     initRealtime,
     loadConversations,
@@ -198,20 +204,15 @@ export default function Header({
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    onSearch(query)
+    onSearch(query.trim())
     closeDropdown()
-    if (!route.startsWith('/nong-san-tuoi')) {
-      navigate('/nong-san-tuoi')
-    }
   }
 
   const handleImageSearchSelect = (keyword: string) => {
-    setQuery(keyword)
-    onSearch(keyword)
+    const trimmed = keyword.trim()
+    setQuery(trimmed)
+    onSearch(trimmed)
     closeDropdown()
-    if (!route.startsWith('/nong-san-tuoi')) {
-      navigate('/nong-san-tuoi')
-    }
   }
 
   const isFreshActive = route.startsWith('/nong-san-tuoi')
@@ -368,8 +369,8 @@ export default function Header({
             </div>
           )}
 
-          {/* Message Trigger (Tin nhắn trực tiếp) */}
-          {user && (
+          {/* Message Trigger (Tin nhắn trực tiếp, ẩn với nhân sự vận hành) */}
+          {user && !isSubAdmin && (
             <Link
               to={messagesHref}
               className="icon-button relative"
