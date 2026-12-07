@@ -30,7 +30,7 @@ import Pagination, { PageInfo } from '@/components/ui/Pagination'
 import { globalShowAlert, globalShowConfirm } from '@/components/common/Popup'
 import { getErrorMessage, ENV } from '@/utils'
 
-const PAGE_SIZE = 20
+const PAGE_SIZE = 9
 const SHOP_ROLES = ['SHOP']
 
 type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE' | 'FLAGGED'

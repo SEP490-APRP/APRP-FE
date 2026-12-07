@@ -25,8 +25,8 @@ const REFUND_PAYMENT_LABEL: Record<string, string> = {
   BANK_TRANSFER: 'Chuyển khoản',
 }
 
-const DEFAULT_LEDGER_PAGE_SIZE = 8
-const REFUND_PAGE_SIZE = 5
+const DEFAULT_LEDGER_PAGE_SIZE = 10
+const REFUND_PAGE_SIZE = 10
 
 /** Admin: sổ cái ví sàn, tra cứu chia tiền theo đơn, lịch sử hoàn tiền (tất cả đều có phân trang gọn) */
 export function AdminPlatformLedger() {

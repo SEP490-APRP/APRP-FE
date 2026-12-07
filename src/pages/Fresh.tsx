@@ -148,7 +148,7 @@ function matchesProduceSearch(productName: string, categoryName: string, rawQuer
   return false
 }
 
-const PAGE_SIZE = 16
+const PAGE_SIZE = 12
 
 const SORT_OPTIONS = [
   { id: 'featured', label: 'Phổ biến nhất' },
@@ -533,7 +533,7 @@ export default function Fresh({ query, setQuery, onAdd, onInfo, cart }: FreshPro
               }}
             />
 
-            {/* Phân trang: Giới hạn 16 sản phẩm/trang (lưới 4x4) */}
+            {/* Phân trang: Giới hạn 12 sản phẩm/trang (lưới 3x4) */}
             {totalPages > 1 && (
               <div className="mt-4 flex flex-col items-center justify-between gap-4 rounded-xl border border-line bg-white p-4 shadow-xs sm:flex-row">
                 <p className="text-xs text-ink-muted sm:text-sm">
