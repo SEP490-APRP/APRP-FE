@@ -145,9 +145,9 @@ export const mealPlanService = {
     return unwrap<ShoppingListResponse>(res)
   },
 
-  // Trò chuyện tương tác với AI Co-pilot
+  // Trò chuyện tương tác với AI Co-pilot (tăng timeout lên 60s cho Gemini AI)
   async copilotChat(planId: number, request: PlanCopilotChatRequest): Promise<PlanCopilotChatResponse> {
-    const res = await axiosInstance.post(`/build-plans/${planId}/copilot-chat`, request)
+    const res = await axiosInstance.post(`/build-plans/${planId}/copilot-chat`, request, { timeout: 60_000 })
     return unwrap<PlanCopilotChatResponse>(res)
   },
 

@@ -18,6 +18,7 @@ import {
   useUpdateHealthProfile,
 } from '../hooks/useMealPlanQueries'
 import { useUiStore } from '@/stores/useUiStore'
+import { getErrorMessage } from '@/utils'
 import type { ProfileExtraction } from '@/services'
 
 interface HealthProfileModalProps {
@@ -69,10 +70,8 @@ export default function HealthProfileModal({ isOpen, onClose }: HealthProfileMod
             ? 'Thuần Chay'
             : 'Bình Thường'
       useUiStore.getState().showToast(`Đã cập nhật chế độ ăn: ${label}`)
-    } catch (e: any) {
-      useUiStore
-        .getState()
-        .showToast(e?.response?.data?.message || e?.message || 'Không thể cập nhật chế độ ăn')
+    } catch (e: unknown) {
+      useUiStore.getState().showToast(getErrorMessage(e, 'Không thể cập nhật chế độ ăn'), 'error')
     }
   }
 
@@ -84,10 +83,8 @@ export default function HealthProfileModal({ isOpen, onClose }: HealthProfileMod
         .map((a) => a.id)
       await updateProfileMutation.mutateAsync({ allergenIds: remainingIds })
       useUiStore.getState().showToast(`Đã gỡ "${name}" khỏi danh sách dị ứng`)
-    } catch (e: any) {
-      useUiStore
-        .getState()
-        .showToast(e?.response?.data?.message || e?.message || 'Không thể gỡ dị ứng này')
+    } catch (e: unknown) {
+      useUiStore.getState().showToast(getErrorMessage(e, 'Không thể gỡ dị ứng này'), 'error')
     }
   }
 
@@ -99,10 +96,8 @@ export default function HealthProfileModal({ isOpen, onClose }: HealthProfileMod
         .map((c) => c.id)
       await updateProfileMutation.mutateAsync({ conditionIds: remainingIds })
       useUiStore.getState().showToast(`Đã gỡ "${name}" khỏi tình trạng sức khỏe`)
-    } catch (e: any) {
-      useUiStore
-        .getState()
-        .showToast(e?.response?.data?.message || e?.message || 'Không thể gỡ tình trạng này')
+    } catch (e: unknown) {
+      useUiStore.getState().showToast(getErrorMessage(e, 'Không thể gỡ tình trạng này'), 'error')
     }
   }
 
@@ -110,7 +105,10 @@ export default function HealthProfileModal({ isOpen, onClose }: HealthProfileMod
     if (!inputText.trim()) {
       useUiStore
         .getState()
-        .showToast('Vui lòng nhập mô tả tình trạng sức khỏe hoặc câu hỏi trước khi phân tích.')
+        .showToast(
+          'Vui lòng nhập mô tả tình trạng sức khỏe hoặc câu hỏi trước khi phân tích.',
+          'warning',
+        )
       return
     }
     setSuccessMessage('')
@@ -153,11 +151,11 @@ export default function HealthProfileModal({ isOpen, onClose }: HealthProfileMod
 
       setSelectedAddConditions(toAdd)
       setSelectedAddAllergies(toAddAllergies)
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.error(e)
-      const msg =
-        e?.response?.data?.message || e?.message || 'Có lỗi khi phân tích bằng AI. Vui lòng thử lại!'
-      useUiStore.getState().showToast(msg)
+      useUiStore
+        .getState()
+        .showToast(getErrorMessage(e, 'Có lỗi khi phân tích bằng AI. Vui lòng thử lại!'), 'error')
     }
   }
 
@@ -208,7 +206,9 @@ export default function HealthProfileModal({ isOpen, onClose }: HealthProfileMod
   const handleConfirm = async () => {
     if (!extractedRequestId || !extractedDiff) return
     if (!hasAnyChangesToSave) {
-      useUiStore.getState().showToast('Chưa có thông tin mới nào được chọn để lưu vào hồ sơ.')
+      useUiStore
+        .getState()
+        .showToast('Chưa có thông tin mới nào được chọn để lưu vào hồ sơ.', 'warning')
       return
     }
     try {
@@ -235,10 +235,9 @@ export default function HealthProfileModal({ isOpen, onClose }: HealthProfileMod
       setSelectedAddConditions([])
       setSelectedAddAllergies([])
       setInputText('')
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.error(e)
-      const msg = e?.response?.data?.message || e?.message || 'Có lỗi xảy ra khi cập nhật hồ sơ'
-      useUiStore.getState().showToast(msg)
+      useUiStore.getState().showToast(getErrorMessage(e, 'Có lỗi xảy ra khi cập nhật hồ sơ'), 'error')
     }
   }
 

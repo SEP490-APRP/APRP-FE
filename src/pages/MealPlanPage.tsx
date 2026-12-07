@@ -39,6 +39,8 @@ import mealBanner from '@/assets/ai-meal.jpg'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/stores'
 import { useUiStore } from '@/stores/useUiStore'
+import { useAddedMealPlansStore } from '../features/meal-plan/stores/useAddedMealPlansStore'
+import { getErrorMessage } from '@/utils'
 
 const PLAN_STATUS_LABELS: Record<PlanStatus, string> = {
   CONFIRMED: 'Đã xác nhận',
@@ -73,12 +75,14 @@ export default function MealPlanPage() {
   const isBuyer = user?.role === 'buyer'
   const requireLogin = (open: () => void) => () => {
     if (isBuyer) return open()
-    useUiStore.getState().showToast('Đăng nhập tài khoản khách hàng để dùng Thực đơn AI.')
-    navigate('/dang-nhap')
+    useUiStore.getState().showToast('Đăng nhập tài khoản khách hàng để dùng Thực đơn AI.', 'info')
+    navigate('/dang-nhap', { state: { from: { pathname: '/ke-hoach-an-uong' } } })
   }
 
   const { data: plansPage, isLoading: isPlansLoading } = useMyPlans(undefined, 1, 20, isBuyer)
-  const { data: activePlan, isLoading: isDetailLoading } = useMealPlanDetail(selectedPlanId)
+  const { data: activePlanData, isLoading: isDetailLoading } = useMealPlanDetail(selectedPlanId)
+  const activePlan =
+    selectedPlanId && activePlanData?.planId === selectedPlanId ? activePlanData : undefined
   const { data: profile } = useHealthProfile(isBuyer)
 
   const confirmPlanMutation = useConfirmPlan()
@@ -87,12 +91,21 @@ export default function MealPlanPage() {
   const replaceMealItemMutation = useReplaceMealItem(selectedPlanId || 0)
   const addMealItemMutation = useAddMealItem(selectedPlanId || 0)
 
-  // Tự động chọn plan đầu tiên khi load xong nếu chưa chọn
+  // Tự động đồng bộ plan đang chọn khi tải danh sách, tạo mới hoặc sau khi xóa thực đơn
   useEffect(() => {
-    if (!selectedPlanId && plansPage?.content && plansPage.content.length > 0) {
-      setSelectedPlanId(plansPage.content[0].planId)
+    const list = plansPage?.content
+    if (!list) return
+    if (list.length === 0) {
+      if (selectedPlanId !== null) {
+        setSelectedPlanId(null)
+      }
+      return
     }
-  }, [plansPage, selectedPlanId])
+    const existsInList = selectedPlanId !== null && list.some((p) => p.planId === selectedPlanId)
+    if (!existsInList && (!activePlanData || activePlanData.planId !== selectedPlanId)) {
+      setSelectedPlanId(list[0].planId)
+    }
+  }, [plansPage, selectedPlanId, activePlanData])
 
   // Kiểm tra xung đột giữa Dị ứng của Buyer và các Combo trong plan nháp (AI_DRAFT & DRAFT)
   const isDraftPlan = activePlan?.status === 'AI_DRAFT' || activePlan?.status === 'DRAFT'
@@ -112,7 +125,13 @@ export default function MealPlanPage() {
       for (const meal of day.planMeals || []) {
         for (const item of meal.planMealItems || []) {
           const comboText = strip(
-            `${item.comboName || ''} ${item.aiDescription || ''} ${item.combo?.description || ''}`,
+            [
+              item.comboName || '',
+              item.aiDescription || '',
+              item.combo?.description || '',
+              ...(item.combo?.ingredients || []),
+              ...(item.combo?.allergenNames || []),
+            ].join(' '),
           )
           for (const a of profile.allergens) {
             const rawTokens = a.name
@@ -120,7 +139,7 @@ export default function MealPlanPage() {
               .map((t) => strip(t.trim()))
               .filter(Boolean)
             for (const token of rawTokens) {
-              if (token.length > 2 && comboText.includes(token)) {
+              if (token.length >= 2 && comboText.includes(token)) {
                 foundConflicts.add(a.name)
               }
             }
@@ -157,9 +176,22 @@ export default function MealPlanPage() {
     return diff > 0 ? { totalCost, target: activePlan.targetBudget, excess: diff } : null
   }, [activePlan, resolvedTotalEstimatedPrice])
 
-  // Kiểm tra combo hết hàng hoặc không đủ số lượng theo kế hoạch
+  // Kiểm tra combo hết hàng hoặc không đủ số lượng (tính cả cộng dồn toàn thực đơn)
   const outOfStockItems = useMemo(() => {
     if (!activePlan?.planDays) return []
+    const totalNeededByComboId = new Map<number, number>()
+    for (const day of activePlan.planDays) {
+      for (const meal of day.planMeals || []) {
+        for (const item of meal.planMealItems || []) {
+          const qty = item.quantity || 1
+          totalNeededByComboId.set(
+            item.comboId,
+            (totalNeededByComboId.get(item.comboId) || 0) + qty,
+          )
+        }
+      }
+    }
+
     const depleted: {
       dayIndex: number
       mealId: number
@@ -175,8 +207,13 @@ export default function MealPlanPage() {
       for (const meal of day.planMeals || []) {
         for (const item of meal.planMealItems || []) {
           const maxStock = item.remainingStock ?? item.combo?.remainingStock
+          const totalNeeded = totalNeededByComboId.get(item.comboId) ?? item.quantity
           const trulyOut = maxStock !== undefined ? maxStock <= 0 : item.inStock === false
-          const partialShortage = !trulyOut && item.inStock === false && maxStock !== undefined && maxStock > 0
+          const partialShortage =
+            !trulyOut &&
+            maxStock !== undefined &&
+            maxStock > 0 &&
+            (item.inStock === false || maxStock < totalNeeded)
           if (trulyOut || partialShortage) {
             depleted.push({
               dayIndex: day.dayIndex,
@@ -187,7 +224,7 @@ export default function MealPlanPage() {
               mealType: meal.mealType,
               partialOnly: partialShortage,
               remainingStock: maxStock,
-              requiredQty: item.quantity,
+              requiredQty: Math.max(item.quantity, totalNeeded),
             })
           }
         }
@@ -243,10 +280,10 @@ export default function MealPlanPage() {
         useUiStore.getState().showToast('Đã đổi combo cho bữa ăn thành công!')
       }
       setSwapTarget(null)
-    } catch (err: any) {
-      const msg =
-        err?.response?.data?.message || err?.message || 'Không thể cập nhật combo cho bữa ăn'
-      useUiStore.getState().showToast(msg)
+    } catch (err: unknown) {
+      useUiStore
+        .getState()
+        .showToast(getErrorMessage(err, 'Không thể cập nhật combo cho bữa ăn'), 'error')
     }
   }
 
@@ -259,9 +296,8 @@ export default function MealPlanPage() {
         .showToast(
           'Đã xác nhận thực đơn! Bạn có thể bắt đầu theo dõi và đánh dấu bữa ăn hàng ngày.',
         )
-    } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || 'Có lỗi khi xác nhận thực đơn'
-      useUiStore.getState().showToast(msg)
+    } catch (err: unknown) {
+      useUiStore.getState().showToast(getErrorMessage(err, 'Có lỗi khi xác nhận thực đơn'), 'error')
     }
   }
 
@@ -277,15 +313,15 @@ export default function MealPlanPage() {
       try {
         await archivePlanMutation.mutateAsync(selectedPlanId)
         useUiStore.getState().showToast('Đã lưu trữ thực đơn vào lịch sử thành công.')
-      } catch (err: any) {
-        const msg = err?.response?.data?.message || err?.message || 'Có lỗi khi lưu trữ thực đơn'
-        useUiStore.getState().showToast(msg)
+      } catch (err: unknown) {
+        useUiStore.getState().showToast(getErrorMessage(err, 'Có lỗi khi lưu trữ thực đơn'), 'error')
       }
     }
   }
 
   const handleDeletePlan = async () => {
     if (!selectedPlanId) return
+    const deletedId = selectedPlanId
     if (
       await globalShowConfirm('Xóa bản nháp thực đơn?', 'Bản nháp đã xóa không khôi phục được.', {
         danger: true,
@@ -293,19 +329,33 @@ export default function MealPlanPage() {
       })
     ) {
       try {
-        await deletePlanMutation.mutateAsync(selectedPlanId)
+        await deletePlanMutation.mutateAsync(deletedId)
+        useAddedMealPlansStore.getState().clearPlanAdded(deletedId)
+        setIsCopilotOpen(false)
+        setIsShoppingListOpen(false)
+        setSwapTarget(null)
+        const remaining = (plansPage?.content || []).filter((p) => p.planId !== deletedId)
+        setSelectedPlanId(remaining.length > 0 ? remaining[0].planId : null)
         useUiStore.getState().showToast('Đã xóa bản nháp thực đơn.')
-        setSelectedPlanId(null)
-      } catch (err: any) {
-        const msg = err?.response?.data?.message || err?.message || 'Có lỗi khi xóa thực đơn'
-        useUiStore.getState().showToast(msg)
+      } catch (err: unknown) {
+        useUiStore.getState().showToast(getErrorMessage(err, 'Có lỗi khi xóa thực đơn'), 'error')
       }
     }
   }
 
-  // Xác định 1 banner cảnh báo ưu tiên cao nhất (tránh xếp chồng 4–5 banner gây rối mắt)
+  // Xác định 1 banner cảnh báo ưu tiên cao nhất (tránh xếp chồng 4–5 banner gây rối mắt, bỏ qua thực đơn Lưu trữ chỉ đọc)
+  const uniqueOutOfStockCombos = useMemo(() => {
+    const seen = new Map<number, (typeof outOfStockItems)[number]>()
+    for (const item of outOfStockItems) {
+      if (!seen.has(item.comboId)) {
+        seen.set(item.comboId, item)
+      }
+    }
+    return Array.from(seen.values())
+  }, [outOfStockItems])
+
   const priorityAlert: 'STOCK' | 'ALLERGEN' | 'BUDGET' | 'DRAFT' | null =
-    outOfStockItems.length > 0
+    outOfStockItems.length > 0 && activePlan?.status !== 'ARCHIVED'
       ? 'STOCK'
       : allergenConflicts.length > 0 && isDraftPlan
         ? 'ALLERGEN'
@@ -559,14 +609,14 @@ export default function MealPlanPage() {
               </div>
               <div className="space-y-1">
                 <h4 className="text-sm font-bold text-sale">
-                  {outOfStockItems.every((i) => i.partialOnly)
-                    ? `Có ${outOfStockItems.length} combo trong thực đơn không đủ số suất tồn kho`
-                    : `Có ${outOfStockItems.length} combo trong thực đơn vừa hết hoặc thiếu hàng tại nhà vườn`}
+                  {uniqueOutOfStockCombos.every((i) => i.partialOnly)
+                    ? `Có ${uniqueOutOfStockCombos.length} combo trong thực đơn không đủ số suất tồn kho`
+                    : `Có ${uniqueOutOfStockCombos.length} combo trong thực đơn vừa hết hoặc thiếu hàng tại nhà vườn`}
                 </h4>
                 <p className="text-xs leading-relaxed text-ink">
                   Món:{' '}
                   <strong className="underline">
-                    {outOfStockItems
+                    {uniqueOutOfStockCombos
                       .map((i) =>
                         i.partialOnly && i.remainingStock !== undefined
                           ? `${i.comboName} (còn ${i.remainingStock}/${i.requiredQty})`
@@ -790,6 +840,7 @@ export default function MealPlanPage() {
           setCopilotInitialPrompt(null)
         }}
         plan={activePlan || null}
+        allergenConflictCount={allergenConflicts.length}
         initialPrompt={copilotInitialPrompt}
         onInitialPromptConsumed={() => setCopilotInitialPrompt(null)}
       />

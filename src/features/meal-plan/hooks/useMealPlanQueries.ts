@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   mealPlanService,
   healthProfileService,
+  type BuildPlanResponse,
   type PlanStatus,
   type PlanGenerateRequest,
   type PlanPreCheckRequest,
@@ -13,6 +14,7 @@ import {
   type ConfirmHealthProfileRequest,
   type ManualHealthProfileUpdateRequest,
 } from '@/services'
+import type { PageResponse } from '@/types'
 
 export const MEAL_PLAN_KEYS = {
   all: ['meal-plans'] as const,
@@ -69,8 +71,22 @@ export function useGenerateAiPlan() {
   return useMutation({
     mutationFn: (req: PlanGenerateRequest) => mealPlanService.generateAiPlan(req),
     onSuccess: (newPlan) => {
-      queryClient.invalidateQueries({ queryKey: MEAL_PLAN_KEYS.all })
       queryClient.setQueryData(MEAL_PLAN_KEYS.detail(newPlan.planId), newPlan)
+      queryClient.setQueriesData<PageResponse<BuildPlanResponse>>(
+        { queryKey: MEAL_PLAN_KEYS.lists() },
+        (old) => {
+          if (!old) return old
+          const prev = old.content || []
+          const filtered = prev.filter((p) => p.planId !== newPlan.planId)
+          return {
+            ...old,
+            content: [newPlan, ...filtered],
+            totalElements:
+              (old.totalElements ?? prev.length) + (filtered.length === prev.length ? 1 : 0),
+          }
+        },
+      )
+      queryClient.invalidateQueries({ queryKey: MEAL_PLAN_KEYS.lists() })
     },
   })
 }
@@ -104,8 +120,22 @@ export function useDeletePlan() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (planId: number) => mealPlanService.deletePlan(planId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: MEAL_PLAN_KEYS.all })
+    onSuccess: (_, deletedPlanId) => {
+      queryClient.removeQueries({ queryKey: MEAL_PLAN_KEYS.detail(deletedPlanId) })
+      queryClient.setQueriesData<PageResponse<BuildPlanResponse>>(
+        { queryKey: MEAL_PLAN_KEYS.lists() },
+        (old) => {
+          if (!old) return old
+          const prev = old.content || []
+          const nextContent = prev.filter((p) => p.planId !== deletedPlanId)
+          return {
+            ...old,
+            content: nextContent,
+            totalElements: Math.max(0, (old.totalElements ?? prev.length) - (prev.length - nextContent.length)),
+          }
+        },
+      )
+      queryClient.invalidateQueries({ queryKey: MEAL_PLAN_KEYS.lists() })
     },
   })
 }
@@ -215,8 +245,8 @@ export function useAddPlanToCart() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (planId: number) => mealPlanService.addPlanToCart(planId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['cart'] })
+    onSuccess: async () => {
+      await queryClient.refetchQueries({ queryKey: ['cart'] })
     },
   })
 }

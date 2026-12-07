@@ -145,12 +145,15 @@ export default function SwapComboModal({
     if (conflict) {
       useUiStore
         .getState()
-        .showToast(`Combo này chứa thành phần dị ứng (${conflict}) trong Hồ sơ sức khỏe của bạn.`)
+        .showToast(
+          `Combo này chứa thành phần dị ứng (${conflict}) trong Hồ sơ sức khỏe của bạn.`,
+          'warning',
+        )
       return
     }
     const check = checkCompatibility(combo.mealType, targetMealType)
     if (!check.ok) {
-      useUiStore.getState().showToast(check.reason)
+      useUiStore.getState().showToast(check.reason, 'warning')
       return
     }
     onSelectCombo(combo.comboId)

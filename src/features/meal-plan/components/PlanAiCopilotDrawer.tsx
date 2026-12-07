@@ -19,11 +19,13 @@ import type {
 import { formatMealType } from '@/services'
 import { useCopilotChat, useCopilotApply } from '../hooks/useMealPlanQueries'
 import { useUiStore } from '@/stores/useUiStore'
+import { getErrorMessage } from '@/utils'
 
 interface PlanAiCopilotDrawerProps {
   isOpen: boolean
   onClose: () => void
   plan: BuildPlanResponse | null
+  allergenConflictCount?: number
   initialPrompt?: string | null
   onInitialPromptConsumed?: () => void
 }
@@ -35,6 +37,7 @@ interface MessageItem {
   suggestedAction?: PlanCopilotActionDto | null
   canExecute?: boolean
   applied?: boolean
+  isError?: boolean
   timestamp: string
 }
 
@@ -46,7 +49,7 @@ function FormattedMessage({ content, isUser }: { content: string; isUser: boolea
   const lines = content.split('\n')
 
   const parseInline = (text: string) => {
-    const parts = text.split(/(\*\*[^*]+\*\*)/g)
+    const parts = text.split(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*)/g)
     return parts.map((part, i) => {
       if (part.startsWith('**') && part.endsWith('**') && part.length >= 4) {
         const inner = part.slice(2, -2)
@@ -57,6 +60,13 @@ function FormattedMessage({ content, isUser }: { content: string; isUser: boolea
           >
             {inner}
           </strong>
+        )
+      }
+      if (part.startsWith('*') && part.endsWith('*') && part.length >= 2) {
+        return (
+          <em key={i} className="italic text-leaf-900/90">
+            {part.slice(1, -1)}
+          </em>
         )
       }
       return <span key={i}>{part}</span>
@@ -94,13 +104,23 @@ function FormattedMessage({ content, isUser }: { content: string; isUser: boolea
 function computePlanContext(plan: BuildPlanResponse) {
   let stockIssueCount = 0
   let calcCost = 0
+  const totalNeededByCombo = new Map<number, number>()
+  for (const day of plan.planDays || []) {
+    for (const meal of day.planMeals || []) {
+      for (const item of meal.planMealItems || []) {
+        const qty = item.quantity || 1
+        totalNeededByCombo.set(item.comboId, (totalNeededByCombo.get(item.comboId) ?? 0) + qty)
+      }
+    }
+  }
   for (const day of plan.planDays || []) {
     for (const meal of day.planMeals || []) {
       for (const item of meal.planMealItems || []) {
         const qty = item.quantity || 1
         calcCost += (item.unitPriceSnapshot || item.combo?.price || 0) * qty
         const rem = item.remainingStock ?? item.combo?.remainingStock
-        if (item.inStock === false || (rem !== undefined && rem < qty)) {
+        const totalNeeded = totalNeededByCombo.get(item.comboId) ?? qty
+        if (item.inStock === false || (rem !== undefined && (rem < qty || rem < totalNeeded))) {
           stockIssueCount++
         }
       }
@@ -113,7 +133,10 @@ function computePlanContext(plan: BuildPlanResponse) {
   return { stockIssueCount, totalCost, isOverBudget }
 }
 
-function buildContextQuickChips(plan: BuildPlanResponse): string[] {
+function buildContextQuickChips(
+  plan: BuildPlanResponse,
+  allergenConflictCount = 0,
+): string[] {
   if (plan.status === 'ARCHIVED') {
     return [
       'Tổng kết dinh dưỡng thực đơn này',
@@ -131,6 +154,9 @@ function buildContextQuickChips(plan: BuildPlanResponse): string[] {
   }
   const { stockIssueCount, isOverBudget } = computePlanContext(plan)
   const chips: string[] = []
+  if (allergenConflictCount > 0) {
+    chips.push('Đổi giúp tôi các món đang trùng dị ứng')
+  }
   if (stockIssueCount > 0) {
     chips.push('Đổi giúp tôi các món đang hết hoặc thiếu hàng')
   }
@@ -140,7 +166,11 @@ function buildContextQuickChips(plan: BuildPlanResponse): string[] {
   chips.push('Tại sao AI lại chọn các món này?')
   chips.push('Hướng dẫn sử dụng tính năng Thực đơn AI')
   if (chips.length < 4) {
-    chips.push('Tối mai nhà tôi có thêm 2 khách, tăng khẩu phần')
+    chips.push(
+      (plan.numberOfDays || 1) <= 1
+        ? 'Tối nay nhà tôi có thêm 2 khách, tăng khẩu phần'
+        : 'Tối mai nhà tôi có thêm 2 khách, tăng khẩu phần',
+    )
   }
   if (chips.length < 4) {
     chips.push('Cách bảo quản nông sản trong tủ lạnh')
@@ -148,7 +178,30 @@ function buildContextQuickChips(plan: BuildPlanResponse): string[] {
   return chips.slice(0, 4)
 }
 
-function buildWelcomeMessage(plan: BuildPlanResponse): MessageItem {
+function isActionTargetValid(action: PlanCopilotActionDto, plan: BuildPlanResponse): boolean {
+  if (!action.targetMealId || !action.targetItemId) return false
+  for (const day of plan.planDays || []) {
+    for (const meal of day.planMeals || []) {
+      if (meal.id === action.targetMealId) {
+        const item = (meal.planMealItems || []).find((i) => i.id === action.targetItemId)
+        if (!item) return false
+        if (action.actionType === 'UPDATE_QUANTITY') {
+          return item.comboId === action.newComboId && item.quantity !== action.quantity
+        }
+        if (action.actionType === 'REPLACE_COMBO') {
+          return item.comboId !== action.newComboId
+        }
+        return true
+      }
+    }
+  }
+  return false
+}
+
+function buildWelcomeMessage(
+  plan: BuildPlanResponse,
+  allergenConflictCount = 0,
+): MessageItem {
   const isDraft = plan.status === 'AI_DRAFT' || plan.status === 'DRAFT'
   const isConfirmed = plan.status === 'CONFIRMED'
   const { stockIssueCount, isOverBudget } = computePlanContext(plan)
@@ -156,6 +209,9 @@ function buildWelcomeMessage(plan: BuildPlanResponse): MessageItem {
   let welcomeText = `Xin chào! Tôi là **AI Đồng Hành Thực Đơn** của CapNong.\n\n`
   if (isDraft) {
     welcomeText += `Thực đơn **${plan.planName}** (${plan.numberOfDays} ngày · ${plan.numberOfPeople} người) đang ở chế độ **Bản nháp AI**.\n\n`
+    if (allergenConflictCount > 0) {
+      welcomeText += `- Lưu ý: Có **${allergenConflictCount} món** đang có dấu hiệu trùng thành phần dị ứng trong Hồ Sơ Sức Khỏe — bạn có thể nhờ tôi đổi ngay.\n`
+    }
     if (stockIssueCount > 0) {
       welcomeText += `- Lưu ý: Có **${stockIssueCount} món** đang thiếu hoặc hết tồn kho — bạn có thể nhờ tôi tìm combo thay thế ngay.\n`
     }
@@ -181,14 +237,16 @@ export default function PlanAiCopilotDrawer({
   isOpen,
   onClose,
   plan,
+  allergenConflictCount = 0,
   initialPrompt,
   onInitialPromptConsumed,
 }: PlanAiCopilotDrawerProps) {
   const [inputMessage, setInputMessage] = useState('')
   const [messages, setMessages] = useState<MessageItem[]>([])
   const [quickChips, setQuickChips] = useState<string[]>([])
+  const [applyingMsgId, setApplyingMsgId] = useState<string | null>(null)
   const lastPlanIdRef = useRef<number | null>(null)
-  const lastStatusRef = useRef<string | null>(null)
+  const lastPlanSigRef = useRef<string | null>(null)
   const consumedPromptRef = useRef<string | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
@@ -208,30 +266,41 @@ export default function PlanAiCopilotDrawer({
   // Reset hội thoại mỗi khi người dùng chuyển sang xem thực đơn khác
   useEffect(() => {
     if (plan?.planId && lastPlanIdRef.current !== plan.planId) {
+      const ctx = computePlanContext(plan)
       lastPlanIdRef.current = plan.planId
-      lastStatusRef.current = plan.status
+      lastPlanSigRef.current = `${plan.status}|${allergenConflictCount}|${ctx.stockIssueCount}|${ctx.isOverBudget}`
       consumedPromptRef.current = null
       setMessages([])
       setInputMessage('')
-      setQuickChips(buildContextQuickChips(plan))
+      setQuickChips(buildContextQuickChips(plan, allergenConflictCount))
     }
-  }, [plan])
+  }, [plan, allergenConflictCount])
 
-  // Đồng bộ lại bộ quick chips khi trạng thái thực đơn đổi (VD: vừa bấm Xác nhận hoặc Lưu trữ)
+  // Đồng bộ lại bộ quick chips khi trạng thái, dị ứng, tồn kho hoặc ngân sách thực đơn thay đổi từ bên ngoài
   useEffect(() => {
-    if (plan && lastStatusRef.current && lastStatusRef.current !== plan.status) {
-      lastStatusRef.current = plan.status
-      setQuickChips(buildContextQuickChips(plan))
+    if (!plan) return
+    const ctx = computePlanContext(plan)
+    const nextSig = `${plan.status}|${allergenConflictCount}|${ctx.stockIssueCount}|${ctx.isOverBudget}`
+    if (lastPlanSigRef.current && lastPlanSigRef.current !== nextSig) {
+      lastPlanSigRef.current = nextSig
+      setQuickChips(buildContextQuickChips(plan, allergenConflictCount))
     }
-  }, [plan])
+  }, [plan, allergenConflictCount])
+
+  // Reset consumedPromptRef khi đóng drawer hoặc initialPrompt được tiêu thụ xong (tránh liệt nút Banner từ lần bấm thứ 2)
+  useEffect(() => {
+    if (!isOpen || !initialPrompt) {
+      consumedPromptRef.current = null
+    }
+  }, [isOpen, initialPrompt])
 
   // Khởi tạo tin nhắn chào mừng khi mở drawer
   useEffect(() => {
     if (isOpen && plan && messages.length === 0) {
-      setMessages([buildWelcomeMessage(plan)])
-      setQuickChips(buildContextQuickChips(plan))
+      setMessages([buildWelcomeMessage(plan, allergenConflictCount)])
+      setQuickChips(buildContextQuickChips(plan, allergenConflictCount))
     }
-  }, [isOpen, plan, messages.length])
+  }, [isOpen, plan, messages.length, allergenConflictCount])
 
   const handleSendMessage = useCallback(
     async (textToSend?: string) => {
@@ -248,10 +317,13 @@ export default function PlanAiCopilotDrawer({
       setMessages((prev) => [...prev, userMsg])
       setInputMessage('')
 
-      const history: CopilotChatMessage[] = messages.slice(-6).map((m) => ({
-        role: m.role,
-        content: m.content,
-      }))
+      const history: CopilotChatMessage[] = messages
+        .filter((m) => !m.isError)
+        .slice(-6)
+        .map((m) => ({
+          role: m.role,
+          content: m.content,
+        }))
 
       try {
         const res = await copilotChatMutation.mutateAsync({
@@ -274,13 +346,15 @@ export default function PlanAiCopilotDrawer({
         if (res.quickSuggestions && res.quickSuggestions.length > 0) {
           setQuickChips(res.quickSuggestions)
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         const errorMsg: MessageItem = {
           id: `err-${Date.now()}`,
           role: 'assistant',
-          content:
-            err?.response?.data?.message ||
+          isError: true,
+          content: getErrorMessage(
+            err,
             'Xin lỗi, kết nối tới AI Đồng Hành đang gặp sự cố. Vui lòng thử lại sau ít phút!',
+          ),
           timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
         }
         setMessages((prev) => [...prev, errorMsg])
@@ -324,10 +398,14 @@ export default function PlanAiCopilotDrawer({
     if (!isDraft) {
       useUiStore
         .getState()
-        .showToast('Thực đơn đã xác nhận hoặc lưu trữ, không thể chỉnh sửa trực tiếp qua AI.')
+        .showToast(
+          'Thực đơn đã xác nhận hoặc lưu trữ, không thể chỉnh sửa trực tiếp qua AI.',
+          'warning',
+        )
       return
     }
 
+    setApplyingMsgId(msgId)
     try {
       await copilotApplyMutation.mutateAsync({
         actionType: action.actionType,
@@ -344,9 +422,10 @@ export default function PlanAiCopilotDrawer({
           ? `Đã cập nhật ${action.newComboName || 'món ăn'} thành ${action.quantity || 1} suất!`
           : `Đã áp dụng: Đổi sang ${action.newComboName || 'combo mới'}${action.quantity && action.quantity > 1 ? ` (×${action.quantity} suất)` : ''}!`
       useUiStore.getState().showToast(successText)
-    } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || 'Có lỗi khi áp dụng thay đổi'
-      useUiStore.getState().showToast(msg)
+    } catch (err: unknown) {
+      useUiStore.getState().showToast(getErrorMessage(err, 'Có lỗi khi áp dụng thay đổi'), 'error')
+    } finally {
+      setApplyingMsgId(null)
     }
   }
 
@@ -494,36 +573,40 @@ export default function PlanAiCopilotDrawer({
                     </div>
 
                     {isDraft ? (
-                      <button
-                        type="button"
-                        disabled={msg.applied || copilotApplyMutation.isPending}
-                        onClick={() => handleApplyAction(msg.id, msg.suggestedAction!)}
-                        className={`flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition ${
-                          msg.applied
-                            ? 'border border-leaf-200 bg-leaf-100 text-leaf-800'
-                            : 'bg-leaf-600 text-white shadow-xs hover:bg-leaf-700'
-                        }`}
-                      >
-                        {msg.applied ? (
-                          <>
-                            <CheckCircle2 size={14} className="text-leaf-700" />
-                            <span>Đã áp dụng vào thực đơn</span>
-                          </>
-                        ) : copilotApplyMutation.isPending ? (
-                          <>
-                            <RefreshCw size={14} className="animate-spin" />
-                            <span>Đang áp dụng...</span>
-                          </>
-                        ) : (
-                          <>
-                            <CheckCircle2 size={14} />
-                            <span>Áp dụng vào thực đơn</span>
-                          </>
-                        )}
-                      </button>
+                      msg.applied ? (
+                        <div className="flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-leaf-200 bg-leaf-100 py-2 text-xs font-bold text-leaf-800">
+                          <CheckCircle2 size={14} className="text-leaf-700" />
+                          <span>Đã áp dụng vào thực đơn</span>
+                        </div>
+                      ) : !isActionTargetValid(msg.suggestedAction, plan) ? (
+                        <p className="text-center text-xs italic text-ink-muted">
+                          Món này đã được thay đổi trước đó trong thực đơn.
+                        </p>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={copilotApplyMutation.isPending}
+                          onClick={() => handleApplyAction(msg.id, msg.suggestedAction!)}
+                          className="flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl bg-leaf-600 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-leaf-700 disabled:opacity-60"
+                        >
+                          {copilotApplyMutation.isPending && applyingMsgId === msg.id ? (
+                            <>
+                              <RefreshCw size={14} className="animate-spin" />
+                              <span>Đang áp dụng...</span>
+                            </>
+                          ) : (
+                            <>
+                              <CheckCircle2 size={14} />
+                              <span>Áp dụng vào thực đơn</span>
+                            </>
+                          )}
+                        </button>
+                      )
                     ) : (
                       <p className="text-center text-xs italic text-ink-muted">
-                        Thực đơn đã xác nhận, bạn có thể đổi món trực tiếp trên thẻ nếu cần.
+                        {isConfirmed
+                          ? 'Thực đơn đã xác nhận, bạn có thể đổi món trực tiếp trên thẻ nếu cần.'
+                          : 'Thực đơn đã lưu trữ (chế độ chỉ đọc).'}
                       </p>
                     )}
                   </div>

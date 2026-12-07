@@ -53,6 +53,18 @@ export default function PlanDayView({ plan, onOpenSwap, onOpenAdd }: PlanDayView
 
   const isReadOnly = plan.status === 'ARCHIVED'
 
+  const totalNeededByComboId = useMemo(() => {
+    const map: Record<number, number> = {}
+    for (const day of plan.planDays || []) {
+      for (const meal of day.planMeals || []) {
+        for (const item of meal.planMealItems || []) {
+          map[item.comboId] = (map[item.comboId] || 0) + (item.quantity || 1)
+        }
+      }
+    }
+    return map
+  }, [plan.planDays])
+
   return (
     <div className="space-y-6">
       {/* Thanh chọn ngày (Day Selector Tabs) */}
@@ -107,6 +119,7 @@ export default function PlanDayView({ plan, onOpenSwap, onOpenAdd }: PlanDayView
               planId={plan.planId}
               isReadOnly={isReadOnly}
               planStatus={plan.status}
+              totalNeededByComboId={totalNeededByComboId}
               onOpenSwap={onOpenSwap}
               onOpenAdd={onOpenAdd}
             />

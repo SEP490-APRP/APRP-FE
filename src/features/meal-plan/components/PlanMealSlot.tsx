@@ -24,12 +24,14 @@ import {
 } from '../hooks/useMealPlanQueries'
 import { useUiStore } from '@/stores/useUiStore'
 import { globalShowConfirm } from '@/components/common/Popup'
+import { getErrorMessage } from '@/utils'
 
 interface PlanMealSlotProps {
   meal: PlanMealResponse
   planId: number
   isReadOnly?: boolean
   planStatus?: PlanStatus
+  totalNeededByComboId?: Record<number, number>
   onOpenSwap?: (mealId: number, itemId: number, mealType?: MealType) => void
   onOpenAdd?: (mealId: number, mealType?: MealType) => void
 }
@@ -70,6 +72,7 @@ export default function PlanMealSlot({
   planId,
   isReadOnly = false,
   planStatus,
+  totalNeededByComboId,
   onOpenSwap,
   onOpenAdd,
 }: PlanMealSlotProps) {
@@ -89,7 +92,10 @@ export default function PlanMealSlot({
     if (isReadOnly || planStatus === 'ARCHIVED') {
       useUiStore
         .getState()
-        .showToast('Thực đơn đã lưu trữ vào lịch sử, không thể chỉnh sửa trạng thái bữa ăn.')
+        .showToast(
+          'Thực đơn đã lưu trữ vào lịch sử, không thể chỉnh sửa trạng thái bữa ăn.',
+          'warning',
+        )
       return
     }
 
@@ -98,6 +104,7 @@ export default function PlanMealSlot({
         .getState()
         .showToast(
           'Thực đơn đang ở trạng thái Nháp. Hãy bấm "Xác nhận thực đơn" ở phía trên để bắt đầu đánh dấu các bữa đã ăn!',
+          'info',
         )
       return
     }
@@ -109,26 +116,25 @@ export default function PlanMealSlot({
         .showToast(
           !meal.completed ? 'Đã đánh dấu bữa ăn: Đã ăn' : 'Đã chuyển bữa ăn sang: Chưa ăn',
         )
-    } catch (err: any) {
-      const msg =
-        err?.response?.data?.message || err?.message || 'Không thể cập nhật trạng thái bữa ăn'
-      useUiStore.getState().showToast(msg)
+    } catch (err: unknown) {
+      useUiStore
+        .getState()
+        .showToast(getErrorMessage(err, 'Không thể cập nhật trạng thái bữa ăn'), 'error')
     }
   }
 
   const handleRegenerate = async () => {
     if (isReadOnly || isRegenerating || planStatus === 'ARCHIVED') {
-      useUiStore.getState().showToast('Thực đơn đã lưu trữ, không thể đổi gợi ý AI.')
+      useUiStore.getState().showToast('Thực đơn đã lưu trữ, không thể đổi gợi ý AI.', 'warning')
       return
     }
     setIsRegenerating(true)
-    useUiStore.getState().showToast('AI đang tìm combo thay thế phù hợp...')
+    useUiStore.getState().showToast('AI đang tìm combo thay thế phù hợp...', 'info')
     try {
       await regenerateMeal.mutateAsync(meal.id)
       useUiStore.getState().showToast('Đã đổi món bằng gợi ý AI mới!')
-    } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || 'Có lỗi khi AI đổi món'
-      useUiStore.getState().showToast(msg)
+    } catch (err: unknown) {
+      useUiStore.getState().showToast(getErrorMessage(err, 'Có lỗi khi AI đổi món'), 'error')
     } finally {
       setIsRegenerating(false)
     }
@@ -142,8 +148,8 @@ export default function PlanMealSlot({
         itemId,
         quantity: newQty,
       })
-    } catch (err: any) {
-      useUiStore.getState().showToast(err?.response?.data?.message || 'Không thể cập nhật số lượng')
+    } catch (err: unknown) {
+      useUiStore.getState().showToast(getErrorMessage(err, 'Không thể cập nhật số lượng'), 'error')
     }
   }
 
@@ -158,8 +164,8 @@ export default function PlanMealSlot({
       try {
         await removeItem.mutateAsync({ mealId: meal.id, itemId })
         useUiStore.getState().showToast('Đã xóa món khỏi bữa ăn.')
-      } catch (err: any) {
-        useUiStore.getState().showToast(err?.response?.data?.message || 'Có lỗi khi xóa món')
+      } catch (err: unknown) {
+        useUiStore.getState().showToast(getErrorMessage(err, 'Có lỗi khi xóa món'), 'error')
       }
     }
   }
@@ -244,12 +250,16 @@ export default function PlanMealSlot({
         {meal.planMealItems && meal.planMealItems.length > 0
           ? meal.planMealItems.map((item) => {
               const maxStock = item.remainingStock ?? item.combo?.remainingStock
+              const totalNeededInPlan = totalNeededByComboId?.[item.comboId] ?? item.quantity
               const isOutOfStock =
                 maxStock !== undefined ? maxStock <= 0 : item.inStock === false
               const hasPartialStock =
-                !isOutOfStock && item.inStock === false && maxStock !== undefined && maxStock > 0
+                !isOutOfStock &&
+                maxStock !== undefined &&
+                maxStock > 0 &&
+                (item.inStock === false || maxStock < totalNeededInPlan)
               const reachedStockLimit =
-                isOutOfStock || (maxStock !== undefined && item.quantity >= maxStock)
+                isOutOfStock || (maxStock !== undefined && totalNeededInPlan >= maxStock)
               return (
                 <div
                   key={item.id}
@@ -296,7 +306,7 @@ export default function PlanMealSlot({
                           </span>
                         ) : hasPartialStock ? (
                           <span className="inline-flex items-center gap-1 rounded-full border border-sun-500/40 bg-sun-100 px-2 py-0.5 text-xs font-bold text-soil-800">
-                            <AlertTriangle size={11} /> Chỉ còn {maxStock}/{item.quantity} suất
+                            <AlertTriangle size={11} /> Chỉ còn {maxStock}/{Math.max(item.quantity, totalNeededInPlan)} suất
                           </span>
                         ) : item.isAiSuggested && !item.userOverride ? (
                           <span className="inline-flex items-center gap-0.5 rounded-full bg-leaf-100 px-2 py-0.5 text-xs font-bold text-leaf-700">
@@ -394,7 +404,7 @@ export default function PlanMealSlot({
                                 aria-label="Tăng số lượng"
                                 title={
                                   reachedStockLimit && maxStock !== undefined
-                                    ? `Kho hiện chỉ còn tối đa ${maxStock} suất`
+                                    ? `Kho hiện chỉ còn tối đa ${maxStock} suất (cả thực đơn đã dùng ${totalNeededInPlan} suất)`
                                     : 'Tăng số lượng'
                                 }
                                 className="p-1.5 text-ink-muted hover:text-ink disabled:opacity-40"

@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import { useGenerateAiPlan, usePreCheckPlan, useHealthProfile } from '../hooks/useMealPlanQueries'
 import { useUiStore } from '@/stores/useUiStore'
+import { getErrorMessage } from '@/utils'
 import type { MealType, PlanPreCheckResponse, PlanScenarioOption } from '@/services'
 
 interface PlanGeneratorModalProps {
@@ -201,25 +202,12 @@ export default function PlanGeneratorModal({
         onSuccess(newPlan.planId)
       }
       onClose()
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Lỗi khi sinh thực đơn AI:', err)
-      const rawMsg = err?.data?.message || err?.message || ''
-      let userMsg =
-        'Kho nông sản hiện không có đủ combo rau củ còn hàng phù hợp với các tiêu chí bạn đã chọn.'
-
-      if (
-        rawMsg.includes('No suitable combos') ||
-        rawMsg.includes('không có đủ combo') ||
-        rawMsg.includes('hết hàng')
-      ) {
-        userMsg =
-          rawMsg.length > 30 && !rawMsg.includes('No suitable combos')
-            ? rawMsg
-            : 'Kho nông sản hiện chưa có đủ combo phù hợp với ngân sách, khẩu phần hoặc loại bữa bạn chọn. Vui lòng thử nới ngân sách, giảm số ngày hoặc đổi loại bữa.'
-      } else if (rawMsg) {
-        userMsg = rawMsg
-      }
-
+      const fallbackMsg =
+        'Kho nông sản hiện chưa có đủ combo phù hợp với ngân sách, khẩu phần hoặc loại bữa bạn chọn. Vui lòng thử nới ngân sách, giảm số ngày hoặc đổi loại bữa.'
+      const rawMsg = getErrorMessage(err, fallbackMsg)
+      const userMsg = rawMsg.includes('No suitable combos') ? fallbackMsg : rawMsg
       setErrorMessage(userMsg)
       useUiStore.getState().showToast(userMsg, 'error')
     }

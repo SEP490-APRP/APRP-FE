@@ -21,6 +21,8 @@ export interface PlanMealItemResponse {
     shopId?: number
     shopName?: string
     remainingStock?: number
+    ingredients?: string[]
+    allergenNames?: string[]
   }
   quantity: number
   unitPriceSnapshot: number

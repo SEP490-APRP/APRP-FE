@@ -1393,9 +1393,11 @@
   background: #78350f;
   border: 1px solid #d97706;
 }
+.toast.toast-info {
+  background: #1e3a5f;
+  border: 1px solid #3b82f6;
+}
 .toast button {
-  font-weight: 700;
-  text-decoration: underline;
   white-space: nowrap;
   cursor: pointer;
 }

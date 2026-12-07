@@ -1,6 +1,6 @@
 import { useState, useEffect, Suspense } from 'react'
 import { Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
-import { CheckCircle2, Info, AlertCircle, AlertTriangle } from 'lucide-react'
+import { CheckCircle2, Info, AlertCircle, AlertTriangle, X } from 'lucide-react'
 import Header from '@/components/layout/Header'
 import Footer from '@/components/layout/Footer'
 import Modal from '@/components/ui/Modal'
@@ -71,7 +71,18 @@ export default function StorefrontLayout() {
   }, [user?.id])
   const cart = useCartStore((s) => s.items)
   const changeQuantity = useCartStore((s) => s.changeQuantity)
-  const { toast, toastType, info, cartOpen, showToast, hideToast, showInfo, hideInfo, openCart } = useUiStore()
+  const {
+    toast,
+    toastType,
+    toastAction,
+    info,
+    cartOpen,
+    showToast,
+    hideToast,
+    showInfo,
+    hideInfo,
+    openCart,
+  } = useUiStore()
   const [query, setQuery] = useState('')
 
   const myCartQuery = useMyCart()
@@ -90,18 +101,20 @@ export default function StorefrontLayout() {
     if (!isNaN(idNum) && idNum > 0) {
       if (!user) {
         navigate('/dang-nhap', { state: { from: { pathname } } })
-        showToast('Vui lòng đăng nhập để thêm vào giỏ hàng.')
+        showToast('Vui lòng đăng nhập để thêm vào giỏ hàng.', 'info')
         return
       }
       addToCartMutation.mutate(
         { itemType, itemId: idNum, quantity: 1 },
         {
           onSuccess: () => {
-            showToast('Đã thêm vào giỏ hàng thành công!')
+            showToast('Đã thêm vào giỏ hàng thành công!', 'success', {
+              action: { label: 'Xem giỏ', onClick: openCart },
+            })
           },
           onError: (err: any) => {
             const msg = err?.data?.message || err?.response?.data?.message || err?.message || 'Không thể thêm vào giỏ. Vui lòng thử lại.'
-            showToast(msg)
+            showToast(msg, 'error')
           },
         },
       )
@@ -109,12 +122,15 @@ export default function StorefrontLayout() {
     }
 
     if (user) {
-      showToast('Mục xem trước này chưa liên kết với nhà vườn cụ thể. Vui lòng chọn nông sản từ danh sách nhà vườn.')
+      showToast(
+        'Mục xem trước này chưa liên kết với nhà vườn cụ thể. Vui lòng chọn nông sản từ danh sách nhà vườn.',
+        'warning',
+      )
       return
     }
 
     navigate('/dang-nhap', { state: { from: { pathname } } })
-    showToast('Vui lòng đăng nhập để thêm vào giỏ hàng.')
+    showToast('Vui lòng đăng nhập để thêm vào giỏ hàng.', 'info')
   }
 
   const handleLogout = async () => {
@@ -124,7 +140,7 @@ export default function StorefrontLayout() {
       // Ignore network errors on logout
     }
     logout()
-    showToast('Bạn đã đăng xuất khỏi hệ thống CapNong.')
+    showToast('Bạn đã đăng xuất khỏi hệ thống CapNong.', 'info')
     navigate('/')
   }
 
@@ -182,33 +198,48 @@ export default function StorefrontLayout() {
       </main>
 
       {toast && (
-        <div className={`toast ${toastType === 'error' ? 'toast-error' : toastType === 'warning' ? 'toast-warning' : ''}`} role="status">
+        <div
+          className={`toast ${
+            toastType === 'error'
+              ? 'toast-error'
+              : toastType === 'warning'
+                ? 'toast-warning'
+                : toastType === 'info'
+                  ? 'toast-info'
+                  : ''
+          }`}
+          role="status"
+        >
           {toastType === 'error' ? (
             <AlertCircle size={20} className="text-rose-300 shrink-0" />
           ) : toastType === 'warning' ? (
             <AlertTriangle size={20} className="text-amber-300 shrink-0" />
+          ) : toastType === 'info' ? (
+            <Info size={20} className="text-sky-300 shrink-0" />
           ) : (
             <CheckCircle2 size={20} className="text-emerald-300 shrink-0" />
           )}
           <span className="flex-1">{toast}</span>
-          {(!toastType || toastType === 'success') && (
+          {toastAction && (
             <button
+              type="button"
               onClick={() => {
                 hideToast()
-                openCart()
+                toastAction.onClick()
               }}
+              className="rounded-lg bg-white/15 px-2.5 py-1 text-xs font-bold text-white hover:bg-white/25 transition"
             >
-              Xem giỏ
+              {toastAction.label}
             </button>
           )}
-          {(toastType === 'error' || toastType === 'warning') && (
-            <button
-              onClick={hideToast}
-              className="text-white/80 hover:text-white underline text-xs"
-            >
-              Đóng
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={hideToast}
+            aria-label="Đóng thông báo"
+            className="ml-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full text-white/75 hover:bg-white/15 hover:text-white transition"
+          >
+            <X size={14} />
+          </button>
         </div>
       )}
 

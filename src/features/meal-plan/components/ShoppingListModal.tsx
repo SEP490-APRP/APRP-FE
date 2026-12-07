@@ -14,8 +14,14 @@ import {
   ArrowRight,
 } from 'lucide-react'
 import { useShoppingList } from '../hooks/useMealPlanQueries'
+import {
+  buildPlanItemsSignature,
+  useAddedMealPlansStore,
+} from '../stores/useAddedMealPlansStore'
+import { useMyCart } from '@/features/cart'
 import { cartService } from '@/services'
 import { useUiStore } from '@/stores/useUiStore'
+import { getErrorMessage } from '@/utils'
 import { useQueryClient } from '@tanstack/react-query'
 
 interface ShoppingListModalProps {
@@ -28,6 +34,25 @@ export default function ShoppingListModal({ isOpen, onClose, planId }: ShoppingL
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { data: shoppingList, isLoading } = useShoppingList(planId)
+  const { data: cart, isFetched: isCartFetched } = useMyCart()
+  const addedPlans = useAddedMealPlansStore((s) => s.addedPlans)
+  const markPlanAdded = useAddedMealPlansStore((s) => s.markPlanAdded)
+  const clearPlanAdded = useAddedMealPlansStore((s) => s.clearPlanAdded)
+
+  const inCartByComboId = useMemo(() => {
+    const map: Record<number, number> = {}
+    cart?.shopCarts?.forEach((sc) => {
+      sc.items?.forEach((item) => {
+        if (item.itemType === 'BUILD_COMBO') {
+          const comboId = item.buildComboId ?? item.itemId
+          if (comboId) {
+            map[comboId] = (map[comboId] ?? 0) + (item.quantity || 0)
+          }
+        }
+      })
+    })
+    return map
+  }, [cart])
 
   const [quantities, setQuantities] = useState<Record<number, number>>({})
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
@@ -90,53 +115,130 @@ export default function ShoppingListModal({ isOpen, onClose, planId }: ShoppingL
     return groups
   }, [shoppingList])
 
-  const { customizedTotal, selectedCount } = useMemo(() => {
-    if (!shoppingList?.items) return { customizedTotal: 0, selectedCount: 0 }
+  const {
+    customizedTotal,
+    selectedCount,
+    selectedPurchasableItems,
+    selectedItemsMap,
+    selectedSignature,
+    missingToAdd,
+  } = useMemo(() => {
+    if (!shoppingList?.items) {
+      return {
+        customizedTotal: 0,
+        selectedCount: 0,
+        selectedPurchasableItems: [] as NonNullable<typeof shoppingList>['items'],
+        selectedItemsMap: {} as Record<number, number>,
+        selectedSignature: '',
+        missingToAdd: [] as { item: NonNullable<typeof shoppingList>['items'][number]; deltaQty: number }[],
+      }
+    }
 
     let total = 0
     let count = 0
+    const purchasable: typeof shoppingList.items = []
+    const selectedMap: Record<number, number> = {}
+    const missing: { item: (typeof shoppingList.items)[number]; deltaQty: number }[] = []
 
     shoppingList.items.forEach((item) => {
       if (selectedIds.has(item.comboId)) {
         const qty = quantities[item.comboId] ?? item.totalQuantity
         total += (item.unitPrice || 0) * qty
         count += qty
+
+        const canBuy = item.inStock || item.stockAvailable > 0
+        if (canBuy) {
+          purchasable.push(item)
+          const targetQty =
+            item.stockAvailable > 0 ? Math.min(qty, item.stockAvailable) : qty
+          selectedMap[item.comboId] = targetQty
+          const inCartQty = inCartByComboId[item.comboId] ?? 0
+          const deltaQty = Math.max(0, targetQty - inCartQty)
+          if (deltaQty > 0) {
+            missing.push({ item, deltaQty })
+          }
+        }
       }
     })
 
-    return { customizedTotal: total, selectedCount: count }
-  }, [shoppingList, selectedIds, quantities])
+    return {
+      customizedTotal: total,
+      selectedCount: count,
+      selectedPurchasableItems: purchasable,
+      selectedItemsMap: selectedMap,
+      selectedSignature: buildPlanItemsSignature(selectedMap),
+      missingToAdd: missing,
+    }
+  }, [shoppingList, selectedIds, quantities, inCartByComboId])
+
+  const addedRecord = planId ? addedPlans[planId] : undefined
+
+  // Nếu người dùng đã xóa hết món của thực đơn này khỏi giỏ hoặc đã thanh toán xong -> gỡ dấu đã thêm
+  useEffect(() => {
+    if (!planId || !isCartFetched || !addedRecord) return
+    const anyStillInCart = Object.keys(addedRecord.items).some(
+      (cid) => (inCartByComboId[Number(cid)] ?? 0) > 0,
+    )
+    if (!anyStillInCart) {
+      clearPlanAdded(planId)
+    }
+  }, [planId, isCartFetched, addedRecord, inCartByComboId, clearPlanAdded])
+
+  const allThisPlanInCart =
+    Boolean(addedRecord) &&
+    selectedPurchasableItems.length > 0 &&
+    addedRecord?.signature === selectedSignature &&
+    missingToAdd.length === 0
+
+  const planUpdatedAfterAdd = Boolean(addedRecord) && missingToAdd.length > 0
 
   if (!isOpen || !planId) return null
 
-  const handleAddToCart = async () => {
+  const handleAddToCart = async (onlyMissing = false) => {
     if (!shoppingList?.items || selectedIds.size === 0) return
 
     setSuccessMsg('')
     setIsAdding(true)
 
     try {
-      const itemsToAdd = shoppingList.items.filter(
-        (item) => selectedIds.has(item.comboId) && (item.inStock || item.stockAvailable > 0),
-      )
+      const entries = onlyMissing
+        ? missingToAdd.map((m) => ({ item: m.item, qty: m.deltaQty }))
+        : selectedPurchasableItems.map((item) => {
+            const desiredQty = quantities[item.comboId] ?? item.totalQuantity
+            const safeQty =
+              item.stockAvailable > 0 ? Math.min(desiredQty, item.stockAvailable) : desiredQty
+            return { item, qty: Math.max(1, safeQty) }
+          })
 
-      for (const item of itemsToAdd) {
-        const desiredQty = quantities[item.comboId] ?? item.totalQuantity
-        const safeQty =
-          item.stockAvailable > 0 ? Math.min(desiredQty, item.stockAvailable) : desiredQty
+      if (entries.length === 0) return
+
+      for (const entry of entries) {
         await cartService.addToCart({
           itemType: 'BUILD_COMBO',
-          itemId: item.comboId,
-          quantity: Math.max(1, safeQty),
+          itemId: entry.item.comboId,
+          quantity: entry.qty,
         })
       }
 
-      queryClient.invalidateQueries({ queryKey: ['cart'] })
-      setSuccessMsg(`Đã thêm ${itemsToAdd.length} combo vào giỏ hàng thành công!`)
-      useUiStore.getState().showToast(`Đã thêm ${itemsToAdd.length} combo vào giỏ hàng!`)
-    } catch (e: any) {
+      await queryClient.refetchQueries({ queryKey: ['cart'] })
+      markPlanAdded(planId, selectedSignature, selectedItemsMap)
+      setSuccessMsg(
+        onlyMissing
+          ? `Đã cập nhật thêm ${entries.length} combo mới vào giỏ hàng thành công!`
+          : `Đã thêm ${entries.length} combo vào giỏ hàng thành công!`,
+      )
+      useUiStore.getState().showToast(`Đã thêm ${entries.length} combo vào giỏ hàng!`, 'success', {
+        action: {
+          label: 'Xem giỏ',
+          onClick: () => {
+            onClose()
+            useUiStore.getState().openCart()
+          },
+        },
+      })
+    } catch (e: unknown) {
       console.error(e)
-      useUiStore.getState().showToast(e?.message || 'Có lỗi khi thêm vào giỏ hàng')
+      useUiStore.getState().showToast(getErrorMessage(e, 'Có lỗi khi thêm vào giỏ hàng'), 'error')
     } finally {
       setIsAdding(false)
     }
@@ -172,11 +274,13 @@ export default function ShoppingListModal({ isOpen, onClose, planId }: ShoppingL
 
         {/* Content */}
         <div className="scrollbar-modal flex-1 space-y-4 overflow-y-auto p-6">
-          {successMsg && (
+          {(successMsg || allThisPlanInCart) && (
             <div className="flex flex-col justify-between gap-3 rounded-card border border-leaf-200 bg-leaf-50 p-4 text-xs font-semibold text-leaf-900 sm:flex-row sm:items-center">
               <div className="flex items-center gap-2">
                 <CheckCircle2 size={18} className="shrink-0 text-leaf-600" />
-                <span className="text-sm">{successMsg}</span>
+                <span className="text-sm">
+                  {successMsg || 'Các combo của thực đơn này hiện đã có trong giỏ hàng.'}
+                </span>
               </div>
               <button
                 type="button"
@@ -336,6 +440,12 @@ export default function ShoppingListModal({ isOpen, onClose, planId }: ShoppingL
                                     {item.comboType}
                                   </span>
                                 )}
+                                {(inCartByComboId[item.comboId] ?? 0) > 0 && (
+                                  <span className="inline-flex items-center gap-1 rounded-md border border-leaf-200 bg-leaf-50 px-2 py-0.5 text-xs font-bold text-leaf-700">
+                                    <CheckCircle2 size={11} />
+                                    Đã có ×{inCartByComboId[item.comboId]} trong giỏ
+                                  </span>
+                                )}
                               </div>
 
                               {item.cookingSuggestion && (
@@ -407,16 +517,16 @@ export default function ShoppingListModal({ isOpen, onClose, planId }: ShoppingL
                   </div>
                 </div>
 
-                {successMsg ? (
+                {successMsg || allThisPlanInCart ? (
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={handleAddToCart}
+                      onClick={() => handleAddToCart(false)}
                       disabled={isAdding || selectedIds.size === 0}
                       className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-line-strong bg-white px-4 py-2 text-xs font-bold text-ink transition hover:bg-paper disabled:opacity-50"
                     >
                       <RefreshCw size={14} className={isAdding ? 'animate-spin' : ''} />
-                      <span>{isAdding ? 'Đang thêm...' : 'Thêm lại'}</span>
+                      <span>{isAdding ? 'Đang thêm...' : 'Thêm thêm suất'}</span>
                     </button>
                     <button
                       type="button"
@@ -431,10 +541,29 @@ export default function ShoppingListModal({ isOpen, onClose, planId }: ShoppingL
                       <ArrowRight size={15} />
                     </button>
                   </div>
+                ) : planUpdatedAfterAdd ? (
+                  <button
+                    type="button"
+                    onClick={() => handleAddToCart(true)}
+                    disabled={isAdding || selectedIds.size === 0}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-leaf-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-leaf-700 disabled:opacity-50"
+                  >
+                    {isAdding ? (
+                      <>
+                        <RefreshCw size={15} className="animate-spin" />
+                        <span>Đang cập nhật...</span>
+                      </>
+                    ) : (
+                      <>
+                        <ShoppingCart size={16} />
+                        <span>Cập Nhật Giỏ Hàng</span>
+                      </>
+                    )}
+                  </button>
                 ) : (
                   <button
                     type="button"
-                    onClick={handleAddToCart}
+                    onClick={() => handleAddToCart(false)}
                     disabled={isAdding || selectedIds.size === 0}
                     className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-leaf-600 px-5 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-leaf-700 disabled:opacity-50"
                   >
