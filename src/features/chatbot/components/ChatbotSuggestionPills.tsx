@@ -13,7 +13,7 @@ const SUGGESTIONS = [
   '💰 Gợi ý combo 100k cho gia đình',
   '🍲 Có bắp cải nấu món gì ngon?',
   '🎁 Hộp bí ẩn có rau gì hôm nay?',
-  '🎟️ Hôm nay có voucher freeship nào không?',
+  '🎟️ Hôm nay có mã giảm phí vận chuyển nào không?',
   '🌿 Nông sản xấu mã có an toàn không?',
   '🧊 Mẹo bảo quản rau củ tươi lâu',
   '👩‍💼 Gặp nhân viên tư vấn',

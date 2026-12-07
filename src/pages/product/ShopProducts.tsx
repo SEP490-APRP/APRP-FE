@@ -121,7 +121,7 @@ const ShopProducts: React.FC<ShopProductsProps> = ({
   const shopVouchers = vouchersQuery.data?.vouchers ?? []
   const canReceiveMap = vouchersQuery.data?.canReceive ?? {}
   const voucherLoading = vouchersQuery.isFetching
-  const voucherError = vouchersQuery.isError ? 'Không tải được voucher của shop.' : null
+  const voucherError = vouchersQuery.isError ? 'Không tải được mã giảm giá của cửa hàng.' : null
 
   const addToCart = useAddToCart()
 
@@ -224,10 +224,10 @@ const ShopProducts: React.FC<ShopProductsProps> = ({
     }
     try {
       await receiveVoucher.mutateAsync(voucherCode)
-      globalShowAlert('Đã lưu voucher vào kho của bạn.', 'Thành công', 'success')
+      globalShowAlert('Đã lưu mã giảm giá vào kho của bạn.', 'Thành công', 'success')
     } catch (err) {
       globalShowAlert(
-        getErrorMessage(err, 'Không thể nhận voucher. Vui lòng thử lại.'),
+        getErrorMessage(err, 'Không thể nhận mã giảm giá. Vui lòng thử lại.'),
         'Lỗi',
         'error',
       )
@@ -617,7 +617,7 @@ const ShopProducts: React.FC<ShopProductsProps> = ({
                           {shopVouchers[0].voucherType === 'PERCENTAGE'
                             ? `Giảm ${shopVouchers[0].discountValue}%`
                             : shopVouchers[0].voucherType === 'FREE_SHIPPING'
-                            ? 'Freeship'
+                            ? `Giảm ${Number(shopVouchers[0].discountValue).toLocaleString('vi-VN')}đ phí ship`
                             : `Giảm ${Number(shopVouchers[0].discountValue).toLocaleString('vi-VN')}đ`}
                         </span>
                       </div>

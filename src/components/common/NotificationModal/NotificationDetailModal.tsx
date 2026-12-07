@@ -225,7 +225,7 @@ export const NotificationDetailModal: React.FC = () => {
         ? 'Quản lý voucher'
         : userRole === 'admin'
           ? 'Quản lý mã giảm giá'
-          : 'Xem kho voucher của tôi'
+          : 'Xem kho mã giảm giá của tôi'
     SmartActionIcon = Tag
   }
 

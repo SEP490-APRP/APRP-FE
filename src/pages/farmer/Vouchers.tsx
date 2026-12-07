@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom'
-import { Plus, Gift, Loader2, Power, X, Calendar, DollarSign, Tag, Check, AlertCircle, Trash2, Sparkles, Percent, Truck, Calculator, AlertTriangle, Info, Search, Ticket } from 'lucide-react'
+import { Plus, Gift, Loader2, Power, X, Calendar, DollarSign, Tag, Check, AlertCircle, Trash2, Sparkles, Percent, Calculator, AlertTriangle, Info, Search, Ticket } from 'lucide-react'
 import { ShopPageHeader } from '@/features/shop'
 import {
   voucherService,
@@ -138,7 +138,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
       setVouchers(data || [])
     } catch (err: any) {
       console.error('Lỗi tải voucher của shop:', err)
-      setError('Không thể tải danh sách voucher.')
+      setError('Không thể tải danh sách mã giảm giá.')
     } finally {
       setLoading(false)
     }
@@ -164,7 +164,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
     setTogglingId(voucherId)
     try {
       await voucherService.toggleShopVoucher(voucherId)
-      onInfo?.('Cập nhật trạng thái voucher thành công')
+      onInfo?.('Cập nhật trạng thái mã giảm giá thành công')
       await loadVouchers()
     } catch (err: any) {
       console.error('Lỗi đổi trạng thái voucher:', err)
@@ -175,17 +175,17 @@ export default function Vouchers({ onInfo }: VouchersProps) {
   }
 
   const handleDeleteVoucher = async (voucherId: number, code: string) => {
-    if (!(await globalShowConfirm(`Xóa vĩnh viễn voucher "${code}"?`, 'Hành động này không thể hoàn tác.', { danger: true, confirmText: 'Xóa voucher' }))) {
+    if (!(await globalShowConfirm(`Xóa vĩnh viễn mã giảm giá "${code}"?`, 'Hành động này không thể hoàn tác.', { danger: true, confirmText: 'Xóa mã giảm giá' }))) {
       return
     }
     setDeletingId(voucherId)
     try {
       await voucherService.deleteShopVoucher(voucherId)
-      onInfo?.(`Xóa thành công voucher "${code}"`)
+      onInfo?.(`Xóa thành công mã giảm giá "${code}"`)
       await loadVouchers()
     } catch (err: any) {
       console.error('Lỗi xóa voucher:', err)
-      onInfo?.('Không thể xóa voucher: ' + (err?.response?.data?.message || err.message))
+      onInfo?.('Không thể xóa mã giảm giá: ' + (err?.response?.data?.message || err.message))
     } finally {
       setDeletingId(null)
     }
@@ -212,7 +212,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
       }
 
       await voucherService.createShopVoucher(payload)
-      onInfo?.('Đã tạo voucher mới thành công!')
+      onInfo?.('Đã tạo mã giảm giá mới thành công!')
       setShowCreateModal(false)
       // Reset form
       setVoucherCode('')
@@ -221,7 +221,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
       await loadVouchers()
     } catch (err: any) {
       console.error('Lỗi tạo voucher:', err)
-      void globalShowAlert(err?.response?.data?.message || 'Không thể tạo voucher. Vui lòng kiểm tra lại thông tin.', 'error')
+      void globalShowAlert(err?.response?.data?.message || 'Không thể tạo mã giảm giá. Vui lòng kiểm tra lại thông tin.', 'error')
     } finally {
       setIsSubmitting(false)
     }
@@ -241,7 +241,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
             className="px-4 py-2 rounded-lg bg-[#2b5619] hover:bg-[#1f3f12] text-white font-bold text-xs shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-98 transition-all shrink-0"
           >
             <Plus size={15} />
-            <span>Tạo Voucher Mới</span>
+            <span>Tạo Mã Giảm Giá Mới</span>
           </button>
         }
       />
@@ -250,7 +250,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
       <div id="tour-vouchers-stats" className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <div className="bg-white p-3.5 rounded-lg border border-[#e8ece3] shadow-xs flex items-center justify-between">
           <div>
-            <span className="text-[11px] font-bold text-[#717a6c] uppercase block">Tổng mã voucher</span>
+            <span className="text-[11px] font-bold text-[#717a6c] uppercase block">Tổng mã giảm giá</span>
             <span className="text-xl font-black text-[#1c2216]">{counts.total}</span>
           </div>
           <div className="w-9 h-9 rounded-lg bg-stone-100 text-stone-600 flex items-center justify-center">
@@ -336,7 +336,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm theo mã voucher..."
+            placeholder="Tìm theo mã giảm giá..."
             className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-stone-200 bg-stone-50/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#326318] focus:border-[#326318] transition-all"
           />
           {searchQuery && (
@@ -357,7 +357,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
           {loading ? (
             <CapNongLoading
               className="!min-h-[300px]"
-              message="Đang tải danh sách voucher của shop..."
+              message="Đang tải danh sách mã giảm giá của shop..."
               subMessage="Kênh khuyến mãi & ưu đãi nhà vườn CapNong"
               size="md"
             />
@@ -365,12 +365,12 @@ export default function Vouchers({ onInfo }: VouchersProps) {
             <div className="bg-white rounded-lg p-10 text-center border border-dashed border-[#e8ece3] space-y-3">
               <Gift size={36} className="mx-auto text-stone-300" />
               <h4 className="font-bold text-sm text-stone-700">
-                {searchQuery || statusFilter !== 'ALL' ? 'Không tìm thấy voucher phù hợp' : 'Chưa có mã giảm giá nào'}
+                {searchQuery || statusFilter !== 'ALL' ? 'Không tìm thấy mã giảm giá phù hợp' : 'Chưa có mã giảm giá nào'}
               </h4>
               <p className="text-xs text-stone-500 max-w-sm mx-auto">
                 {searchQuery || statusFilter !== 'ALL'
                   ? 'Thử thay đổi từ khóa tìm kiếm hoặc chuyển sang tab trạng thái khác.'
-                  : 'Hãy tạo voucher đầu tiên để thu hút người mua và tăng số lượng đơn hàng nông sản.'}
+                  : 'Hãy tạo mã giảm giá đầu tiên để thu hút người mua và tăng số lượng đơn hàng nông sản.'}
               </p>
               {!(searchQuery || statusFilter !== 'ALL') && (
                 <Button
@@ -390,7 +390,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
                 const discountLabel = isPercent
                   ? `Giảm ${vc.discountValue}%`
                   : vc.voucherType === 'FREE_SHIPPING'
-                    ? 'Freeship (Miễn phí ship)'
+                    ? `Giảm ${Number(vc.discountValue).toLocaleString('vi-VN')}đ phí ship`
                     : `Giảm ${Number(vc.discountValue).toLocaleString('vi-VN')}đ`
 
                 const isExpired = Boolean(vc.expiryDate && new Date(vc.expiryDate) < new Date())
@@ -429,7 +429,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
                               }`}
                             >
                               {vc.voucherTarget === 'SHIPPING' || vc.voucherType === 'FREE_SHIPPING'
-                                ? 'Freeship Shop'
+                                ? 'Giảm phí ship'
                                 : 'Đơn hàng'}
                             </span>
                             {!vc.isPublic && (
@@ -458,7 +458,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
                               type="button"
                               disabled={deletingId === vc.voucherId}
                               onClick={() => handleDeleteVoucher(vc.voucherId, vc.voucherCode)}
-                              title="Xóa vĩnh viễn voucher đã tạm dừng"
+                              title="Xóa vĩnh viễn mã giảm giá đã tạm dừng"
                               className="p-1.5 rounded-lg transition-all cursor-pointer text-stone-400 hover:text-rose-600 hover:bg-rose-50"
                             >
                               {deletingId === vc.voucherId ? (
@@ -475,7 +475,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
                             aria-checked={isActive}
                             disabled={togglingId === vc.voucherId}
                             onClick={() => handleToggleStatus(vc.voucherId)}
-                            title={isActive ? 'Gạt để tạm dừng voucher' : 'Gạt để kích hoạt lại voucher'}
+                            title={isActive ? 'Gạt để tạm dừng mã giảm giá' : 'Gạt để kích hoạt lại mã giảm giá'}
                             className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-1 focus:ring-[#326318] focus:ring-offset-1 disabled:opacity-60 ${
                               isActive ? 'bg-[#326318]' : 'bg-stone-300'
                             }`}
@@ -568,11 +568,11 @@ export default function Vouchers({ onInfo }: VouchersProps) {
               {/* 1. Thẻ xem trước Voucher trực tiếp (Live Preview Ticket) */}
               <div className="rounded-lg border-2 border-dashed border-emerald-300 bg-gradient-to-br from-emerald-50/70 via-white to-emerald-50/30 p-4 shadow-xs relative overflow-hidden">
                 <div className="absolute top-2 right-2 text-[10px] font-bold text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded-md uppercase tracking-wider">
-                  Xem trước voucher
+                  Xem trước mã giảm giá
                 </div>
                 <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
                   <span className="font-mono text-xs font-black uppercase tracking-wider text-emerald-900 bg-emerald-100 px-2.5 py-0.5 rounded-md border border-emerald-200">
-                    {voucherCode.trim() ? voucherCode.trim() : 'MÃ_VOUCHER'}
+                    {voucherCode.trim() ? voucherCode.trim() : 'MÃ_GIẢM_GIÁ'}
                   </span>
                   {voucherType === 'FREE_SHIPPING' ? (
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-sky-100 text-sky-800">
@@ -598,7 +598,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
                     {voucherType === 'PERCENTAGE'
                       ? `Giảm ${discountValue || 0}%${maxDiscount ? ` (Tối đa ${Number(maxDiscount).toLocaleString('vi-VN')}đ)` : ''}`
                       : voucherType === 'FREE_SHIPPING'
-                        ? 'Miễn phí vận chuyển (Freeship)'
+                        ? `Giảm phí ship ${Number(discountValue || 0).toLocaleString('vi-VN')}đ`
                         : `Giảm ${Number(discountValue || 0).toLocaleString('vi-VN')}đ`}
                   </p>
                   <p className="text-xs text-stone-500 font-medium mt-0.5">
@@ -612,7 +612,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="text-xs font-bold text-stone-800">
-                    Mã Voucher (Code) <span className="text-rose-500">*</span>
+                    Mã Giảm Giá (Code) <span className="text-rose-500">*</span>
                   </label>
                   <button
                     type="button"
@@ -644,7 +644,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
                 <label className="block text-xs font-bold text-stone-800 mb-1.5">
                   Loại hình giảm giá <span className="text-rose-500">*</span>
                 </label>
-                <div className="grid grid-cols-3 gap-2 p-1 bg-stone-100/80 rounded-lg border border-stone-200/60">
+                <div className="grid grid-cols-2 gap-2 p-1 bg-stone-100/80 rounded-lg border border-stone-200/60">
                   <button
                     type="button"
                     onClick={() => {
@@ -673,20 +673,6 @@ export default function Vouchers({ onInfo }: VouchersProps) {
                     <Percent size={14} />
                     <span>Phần trăm (%)</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setVoucherType('FREE_SHIPPING')
-                      setVoucherTarget('SHIPPING')
-                    }}
-                    className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${voucherType === 'FREE_SHIPPING'
-                        ? 'bg-white text-[#326318] shadow-sm font-black'
-                        : 'text-stone-600 hover:text-stone-900'
-                      }`}
-                  >
-                    <Truck size={14} />
-                    <span>Miễn phí vận chuyển</span>
-                  </button>
                 </div>
               </div>
 
@@ -698,19 +684,18 @@ export default function Vouchers({ onInfo }: VouchersProps) {
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
-                    disabled={voucherType === 'FREE_SHIPPING'}
                     onClick={() => setVoucherTarget('ORDER')}
-                    className={`py-2.5 px-3.5 rounded-lg border text-xs font-semibold text-left transition-all cursor-pointer ${voucherTarget === 'ORDER' && voucherType !== 'FREE_SHIPPING'
+                    className={`py-2.5 px-3.5 rounded-lg border text-xs font-semibold text-left transition-all cursor-pointer ${voucherTarget === 'ORDER'
                         ? 'border-[#326318] bg-[#f4f7f1] text-[#326318] font-bold ring-1 ring-[#326318]'
                         : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
-                      } disabled:opacity-40 disabled:cursor-not-allowed`}
+                      }`}
                   >
                     Giảm trực tiếp vào tiền hàng
                   </button>
                   <button
                     type="button"
                     onClick={() => setVoucherTarget('SHIPPING')}
-                    className={`py-2.5 px-3.5 rounded-lg border text-xs font-semibold text-left transition-all cursor-pointer ${voucherTarget === 'SHIPPING' || voucherType === 'FREE_SHIPPING'
+                    className={`py-2.5 px-3.5 rounded-lg border text-xs font-semibold text-left transition-all cursor-pointer ${voucherTarget === 'SHIPPING'
                         ? 'border-[#326318] bg-[#f4f7f1] text-[#326318] font-bold ring-1 ring-[#326318]'
                         : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
                       }`}
@@ -879,7 +864,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
                   <div className="flex items-start gap-1.5 text-[11px] text-rose-700 leading-tight">
                     <AlertTriangle size={13} className="shrink-0 mt-0.5" />
                     <span>
-                      <strong>Cảnh báo:</strong> Mức giảm giá bằng hoặc lớn hơn giá trị đơn tối thiểu. Với các đơn hàng bằng mức tối thiểu, Shop sẽ <strong>thực nhận 0đ</strong> (tặng miễn phí nông sản). Hệ thống không ngăn cản bạn tạo voucher này nếu đây là chương trình quà tặng tri ân đặc biệt của shop.
+                      <strong>Cảnh báo:</strong> Mức giảm giá bằng hoặc lớn hơn giá trị đơn tối thiểu. Với các đơn hàng bằng mức tối thiểu, Cửa hàng sẽ <strong>thực nhận 0đ</strong> (tặng miễn phí nông sản). Hệ thống không ngăn cản bạn tạo mã giảm giá này nếu đây là chương trình quà tặng tri ân đặc biệt của cửa hàng.
                     </span>
                   </div>
                 )}
@@ -888,7 +873,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
                   <div className="flex items-start gap-1.5 text-[11px] text-amber-800 leading-tight">
                     <Info size={13} className="shrink-0 mt-0.5" />
                     <span>
-                      <strong>Lưu ý:</strong> Voucher này giảm hơn 50% giá trị đơn hàng tối thiểu. Hãy cân nhắc tỷ suất lợi nhuận sau chi phí canh tác và đóng gói.
+                      <strong>Lưu ý:</strong> Mã giảm giá này giảm hơn 50% giá trị đơn hàng tối thiểu. Hãy cân nhắc tỷ suất lợi nhuận sau chi phí canh tác và đóng gói.
                     </span>
                   </div>
                 )}
@@ -923,7 +908,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
                     className="h-10 text-xs font-bold rounded-lg"
                   />
                   <span className="text-[10px] text-stone-400 mt-0.5 block">
-                    Tổng số lần voucher có thể được nhận
+                    Tổng số lần mã giảm giá có thể được nhận
                   </span>
                 </div>
                 <div>
@@ -1017,7 +1002,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
                   <p className="text-[11px] text-stone-500 mt-0.5 leading-relaxed">
                     {isPublic
                       ? 'Khách hàng có thể nhìn thấy và tự bấm lưu mã này ngay tại trang cửa hàng của bạn.'
-                      : 'Mã voucher sẽ được ẩn khỏi trang gian hàng. Bạn có thể gửi mã riêng cho khách VIP hoặc qua tin nhắn chat.'}
+                      : 'Mã giảm giá sẽ được ẩn khỏi trang gian hàng. Bạn có thể gửi mã riêng cho khách VIP hoặc qua tin nhắn chat.'}
                   </p>
                 </div>
               </label>
@@ -1043,12 +1028,12 @@ export default function Vouchers({ onInfo }: VouchersProps) {
                     {isSubmitting ? (
                       <>
                         <Loader2 size={14} className="animate-spin" />
-                        <span>Đang tạo voucher...</span>
+                        <span>Đang tạo mã giảm giá...</span>
                       </>
                     ) : (
                       <>
                         <Plus size={15} />
-                        <span>Tạo Voucher Ngay</span>
+                        <span>Tạo Mã Giảm Giá Ngay</span>
                       </>
                     )}
                   </Button>
