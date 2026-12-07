@@ -55,6 +55,7 @@ export default function VoucherManagement() {
   const [filterTab, setFilterTab] = useState<FilterTab>('ALL')
   const [searchTerm, setSearchTerm] = useState('')
   const [viewMode, setViewMode] = useState<ViewMode>('GRID')
+  const [currentPage, setCurrentPage] = useState(0)
   const [copiedCode, setCopiedCode] = useState<string | null>(null)
 
   // Create Form State
@@ -370,6 +371,18 @@ export default function VoucherManagement() {
     })
   }, [vouchers, filterTab, searchTerm])
 
+  const pageSize = viewMode === 'GRID' ? 9 : 10
+  const totalPages = Math.max(1, Math.ceil(filteredVouchers.length / pageSize))
+  const safePage = Math.min(currentPage, totalPages - 1)
+  const paginatedVouchers = useMemo(
+    () => filteredVouchers.slice(safePage * pageSize, (safePage + 1) * pageSize),
+    [filteredVouchers, safePage, pageSize],
+  )
+
+  useEffect(() => {
+    setCurrentPage(0)
+  }, [filterTab, searchTerm, viewMode])
+
   // Helper tính thời gian còn lại
   const getRemainingTimeText = (expiryDateStr?: string) => {
     if (!expiryDateStr) return 'Vô thời hạn'
@@ -599,7 +612,7 @@ export default function VoucherManagement() {
       ) : viewMode === 'GRID' ? (
         /* ================= DẠNG LƯỚI (GRID 3 CỘT) ================= */
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredVouchers.map((vc) => {
+          {paginatedVouchers.map((vc) => {
             const isPercent = vc.voucherType === 'PERCENTAGE'
             const isFreeship =
               vc.voucherType === 'FREE_SHIPPING' || vc.voucherTarget === 'SHIPPING'
@@ -825,7 +838,7 @@ export default function VoucherManagement() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {filteredVouchers.map((vc) => {
+                {paginatedVouchers.map((vc) => {
                   const isPercent = vc.voucherType === 'PERCENTAGE'
                   const isFreeship =
                     vc.voucherType === 'FREE_SHIPPING' || vc.voucherTarget === 'SHIPPING'
@@ -938,6 +951,37 @@ export default function VoucherManagement() {
                 })}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {!loading && filteredVouchers.length > 0 && totalPages > 1 && (
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-gray-100">
+          <span className="text-xs text-gray-500">
+            Hiển thị <strong>{safePage * pageSize + 1}</strong> –{' '}
+            <strong>{Math.min((safePage + 1) * pageSize, filteredVouchers.length)}</strong> /{' '}
+            <strong>{filteredVouchers.length}</strong> mã giảm giá
+          </span>
+          <div className="inline-flex items-center gap-1.5 bg-white p-1 rounded-xl border border-gray-200 shadow-xs">
+            <button
+              type="button"
+              disabled={safePage === 0}
+              onClick={() => setCurrentPage((p) => Math.max(0, p - 1))}
+              className="px-3 py-1.5 text-xs font-bold rounded-lg text-gray-600 hover:bg-gray-100 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            >
+              Trước
+            </button>
+            <span className="px-2 text-xs font-bold text-gray-700">
+              {safePage + 1} / {totalPages}
+            </span>
+            <button
+              type="button"
+              disabled={safePage + 1 >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages - 1, p + 1))}
+              className="px-3 py-1.5 text-xs font-bold rounded-lg text-gray-600 hover:bg-gray-100 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            >
+              Sau
+            </button>
           </div>
         </div>
       )}

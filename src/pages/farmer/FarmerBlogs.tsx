@@ -18,7 +18,7 @@ interface FarmerBlogsProps {
 
 export const FarmerBlogs: React.FC<FarmerBlogsProps> = ({ onInfo }) => {
   const [page] = useState(0)
-  const pageSize = 20
+  const pageSize = 10
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
 

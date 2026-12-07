@@ -97,8 +97,8 @@ export default function MyWalletPage() {
 
   // Referral queries
   const dashboardQuery = useReferralDashboard()
-  const linksQuery = useMyReferralLinks({ page: linksPage, size: 6 })
-  const commissionsQuery = useMyReferralCommissions({ page: commissionsPage, size: 8 })
+  const linksQuery = useMyReferralLinks({ page: linksPage, size: 10 })
+  const commissionsQuery = useMyReferralCommissions({ page: commissionsPage, size: 10 })
 
   const d = dashboardQuery.data
   const links = linksQuery.data

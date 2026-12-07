@@ -102,7 +102,7 @@ export default function Orders({ onOpenOrderPrep, onInfo }: OrdersProps) {
   // Hook lấy danh sách đơn hàng thực tế từ Backend API
   const { data, isLoading, isError, refetch, isFetching } = useShopOrders({
     page,
-    size: 15,
+    size: 10,
     statuses: activeTabDef.statuses,
   })
 
