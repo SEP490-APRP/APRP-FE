@@ -559,7 +559,7 @@ export function CartModal() {
             </div>
 
             <p className="text-[11px] text-[#788070] mb-3 leading-tight">
-              Phí giao hàng & voucher ưu đãi sẽ được áp dụng tại bước thanh toán.
+              Phí giao hàng & mã giảm giá sẽ được áp dụng tại bước thanh toán.
             </p>
 
             {!user ? (

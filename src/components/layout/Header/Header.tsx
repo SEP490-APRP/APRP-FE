@@ -573,7 +573,7 @@ export default function Header({
                         <span className="w-7 h-7 rounded-lg bg-[#fef3db] group-hover:bg-[#fde9c0] flex items-center justify-center shrink-0 text-amber-700">
                           <Ticket size={16} />
                         </span>
-                        <span>Kho Voucher Của Tôi</span>
+                        <span>Kho Mã Giảm Giá Của Tôi</span>
                       </Link>
 
                       <Link
@@ -1245,7 +1245,7 @@ export default function Header({
                       className="py-2 px-2.5 rounded-xl bg-white border border-amber-500 text-amber-800 font-bold text-xs text-center flex items-center justify-center gap-1.5 shadow-xs"
                     >
                       <Ticket size={13} />
-                      <span>Kho Voucher</span>
+                      <span>Kho Mã Giảm Giá</span>
                     </Link>
                     <Link
                       to="/my-wallet"

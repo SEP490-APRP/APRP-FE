@@ -48,9 +48,9 @@ const ShopVouchers: React.FC<ShopVouchersProps> = ({ shopId: propShopId, onBack:
     }
     try {
       await receive.mutateAsync(voucherCode)
-      globalShowAlert('Đã lưu voucher vào kho của bạn.', 'Thành công', 'success')
+      globalShowAlert('Đã lưu mã giảm giá vào kho của bạn.', 'Thành công', 'success')
     } catch (err) {
-      globalShowAlert(getErrorMessage(err, 'Không thể nhận voucher.'), 'Lỗi', 'error')
+      globalShowAlert(getErrorMessage(err, 'Không thể nhận mã giảm giá.'), 'Lỗi', 'error')
     }
   }
 
@@ -65,7 +65,7 @@ const ShopVouchers: React.FC<ShopVouchersProps> = ({ shopId: propShopId, onBack:
     try {
       setSubmittingCode(true)
       await receive.mutateAsync(code)
-      globalShowAlert(`Đã lưu mã "${code}" vào kho voucher của bạn!`, 'Thành công', 'success')
+      globalShowAlert(`Đã lưu mã "${code}" vào kho mã giảm giá của bạn!`, 'Thành công', 'success')
       setInputCode('')
       vouchersQuery.refetch()
     } catch (err) {
@@ -91,7 +91,7 @@ const ShopVouchers: React.FC<ShopVouchersProps> = ({ shopId: propShopId, onBack:
           className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-sm font-bold hover:bg-emerald-100 transition-all shadow-sm"
         >
           <Gift className="size-4 text-emerald-600" />
-          Xem Kho Voucher Của Tôi
+          Xem Kho Mã Giảm Giá Của Tôi
         </button>
       </div>
 
@@ -99,20 +99,20 @@ const ShopVouchers: React.FC<ShopVouchersProps> = ({ shopId: propShopId, onBack:
         <div>
           <h1 className="text-3xl font-black text-gray-900 font-display flex items-center gap-3">
             <Gift className="size-8 text-primary" />
-            Voucher của shop #{shopId}
+            Mã giảm giá của cửa hàng #{shopId}
           </h1>
           <p className="mt-1 text-sm font-medium text-gray-500">
-            Lưu voucher về kho để tự động áp dụng khi đặt hàng tại gian hàng này.
+            Lưu mã giảm giá về kho để tự động áp dụng khi đặt hàng tại gian hàng này.
           </p>
         </div>
 
-        {/* Ô nhập mã voucher riêng */}
+        {/* Ô nhập mã giảm giá riêng */}
         <form onSubmit={handleManualCodeSubmit} className="flex gap-2 max-w-sm w-full">
           <input
             type="text"
             value={inputCode}
             onChange={(e) => setInputCode(e.target.value.toUpperCase())}
-            placeholder="Nhập mã voucher riêng..."
+            placeholder="Nhập mã giảm giá riêng..."
             className="flex-1 px-3.5 py-2 text-sm font-bold uppercase rounded-lg border border-gray-200 focus:outline-none focus:border-emerald-600 placeholder:normal-case placeholder:font-normal"
           />
           <button
@@ -129,21 +129,21 @@ const ShopVouchers: React.FC<ShopVouchersProps> = ({ shopId: propShopId, onBack:
         <CapNongLoading
           className="!min-h-[320px]"
           message="Đang tải ưu đãi của gian hàng..."
-          subMessage="Khám phá các voucher giảm giá và ưu đãi vận chuyển"
+          subMessage="Khám phá các mã giảm giá đơn hàng và giảm phí vận chuyển"
           size="md"
         />
       ) : vouchers.length === 0 ? (
         <div className="rounded-xl border border-gray-100 bg-white p-16 text-center shadow-sm">
           <Gift className="mx-auto mb-4 size-14 text-gray-200" />
-          <p className="font-black text-gray-700">Shop chưa có voucher công khai nào.</p>
+          <p className="font-black text-gray-700">Cửa hàng chưa có mã giảm giá công khai nào.</p>
           <p className="text-sm text-gray-500 mt-1 max-w-md mx-auto">
-            Bạn có thể nhập mã voucher riêng do shop cung cấp vào ô phía trên, hoặc xem các voucher ưu đãi Toàn Sàn trong Kho voucher của bạn.
+            Bạn có thể nhập mã giảm giá riêng do cửa hàng cung cấp vào ô phía trên, hoặc xem các mã ưu đãi Toàn Sàn trong Kho mã giảm giá của bạn.
           </p>
           <button
             onClick={() => navigate('/my-vouchers')}
             className="mt-6 px-5 py-2.5 rounded-lg bg-emerald-700 text-white font-bold text-sm hover:bg-emerald-800 shadow-sm transition-all"
           >
-            Đến Kho Voucher Của Tôi
+            Đến Kho Mã Giảm Giá Của Tôi
           </button>
         </div>
       ) : (
@@ -156,7 +156,7 @@ const ShopVouchers: React.FC<ShopVouchersProps> = ({ shopId: propShopId, onBack:
                 ? `Giảm ${voucher.discountValue}%`
                 : voucher.voucherType === 'FIXED_AMOUNT'
                   ? `Giảm ${formatMoney(Number(voucher.discountValue))}`
-                  : 'Miễn phí vận chuyển'
+                  : `Giảm ${formatMoney(Number(voucher.discountValue))} phí vận chuyển`
             return (
               <div
                 key={voucher.voucherCode}

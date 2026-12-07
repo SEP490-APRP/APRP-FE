@@ -149,7 +149,7 @@ export default function VoucherManagement() {
       setVouchers(data || [])
     } catch (err: any) {
       console.error('Lỗi tải voucher toàn sàn:', err)
-      setError('Không thể tải danh sách voucher toàn sàn.')
+      setError('Không thể tải danh sách mã giảm giá toàn sàn.')
     } finally {
       setLoading(false)
     }
@@ -172,8 +172,8 @@ export default function VoucherManagement() {
     const isExpired = voucher.expiryDate && new Date(voucher.expiryDate) < new Date()
     if (isExpired && !voucher.active) {
       globalShowAlert(
-        'Voucher này đã hết hạn sử dụng. Vui lòng bấm "Chỉnh sửa" để gia hạn thời gian trước khi kích hoạt lại.',
-        'Voucher đã hết hạn',
+        'Mã giảm giá này đã hết hạn sử dụng. Vui lòng bấm "Chỉnh sửa" để gia hạn thời gian trước khi kích hoạt lại.',
+        'Mã giảm giá đã hết hạn',
         'warning'
       )
       return
@@ -199,19 +199,19 @@ export default function VoucherManagement() {
   const handleDeleteVoucher = async (voucherId: number, code: string) => {
     const confirmed = await globalShowConfirm(
       'Xác nhận xóa vĩnh viễn',
-      `Bạn có chắc chắn muốn xóa voucher "${code}" không? Thao tác này không thể hoàn tác.`,
+      `Bạn có chắc chắn muốn xóa mã giảm giá "${code}" không? Thao tác này không thể hoàn tác.`,
     )
     if (!confirmed) return
 
     setDeletingId(voucherId)
     try {
       await voucherService.deleteAdminVoucher(voucherId)
-      globalShowAlert(`Đã xóa voucher ${code} thành công.`, 'Thành công', 'success')
+      globalShowAlert(`Đã xóa mã giảm giá ${code} thành công.`, 'Thành công', 'success')
       await loadVouchers()
     } catch (err: any) {
       console.error('Lỗi xóa voucher:', err)
       globalShowAlert(
-        'Không thể xóa voucher: ' + (err?.response?.data?.message || err.message),
+        'Không thể xóa mã giảm giá: ' + (err?.response?.data?.message || err.message),
         'Thao tác thất bại',
         'error',
       )
@@ -252,12 +252,12 @@ export default function VoucherManagement() {
 
       await voucherService.updateAdminVoucher(editingVoucher.voucherId, payload)
       setEditingVoucher(null)
-      globalShowAlert('Đã cập nhật voucher thành công!', 'Thành công', 'success')
+      globalShowAlert('Đã cập nhật mã giảm giá thành công!', 'Thành công', 'success')
       await loadVouchers()
     } catch (err: any) {
       console.error('Lỗi cập nhật voucher:', err)
       globalShowAlert(
-        err?.response?.data?.message || 'Không thể cập nhật voucher.',
+        err?.response?.data?.message || 'Không thể cập nhật mã giảm giá.',
         'Lỗi cập nhật',
         'error',
       )
@@ -273,8 +273,8 @@ export default function VoucherManagement() {
 
     if (voucherScope !== 'WELCOME' && economicEstimate.status === 'LOSS') {
       globalShowAlert(
-        `Mức giảm voucher (${economicEstimate.maxSubsidy.toLocaleString('vi-VN')}\u00A0đ) vượt quá 10% hoa hồng sàn thu được từ shop (${economicEstimate.commission.toLocaleString('vi-VN')}\u00A0đ). Vui lòng đặt đơn tối thiểu ít nhất ${economicEstimate.breakEvenMinOrder.toLocaleString('vi-VN')}\u00A0đ để bảo toàn lợi nhuận sàn.`,
-        'Voucher gây lỗ cho sàn',
+        `Mức giảm giá (${economicEstimate.maxSubsidy.toLocaleString('vi-VN')}\u00A0đ) vượt quá 10% hoa hồng sàn thu được từ cửa hàng (${economicEstimate.commission.toLocaleString('vi-VN')}\u00A0đ). Vui lòng đặt đơn tối thiểu ít nhất ${economicEstimate.breakEvenMinOrder.toLocaleString('vi-VN')}\u00A0đ để bảo toàn lợi nhuận sàn.`,
+        'Mã giảm giá gây lỗ cho sàn',
         'error',
       )
       return
@@ -301,13 +301,13 @@ export default function VoucherManagement() {
       setVoucherCode('')
       setDiscountValue(30000)
       setMaxDiscount(undefined)
-      globalShowAlert('Đã tạo voucher toàn sàn thành công!', 'Thành công', 'success')
+      globalShowAlert('Đã tạo mã giảm giá toàn sàn thành công!', 'Thành công', 'success')
       await loadVouchers()
     } catch (err: any) {
       console.error('Lỗi tạo voucher:', err)
       globalShowAlert(
-        err?.response?.data?.message || 'Không thể tạo voucher toàn sàn.',
-        'Lỗi tạo voucher',
+        err?.response?.data?.message || 'Không thể tạo mã giảm giá toàn sàn.',
+        'Lỗi tạo mã giảm giá',
         'error',
       )
     } finally {
@@ -533,7 +533,7 @@ export default function VoucherManagement() {
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Tìm theo tên, mã voucher..."
+              placeholder="Tìm theo tên, mã giảm giá..."
               className="w-full pl-9 pr-8 py-2 bg-white border border-gray-200 rounded-xl text-xs font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#15803d]/20 transition-all placeholder:text-gray-400"
             />
             {searchTerm && (
@@ -582,7 +582,7 @@ export default function VoucherManagement() {
       {loading ? (
         <div className="py-24 text-center text-sm text-gray-500 space-y-3 bg-white rounded-3xl border border-gray-100 shadow-xs">
           <Loader2 className="size-8 animate-spin text-[#15803d] mx-auto" />
-          <p className="font-semibold text-gray-600">Đang tải danh sách voucher toàn sàn...</p>
+          <p className="font-semibold text-gray-600">Đang tải danh sách mã giảm giá toàn sàn...</p>
         </div>
       ) : filteredVouchers.length === 0 ? (
         <div className="bg-white rounded-3xl p-16 text-center border border-dashed border-gray-200 space-y-3.5 shadow-xs">
@@ -632,11 +632,11 @@ export default function VoucherManagement() {
                   }`}
               >
                 <div>
-                  {/* Hàng 1: Badge loại voucher & Badge trạng thái */}
-                  <div className="flex items-center justify-between gap-2 mb-4">
-                    <div className="flex items-center gap-1.5 flex-wrap">
+                  {/* Hàng 1: Badge loại mã giảm giá & Badge trạng thái */}
+                  <div className="flex items-start justify-between gap-2 mb-4">
+                    <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                       <span
-                        className={`text-[11px] font-bold px-2.5 py-1 rounded-lg ${isFreeship
+                        className={`whitespace-nowrap text-[11px] font-bold px-2.5 py-1 rounded-lg ${isFreeship
                           ? 'bg-emerald-50 text-emerald-800'
                           : 'bg-purple-50 text-purple-800'
                           }`}
@@ -644,26 +644,26 @@ export default function VoucherManagement() {
                         {isFreeship ? 'Giảm phí ship' : 'Toàn sàn'}
                       </span>
                       {isFreeship && vc.voucherScope === 'PLATFORM' && (
-                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-teal-50 text-teal-800">
-                          Toàn sàn • Freeship
+                        <span className="whitespace-nowrap text-[11px] font-bold px-2 py-1 rounded-lg bg-teal-50 text-teal-800">
+                          Toàn sàn
                         </span>
                       )}
                     </div>
 
                     {/* Badge trạng thái */}
                     {isExpired ? (
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200">
-                        <span className="size-1.5 rounded-full bg-rose-500" />
+                      <span className="whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200">
+                        <span className="size-1.5 rounded-full bg-rose-500 shrink-0" />
                         Hết hạn
                       </span>
                     ) : isActive ? (
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        <span className="size-1.5 rounded-full bg-emerald-500" />
+                      <span className="whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span className="size-1.5 rounded-full bg-emerald-500 shrink-0" />
                         Đang bật
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-600 border border-stone-200">
-                        <span className="size-1.5 rounded-full bg-stone-400" />
+                      <span className="whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-stone-100 text-stone-600 border border-stone-200">
+                        <span className="size-1.5 rounded-full bg-stone-400 shrink-0" />
                         Đã tắt
                       </span>
                     )}
@@ -832,7 +832,7 @@ export default function VoucherManagement() {
                   const discountLabel = isPercent
                     ? `Giảm ${vc.discountValue}%`
                     : vc.voucherType === 'FREE_SHIPPING'
-                      ? 'Miễn phí VC'
+                      ? `Giảm ${Number(vc.discountValue).toLocaleString('vi-VN')}đ ship`
                       : `Giảm ${Number(vc.discountValue).toLocaleString('vi-VN')}đ`
 
                   const isExpired = vc.expiryDate && new Date(vc.expiryDate) < new Date()
@@ -1077,7 +1077,7 @@ export default function VoucherManagement() {
             <form onSubmit={handleCreateVoucher} className="flex-1 min-h-0 overflow-y-auto scrollbar-modal p-6 space-y-4">
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">
-                  Mã Voucher (Code) <span className="text-red-500">*</span>
+                  Mã Giảm Giá (Code) <span className="text-red-500">*</span>
                 </label>
                 <Input
                   placeholder="VD: CAPNONG30K, FREESHIPALL"
@@ -1214,7 +1214,7 @@ export default function VoucherManagement() {
                       )}
                       <span>
                         {economicEstimate.status === 'LOSS'
-                          ? 'CẢNH BÁO: VOUCHER NÀY SẼ LÀM SÀN BỊ LỖ RÒNG!'
+                          ? 'CẢNH BÁO: MÃ GIẢM GIÁ NÀY SẼ LÀM SÀN BỊ LỖ RÒNG!'
                           : 'Dự toán Lợi nhuận sàn: Biên Lãi An Toàn'}
                       </span>
                     </div>
@@ -1228,7 +1228,7 @@ export default function VoucherManagement() {
                       </span>
                     </div>
                     <div>
-                      <span className="text-gray-500 block text-[10px]">Tài trợ voucher:</span>
+                      <span className="text-gray-500 block text-[10px]">Tài trợ mã giảm giá:</span>
                       <span className="font-bold text-rose-600">
                         -{economicEstimate.maxSubsidy.toLocaleString('vi-VN')}đ
                       </span>

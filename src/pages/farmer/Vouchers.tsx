@@ -138,7 +138,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
       setVouchers(data || [])
     } catch (err: any) {
       console.error('Lỗi tải voucher của shop:', err)
-      setError('Không thể tải danh sách voucher.')
+      setError('Không thể tải danh sách mã giảm giá.')
     } finally {
       setLoading(false)
     }
@@ -164,7 +164,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
     setTogglingId(voucherId)
     try {
       await voucherService.toggleShopVoucher(voucherId)
-      onInfo?.('Cập nhật trạng thái voucher thành công')
+      onInfo?.('Cập nhật trạng thái mã giảm giá thành công')
       await loadVouchers()
     } catch (err: any) {
       console.error('Lỗi đổi trạng thái voucher:', err)
@@ -175,17 +175,17 @@ export default function Vouchers({ onInfo }: VouchersProps) {
   }
 
   const handleDeleteVoucher = async (voucherId: number, code: string) => {
-    if (!(await globalShowConfirm(`Xóa vĩnh viễn voucher "${code}"?`, 'Hành động này không thể hoàn tác.', { danger: true, confirmText: 'Xóa voucher' }))) {
+    if (!(await globalShowConfirm(`Xóa vĩnh viễn mã giảm giá "${code}"?`, 'Hành động này không thể hoàn tác.', { danger: true, confirmText: 'Xóa mã giảm giá' }))) {
       return
     }
     setDeletingId(voucherId)
     try {
       await voucherService.deleteShopVoucher(voucherId)
-      onInfo?.(`Xóa thành công voucher "${code}"`)
+      onInfo?.(`Xóa thành công mã giảm giá "${code}"`)
       await loadVouchers()
     } catch (err: any) {
       console.error('Lỗi xóa voucher:', err)
-      onInfo?.('Không thể xóa voucher: ' + (err?.response?.data?.message || err.message))
+      onInfo?.('Không thể xóa mã giảm giá: ' + (err?.response?.data?.message || err.message))
     } finally {
       setDeletingId(null)
     }
@@ -212,7 +212,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
       }
 
       await voucherService.createShopVoucher(payload)
-      onInfo?.('Đã tạo voucher mới thành công!')
+      onInfo?.('Đã tạo mã giảm giá mới thành công!')
       setShowCreateModal(false)
       // Reset form
       setVoucherCode('')
@@ -390,7 +390,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
                 const discountLabel = isPercent
                   ? `Giảm ${vc.discountValue}%`
                   : vc.voucherType === 'FREE_SHIPPING'
-                    ? 'Freeship (Miễn phí ship)'
+                    ? `Giảm ${Number(vc.discountValue).toLocaleString('vi-VN')}đ phí ship`
                     : `Giảm ${Number(vc.discountValue).toLocaleString('vi-VN')}đ`
 
                 const isExpired = Boolean(vc.expiryDate && new Date(vc.expiryDate) < new Date())
@@ -429,7 +429,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
                               }`}
                             >
                               {vc.voucherTarget === 'SHIPPING' || vc.voucherType === 'FREE_SHIPPING'
-                                ? 'Freeship Shop'
+                                ? 'Giảm phí ship'
                                 : 'Đơn hàng'}
                             </span>
                             {!vc.isPublic && (
@@ -458,7 +458,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
                               type="button"
                               disabled={deletingId === vc.voucherId}
                               onClick={() => handleDeleteVoucher(vc.voucherId, vc.voucherCode)}
-                              title="Xóa vĩnh viễn voucher đã tạm dừng"
+                              title="Xóa vĩnh viễn mã giảm giá đã tạm dừng"
                               className="p-1.5 rounded-lg transition-all cursor-pointer text-stone-400 hover:text-rose-600 hover:bg-rose-50"
                             >
                               {deletingId === vc.voucherId ? (
@@ -475,7 +475,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
                             aria-checked={isActive}
                             disabled={togglingId === vc.voucherId}
                             onClick={() => handleToggleStatus(vc.voucherId)}
-                            title={isActive ? 'Gạt để tạm dừng voucher' : 'Gạt để kích hoạt lại voucher'}
+                            title={isActive ? 'Gạt để tạm dừng mã giảm giá' : 'Gạt để kích hoạt lại mã giảm giá'}
                             className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-1 focus:ring-[#326318] focus:ring-offset-1 disabled:opacity-60 ${
                               isActive ? 'bg-[#326318]' : 'bg-stone-300'
                             }`}
@@ -864,7 +864,7 @@ export default function Vouchers({ onInfo }: VouchersProps) {
                   <div className="flex items-start gap-1.5 text-[11px] text-rose-700 leading-tight">
                     <AlertTriangle size={13} className="shrink-0 mt-0.5" />
                     <span>
-                      <strong>Cảnh báo:</strong> Mức giảm giá bằng hoặc lớn hơn giá trị đơn tối thiểu. Với các đơn hàng bằng mức tối thiểu, Shop sẽ <strong>thực nhận 0đ</strong> (tặng miễn phí nông sản). Hệ thống không ngăn cản bạn tạo voucher này nếu đây là chương trình quà tặng tri ân đặc biệt của shop.
+                      <strong>Cảnh báo:</strong> Mức giảm giá bằng hoặc lớn hơn giá trị đơn tối thiểu. Với các đơn hàng bằng mức tối thiểu, Cửa hàng sẽ <strong>thực nhận 0đ</strong> (tặng miễn phí nông sản). Hệ thống không ngăn cản bạn tạo mã giảm giá này nếu đây là chương trình quà tặng tri ân đặc biệt của cửa hàng.
                     </span>
                   </div>
                 )}

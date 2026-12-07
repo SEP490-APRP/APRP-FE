@@ -70,10 +70,10 @@ function Body({ s, viewer }: { s: OrderSettlementResponse; viewer: 'SHOP' | 'SHI
         <div className="rounded-2xl border border-[#e8ece3] p-3">
           <Row label="Tiền hàng" value={formatVnd(s.goodsAmount)} />
           {s.shopVoucherDiscount > 0 && (
-            <Row label="Voucher của shop (shop chịu)" value={formatVnd(-s.shopVoucherDiscount)} tone="minus" />
+            <Row label="Mã giảm giá của cửa hàng (cửa hàng chịu)" value={formatVnd(-s.shopVoucherDiscount)} tone="minus" />
           )}
           {s.platformVoucherDiscount > 0 && (
-            <Row label="Voucher sàn (sàn bù, shop không mất)" value={formatVnd(s.platformVoucherDiscount)} />
+            <Row label="Mã giảm giá sàn (sàn bù, cửa hàng không mất)" value={formatVnd(s.platformVoucherDiscount)} />
           )}
           <Row label={`Phí dịch vụ nông dân ${pct(s.farmerFeeRate)}`} value={formatVnd(-s.farmerFee)} tone="minus" />
           <Row label="Shop nhận" value={formatVnd(s.shopReceive)} strong tone="plus" />
@@ -84,7 +84,7 @@ function Body({ s, viewer }: { s: OrderSettlementResponse; viewer: 'SHOP' | 'SHI
         <div className="rounded-2xl border border-[#e8ece3] p-3">
           <Row label="Cước giao hàng" value={formatVnd(s.shippingFee)} />
           {s.platformFreeshipDiscount > 0 && (
-            <Row label="Freeship sàn (sàn bù cho shipper)" value={formatVnd(s.platformFreeshipDiscount)} />
+            <Row label="Giảm phí ship sàn (sàn bù cho shipper)" value={formatVnd(s.platformFreeshipDiscount)} />
           )}
           <Row label={`Phí dịch vụ giao hàng ${pct(s.shipperFeeRate)}`} value={formatVnd(-s.shipperFee)} tone="minus" />
           <Row

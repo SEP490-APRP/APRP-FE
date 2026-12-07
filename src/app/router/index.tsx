@@ -122,7 +122,7 @@ export const router = createBrowserRouter([
           { path: 'orders/*', element: <BuyerOrdersRoute />, handle: title('Đơn hàng của tôi · CapNong') },
           { path: 'don-hang/*', element: <Navigate replace to="/orders" /> },
           { path: 'my-orders/*', element: <Navigate replace to="/orders" /> },
-          { path: 'my-vouchers/*', element: <MyVouchersRoute />, handle: title('Kho Voucher Của Tôi · CapNong') },
+          { path: 'my-vouchers/*', element: <MyVouchersRoute />, handle: title('Kho Mã Giảm Giá Của Tôi · CapNong') },
           { path: 'kho-voucher/*', element: <Navigate replace to="/my-vouchers" /> },
           { path: 'my-wallet/*', element: <MyWalletRoute />, handle: title('Ví Của Tôi · CapNong') },
           { path: 'vi-cua-toi/*', element: <Navigate replace to="/my-wallet" /> },

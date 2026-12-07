@@ -296,7 +296,7 @@ export function AdminWalletOverview({ data: o, period, isLoading }: AdminWalletO
           </p>
           <div className="mt-3 pt-2 border-t border-gray-100">
             <Row
-              label="Sàn bù voucher / freeship"
+              label="Sàn bù mã giảm giá / phí ship"
               value={`-${v((o?.voucherSubsidy ?? 0) + (o?.freeshipSubsidy ?? 0))}`}
               tone="text-red-600"
             />

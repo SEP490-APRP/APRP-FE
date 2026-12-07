@@ -173,7 +173,7 @@ export default function ShopQuickSearch({
       },
       {
         id: 'vouchers',
-        label: 'Mã giảm giá & Voucher của shop',
+        label: 'Mã giảm giá của cửa hàng',
         keywords: ['voucher', 'ma giam gia', 'khuyen mai'],
         action: () => onNavigateTab('vouchers'),
         icon: Tag,

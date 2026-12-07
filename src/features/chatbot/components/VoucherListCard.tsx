@@ -301,7 +301,7 @@ export const VoucherListCard: React.FC<VoucherListCardProps> = ({ vouchers }) =>
           const scopeBadge = isFreeship ? (
             <span className="text-[10px] font-bold text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded border border-sky-200 flex items-center gap-0.5">
               <Truck className="w-2.5 h-2.5 text-sky-600" />
-              Freeship
+              Giảm phí ship
             </span>
           ) : isShopOwned ? (
             <button
@@ -363,7 +363,7 @@ export const VoucherListCard: React.FC<VoucherListCardProps> = ({ vouchers }) =>
                     disabled={isLoadingThis}
                     onClick={() => handleCollect(v)}
                     className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#2f5c1b] hover:bg-[#254b12] text-white text-xs font-bold shadow-2xs active:scale-95 transition-all cursor-pointer disabled:opacity-60"
-                    title="Lưu voucher vào ví"
+                    title="Lưu mã giảm giá vào ví"
                   >
                     {isLoadingThis ? (
                       <>
@@ -394,7 +394,7 @@ export const VoucherListCard: React.FC<VoucherListCardProps> = ({ vouchers }) =>
                   type="button"
                   onClick={() => handleViewDetail(v)}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/95 hover:bg-emerald-50 text-[#2f5c1b] border border-emerald-300 hover:border-emerald-500 text-[11px] font-bold shadow-2xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
-                  title="Xem chi tiết voucher trên trang"
+                  title="Xem chi tiết mã giảm giá trên trang"
                 >
                   <Eye className="w-3 h-3 text-[#2f5c1b]" />
                   <span>Xem chi tiết</span>
@@ -415,7 +415,7 @@ export const VoucherListCard: React.FC<VoucherListCardProps> = ({ vouchers }) =>
         className="w-full mt-2 py-2 px-3 rounded-xl bg-white hover:bg-emerald-50/80 border border-emerald-200 active:scale-[0.98] text-[#2f5c1b] text-xs font-bold flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer"
       >
         <Ticket className="w-3.5 h-3.5 text-[#ffba41]" />
-        <span>Xem tất cả tại Kho Voucher Của Tôi</span>
+        <span>Xem tất cả tại Kho Mã Giảm Giá Của Tôi</span>
         <ArrowRight className="w-3.5 h-3.5 text-[#2f5c1b]" />
       </button>
     </div>

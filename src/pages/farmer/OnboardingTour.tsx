@@ -262,14 +262,14 @@ const TOUR_STEPS: SidebarStep[] = [
   {
     sidebarItemId: 'sidebar-item-vouchers',
     routePath: 'vouchers',
-    title: '🎟️ Voucher',
+    title: '🎟️ Mã giảm giá',
     description:
       'Tự tạo mã giảm giá riêng của gian hàng để kích cầu đơn hàng, kèm công cụ dự toán thực nhận trước khi phát hành.',
     details: [
       {
-        label: '➕ Tạo Voucher Mới',
+        label: '➕ Tạo Mã Giảm Giá Mới',
         description:
-          'Chọn loại giảm số tiền cố định, giảm theo % (có trần giảm tối đa) hoặc Freeship; cấu hình giá trị đơn tối thiểu, tổng lượt phát hành, giới hạn mỗi khách và chế độ công khai/riêng tư.',
+          'Chọn loại giảm số tiền cố định, giảm theo % (có trần giảm tối đa) cho đơn hàng hoặc phí vận chuyển; cấu hình giá trị đơn tối thiểu, tổng lượt phát hành, giới hạn mỗi khách và chế độ công khai/riêng tư.',
         targetId: 'tour-vouchers-create-btn',
         extraPad: 4,
       },

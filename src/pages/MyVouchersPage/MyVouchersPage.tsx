@@ -87,17 +87,17 @@ const MyVouchersPage: React.FC = () => {
 
   const handleCollectQuick = async (code: string) => {
     if (!isAuthenticated) {
-      globalShowAlert('Vui lòng đăng nhập để lưu mã voucher vào kho.', 'Yêu cầu đăng nhập', 'warning')
+      globalShowAlert('Vui lòng đăng nhập để lưu mã giảm giá vào kho.', 'Yêu cầu đăng nhập', 'warning')
       navigate('/login')
       return
     }
     try {
       setSavingCode(code)
       await voucherService.collectByCode(code)
-      globalShowAlert(`Đã lưu thành công mã "${code}" vào Kho voucher!`, 'Thành công', 'success')
+      globalShowAlert(`Đã lưu thành công mã "${code}" vào Kho mã giảm giá!`, 'Thành công', 'success')
       await Promise.all([refetch(), loadPublicVouchers()])
     } catch (err) {
-      globalShowAlert(getErrorMessage(err, 'Không thể lưu mã voucher này.'), 'Lỗi', 'error')
+      globalShowAlert(getErrorMessage(err, 'Không thể lưu mã giảm giá này.'), 'Lỗi', 'error')
     } finally {
       setSavingCode(null)
     }
@@ -107,12 +107,12 @@ const MyVouchersPage: React.FC = () => {
     e.preventDefault()
     const code = inputCode.trim().toUpperCase()
     if (!code) {
-      globalShowAlert('Vui lòng nhập mã voucher cần lưu.', 'Thông báo', 'warning')
+      globalShowAlert('Vui lòng nhập mã giảm giá cần lưu.', 'Thông báo', 'warning')
       return
     }
 
     if (!isAuthenticated) {
-      globalShowAlert('Vui lòng đăng nhập để lưu mã voucher vào kho.', 'Yêu cầu đăng nhập', 'warning')
+      globalShowAlert('Vui lòng đăng nhập để lưu mã giảm giá vào kho.', 'Yêu cầu đăng nhập', 'warning')
       navigate('/login')
       return
     }
@@ -120,12 +120,12 @@ const MyVouchersPage: React.FC = () => {
     try {
       setSubmittingCode(true)
       await voucherService.collectByCode(code)
-      globalShowAlert(`Đã lưu thành công mã "${code}" vào Kho voucher của bạn!`, 'Thành công', 'success')
+      globalShowAlert(`Đã lưu thành công mã "${code}" vào Kho mã giảm giá của bạn!`, 'Thành công', 'success')
       setInputCode('')
       await refetch()
     } catch (err) {
       globalShowAlert(
-        getErrorMessage(err, 'Mã voucher không hợp lệ, đã hết lượt hoặc đã hết hạn.'),
+        getErrorMessage(err, 'Mã giảm giá không hợp lệ, đã hết lượt hoặc đã hết hạn.'),
         'Không thể lưu mã',
         'error',
       )
@@ -171,7 +171,7 @@ const MyVouchersPage: React.FC = () => {
               <span className="p-2.5 bg-emerald-100 text-emerald-800 rounded-2xl shadow-sm">
                 <Ticket className="size-7" />
               </span>
-              Kho Voucher Của Tôi
+              Kho Mã Giảm Giá Của Tôi
             </h1>
             <p className="mt-1 text-sm text-gray-500">
               Quản lý tất cả mã giảm giá Toàn Sàn và mã Cửa Hàng mà bạn đang sở hữu.
@@ -195,10 +195,10 @@ const MyVouchersPage: React.FC = () => {
             <div className="max-w-lg">
               <h2 className="text-base font-black text-gray-900 flex items-center gap-2">
                 <Sparkles className="size-4 text-amber-500" />
-                Nhập mã Voucher nhận thêm ưu đãi
+                Nhập mã giảm giá nhận thêm ưu đãi
               </h2>
               <p className="text-xs text-gray-500 mt-1">
-                Nhập mã ưu đãi từ Sàn hoặc mã do Shop gửi tặng riêng để lưu vào kho trước khi mua hàng.
+                Nhập mã ưu đãi từ Sàn hoặc mã do Cửa hàng gửi tặng riêng để lưu vào kho trước khi mua hàng.
               </p>
             </div>
 
@@ -209,7 +209,7 @@ const MyVouchersPage: React.FC = () => {
                   type="text"
                   value={inputCode}
                   onChange={(e) => setInputCode(e.target.value.toUpperCase())}
-                  placeholder="Nhập mã voucher (VD: CAPNONG10K, SHOP...)"
+                  placeholder="Nhập mã giảm giá (VD: CAPNONG10K...)"
                   className="w-full pl-10 pr-4 py-2.5 text-sm font-bold uppercase rounded-xl border border-gray-200 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 placeholder:normal-case placeholder:font-normal"
                 />
               </div>
@@ -254,7 +254,7 @@ const MyVouchersPage: React.FC = () => {
             }`}
           >
             <Truck className="size-4 text-sky-500" />
-            Freeship / Vận chuyển
+            Giảm phí vận chuyển
             <span
               className={`text-xs px-2 py-0.5 rounded-full ${
                 activeTab === 'SHIPPING' ? 'bg-emerald-700 text-emerald-100' : 'bg-gray-100 text-gray-600'
@@ -273,7 +273,7 @@ const MyVouchersPage: React.FC = () => {
             }`}
           >
             <Sparkles className="size-4 text-emerald-500" />
-            Voucher Toàn Sàn
+            Mã Giảm Giá Toàn Sàn
             <span
               className={`text-xs px-2 py-0.5 rounded-full ${
                 activeTab === 'PLATFORM' ? 'bg-emerald-700 text-emerald-100' : 'bg-gray-100 text-gray-600'
@@ -292,7 +292,7 @@ const MyVouchersPage: React.FC = () => {
             }`}
           >
             <Store className="size-4 text-amber-500" />
-            Voucher Của Shop
+            Mã Giảm Giá Của Cửa Hàng
             <span
               className={`text-xs px-2 py-0.5 rounded-full ${
                 activeTab === 'SHOP' ? 'bg-emerald-700 text-emerald-100' : 'bg-gray-100 text-gray-600'
@@ -307,8 +307,8 @@ const MyVouchersPage: React.FC = () => {
         {isLoading ? (
           <CapNongLoading
             className="!min-h-[360px]"
-            message="Đang tải kho voucher của bạn..."
-            subMessage="CapNong · Kho ưu đãi giảm giá và miễn phí vận chuyển"
+            message="Đang tải kho mã giảm giá của bạn..."
+            subMessage="CapNong · Kho ưu đãi giảm giá đơn hàng và phí vận chuyển"
             size="md"
           />
         ) : filteredVouchers.length === 0 ? (
@@ -316,10 +316,10 @@ const MyVouchersPage: React.FC = () => {
             <div className="size-20 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-4 text-gray-300">
               <Ticket className="size-10" />
             </div>
-            <h3 className="text-lg font-black text-gray-800">Kho voucher đang trống</h3>
+            <h3 className="text-lg font-black text-gray-800">Kho mã giảm giá đang trống</h3>
             <p className="text-sm text-gray-500 mt-2 max-w-sm mx-auto">
               {activeTab === 'ALL'
-                ? 'Bạn chưa lưu voucher nào. Hãy thu thập voucher trên trang gian hàng hoặc nhập mã ưu đãi phía trên.'
+                ? 'Bạn chưa lưu mã giảm giá nào. Hãy thu thập mã giảm giá trên trang gian hàng hoặc nhập mã ưu đãi phía trên.'
                 : 'Không có mã nào phù hợp với bộ lọc này.'}
             </p>
             <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
@@ -341,10 +341,10 @@ const MyVouchersPage: React.FC = () => {
 
               const discountLabel =
                 voucher.voucherType === 'PERCENTAGE'
-                  ? `Giảm ${voucher.discountValue}%`
+                  ? `Giảm ${voucher.discountValue}%${isShipping ? ' phí vận chuyển' : ''}`
                   : voucher.voucherType === 'FIXED_AMOUNT'
-                    ? `Giảm ${formatMoney(Number(voucher.discountValue))}`
-                    : 'Miễn phí vận chuyển'
+                    ? `Giảm ${formatMoney(Number(voucher.discountValue))}${isShipping ? ' phí vận chuyển' : ''}`
+                    : `Giảm ${formatMoney(Number(voucher.discountValue))} phí vận chuyển`
 
               return (
                 <div
@@ -369,7 +369,7 @@ const MyVouchersPage: React.FC = () => {
                       <Ticket className="size-8 mb-1.5 text-emerald-600" />
                     )}
                     <span className="text-[11px] font-black uppercase tracking-wider">
-                      {isShipping ? 'Freeship' : isShop ? 'Shop' : 'Toàn Sàn'}
+                      {isShipping ? 'Giảm phí ship' : isShop ? 'Cửa hàng' : 'Toàn Sàn'}
                     </span>
                   </div>
 
@@ -481,17 +481,17 @@ const MyVouchersPage: React.FC = () => {
         <div className="mt-12 bg-white rounded-2xl p-6 border border-gray-200">
           <h4 className="text-sm font-black text-gray-900 flex items-center gap-2 mb-3">
             <HelpCircle className="size-4 text-emerald-600" />
-            Quy định sử dụng voucher tại CapNong
+            Quy định sử dụng mã giảm giá tại CapNong
           </h4>
           <ul className="text-xs text-gray-600 space-y-2 list-disc list-inside">
             <li>
-              <strong>Mã voucher của Shop:</strong> Chỉ áp dụng được khi bạn mua hàng tại chính Gian hàng đó.
+              <strong>Mã giảm giá của Cửa hàng:</strong> Chỉ áp dụng được khi bạn mua hàng tại chính Gian hàng đó.
             </li>
             <li>
-              <strong>Mã voucher Toàn Sàn:</strong> Áp dụng được cho tất cả các đơn hàng đủ điều kiện giá trị tối thiểu trên CapNong.
+              <strong>Mã giảm giá Toàn Sàn:</strong> Áp dụng được cho tất cả các đơn hàng đủ điều kiện giá trị tối thiểu trên CapNong.
             </li>
             <li>
-              <strong>Cơ chế cộng gộp (Shopee style):</strong> Trong mỗi đơn hàng, bạn có thể áp dụng đồng thời <strong>01 Voucher Freeship</strong> và <strong>01 Voucher Giảm Giá</strong> (của Shop hoặc Toàn Sàn).
+              <strong>Cơ chế cộng gộp:</strong> Trong mỗi đơn hàng, bạn có thể áp dụng đồng thời <strong>01 Mã Giảm Phí Vận Chuyển</strong> và <strong>01 Mã Giảm Giá Đơn Hàng</strong> (của Cửa hàng hoặc Toàn Sàn).
             </li>
             <li>
               <strong>Nhận mã:</strong> Bạn có thể thu thập trực tiếp tại trang chi tiết gian hàng của nhà vườn, hoặc gõ mã code vào ô phía trên để lưu vào kho cá nhân.
