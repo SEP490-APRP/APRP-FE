@@ -29,6 +29,8 @@ export default function HubTripsSection({ onError }: { onError: (e: unknown) => 
   const qc = useQueryClient()
   /** Chuyến đang mở cửa sổ nhận hàng */
   const [loadingId, setLoadingId] = useState<number | null>(null)
+  /** Hàng chỉ rời điểm tập kết từ ngày cần xe (ngày kết thúc mở điểm tập kết) */
+  const [qrTrip, setQrTrip] = useState<HubTrip | null>(null)
   const open = useQuery({ queryKey: ['shipper-hub-trips', 'open'], queryFn: shipperHubTripService.open, refetchInterval: 30_000 })
   const mine = useQuery({ queryKey: ['shipper-hub-trips', 'mine'], queryFn: shipperHubTripService.mine, refetchInterval: 30_000 })
   const refresh = () => qc.invalidateQueries({ queryKey: ['shipper-hub-trips'] })
@@ -97,7 +99,6 @@ export default function HubTripsSection({ onError }: { onError: (e: unknown) => 
   }
 
   /** Hàng chỉ rời điểm tập kết từ ngày cần xe (ngày kết thúc mở điểm tập kết) */
-  const [qrTrip, setQrTrip] = useState<HubTrip | null>(null)
   const tooEarly = (t: HubTrip) => !!t.pickupDate && new Date(`${t.pickupDate.slice(0, 10)}T00:00:00`).getTime() > Date.now()
 
   const card = (t: HubTrip, actions: ReactNode) => {
