@@ -506,7 +506,7 @@ export default function MealPlanPage() {
                       Đóng gói: <strong className="text-ink">{farmClustering.farmCount} nhà vườn</strong>
                       {farmClustering.farmCount <= 2 && (
                         <span className="ml-2 rounded-full bg-leaf-100 px-2.5 py-0.5 text-xs font-bold text-leaf-700">
-                          Tối ưu phí ship
+                          Tối ưu phí giao hàng
                         </span>
                       )}
                     </span>
@@ -531,7 +531,7 @@ export default function MealPlanPage() {
             <div className="flex items-center gap-2.5">
               <HeartPulse size={18} className="shrink-0 text-leaf-700" />
               <p className="leading-relaxed">
-                <strong className="text-ink">Định mức chuẩn 2.000 kcal/ngày:</strong> Cập nhật thêm dị ứng hoặc chế độ ăn trong Hồ sơ sức khỏe để AI cá nhân hóa chính xác hơn.
+                <strong className="text-ink">Định mức chuẩn 2.000 calo/ngày:</strong> Cập nhật thêm dị ứng hoặc chế độ ăn trong Hồ sơ sức khỏe để AI cá nhân hóa chính xác hơn.
               </p>
             </div>
             <button
@@ -713,7 +713,7 @@ export default function MealPlanPage() {
             <span>Lưu ý về dinh dưỡng & an toàn sức khỏe</span>
           </div>
           <p className="mx-auto max-w-2xl leading-relaxed text-ink-muted">
-            Kế hoạch dinh dưỡng và khẩu phần được Trợ lý AI tính toán dựa trên nhu cầu khuyến nghị (RDA) của Viện Dinh Dưỡng Quốc Gia và thành phần nông sản thực tế trên sàn CapNong. Thông tin mang tính tham khảo, không thay thế chẩn đoán hoặc phác đồ điều trị y khoa.
+            Kế hoạch dinh dưỡng và khẩu phần được Trợ lý AI tính toán dựa trên nhu cầu dinh dưỡng khuyến nghị của Viện Dinh Dưỡng Quốc Gia và thành phần nông sản thực tế trên sàn CapNong. Thông tin mang tính tham khảo, không thay thế chẩn đoán hoặc phác đồ điều trị y khoa.
           </p>
         </div>
       </div>

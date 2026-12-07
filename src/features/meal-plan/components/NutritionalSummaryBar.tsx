@@ -21,7 +21,7 @@ export default function NutritionalSummaryBar({
         <span className="text-sm font-bold text-ink">{label}</span>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-leaf-200 bg-leaf-50 px-3 py-1 text-xs font-bold text-leaf-700">
           <Flame size={14} className="text-soil-600" />
-          {Math.round(calories).toLocaleString('vi-VN')} kcal
+          {Math.round(calories).toLocaleString('vi-VN')} calo
         </span>
       </div>
 
@@ -32,7 +32,7 @@ export default function NutritionalSummaryBar({
             <Beef size={17} />
           </div>
           <div>
-            <div className="text-xs font-medium text-ink-muted">Đạm (Protein)</div>
+            <div className="text-xs font-medium text-ink-muted">Chất đạm</div>
             <div className="text-sm font-bold text-ink">{protein.toFixed(1)}g</div>
           </div>
         </div>
@@ -43,7 +43,7 @@ export default function NutritionalSummaryBar({
             <Wheat size={17} />
           </div>
           <div>
-            <div className="text-xs font-medium text-ink-muted">Đường bột (Carbs)</div>
+            <div className="text-xs font-medium text-ink-muted">Chất bột đường</div>
             <div className="text-sm font-bold text-ink">{carbs.toFixed(1)}g</div>
           </div>
         </div>
@@ -54,7 +54,7 @@ export default function NutritionalSummaryBar({
             <Droplets size={17} />
           </div>
           <div>
-            <div className="text-xs font-medium text-ink-muted">Chất béo (Fat)</div>
+            <div className="text-xs font-medium text-ink-muted">Chất béo</div>
             <div className="text-sm font-bold text-ink">{fat.toFixed(1)}g</div>
           </div>
         </div>

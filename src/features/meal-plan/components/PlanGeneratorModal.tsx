@@ -42,8 +42,8 @@ const GOALS = [
     desc: '100% rau củ quả thuần chay, giàu chất xơ và thanh lọc cơ thể',
   },
   {
-    id: 'Eat clean giữ dáng',
-    title: 'Eat Clean & Giữ Dáng',
+    id: 'Ăn sạch giữ dáng',
+    title: 'Ăn Sạch & Giữ Dáng',
     desc: 'Cân bằng dinh dưỡng, giàu đạm thực vật, ít tinh bột xấu',
   },
   {

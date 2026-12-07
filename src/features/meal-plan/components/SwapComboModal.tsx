@@ -347,7 +347,11 @@ export default function SwapComboModal({
                         )}
                         {combo.type && (
                           <span className="rounded-md border border-line bg-paper px-2 py-0.5 text-xs font-medium text-ink-muted">
-                            {combo.type}
+                            {combo.type.toUpperCase() === 'BULK'
+                              ? 'Gói Gia Đình'
+                              : combo.type.toLowerCase().includes('eat clean')
+                                ? 'Rau Trộn Ăn Sạch'
+                                : combo.type}
                           </span>
                         )}
                       </div>

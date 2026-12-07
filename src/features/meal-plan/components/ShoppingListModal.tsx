@@ -236,7 +236,7 @@ export default function ShoppingListModal({ isOpen, onClose, planId }: ShoppingL
                 </div>
                 {Object.keys(groupedByShop).length <= 2 ? (
                   <span className="rounded-full bg-leaf-600 px-3 py-0.5 text-xs font-bold text-white">
-                    Gom gọn 1–2 kiện · Tiết kiệm phí ship
+                    Gom gọn 1–2 kiện · Tiết kiệm phí giao hàng
                   </span>
                 ) : (
                   <span className="text-xs text-ink-muted">

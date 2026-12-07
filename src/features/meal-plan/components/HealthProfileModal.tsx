@@ -501,9 +501,9 @@ export default function HealthProfileModal({ isOpen, onClose }: HealthProfileMod
                     <span className="font-semibold text-ink-muted">Chế độ ăn đề xuất:</span>
                     <span className="rounded-md border border-leaf-200 bg-white px-2.5 py-0.5 font-bold text-leaf-800">
                       {extractedDiff.dietPreference === 'VEGETARIAN'
-                        ? 'Ăn Chay (Vegetarian)'
+                        ? 'Ăn Chay'
                         : extractedDiff.dietPreference === 'VEGAN'
-                          ? 'Thuần Chay (Vegan)'
+                          ? 'Thuần Chay'
                           : extractedDiff.dietPreference === 'NON_VEGETARIAN'
                             ? 'Bình Thường'
                             : extractedDiff.dietPreference}

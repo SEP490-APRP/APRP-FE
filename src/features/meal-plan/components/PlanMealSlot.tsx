@@ -354,7 +354,7 @@ export default function PlanMealSlot({
                           </span>
                           {(item.calories || 0) > 0 ? (
                             <span className="font-semibold text-soil-600">
-                              {Math.round(item.calories || 0)} kcal
+                              {Math.round(item.calories || 0)} calo
                             </span>
                           ) : null}
                         </div>
