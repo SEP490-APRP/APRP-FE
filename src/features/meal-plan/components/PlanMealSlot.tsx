@@ -34,37 +34,34 @@ interface PlanMealSlotProps {
   onOpenAdd?: (mealId: number, mealType?: MealType) => void
 }
 
+// Đồng nhất bảng màu Đất – Lá – Nắng của CapNong, loại bỏ indigo/purple lạc tông
 const MEAL_CONFIG: Record<
   MealType,
-  { label: string; icon: typeof Sun; bg: string; text: string; border: string }
+  { label: string; icon: typeof Sun; bg: string; text: string }
 > = {
   BREAKFAST: {
     label: 'Bữa Sáng',
     icon: Sunrise,
-    bg: 'bg-amber-50',
-    text: 'text-amber-700',
-    border: 'border-amber-200',
+    bg: 'bg-sun-100',
+    text: 'text-soil-700',
   },
   LUNCH: {
     label: 'Bữa Trưa',
     icon: Sun,
-    bg: 'bg-emerald-50',
-    text: 'text-emerald-700',
-    border: 'border-emerald-200',
+    bg: 'bg-leaf-100',
+    text: 'text-leaf-700',
   },
   DINNER: {
     label: 'Bữa Tối',
     icon: Moon,
-    bg: 'bg-indigo-50',
-    text: 'text-indigo-700',
-    border: 'border-indigo-200',
+    bg: 'bg-soil-100',
+    text: 'text-soil-800',
   },
   SNACK: {
     label: 'Bữa Phụ',
     icon: Coffee,
-    bg: 'bg-purple-50',
-    text: 'text-purple-700',
-    border: 'border-purple-200',
+    bg: 'bg-paper-warm',
+    text: 'text-soil-700',
   },
 }
 
@@ -90,24 +87,31 @@ export default function PlanMealSlot({
 
   const handleToggle = async () => {
     if (isReadOnly || planStatus === 'ARCHIVED') {
-      useUiStore.getState().showToast('Thực đơn đã lưu trữ vào lịch sử, không thể chỉnh sửa trạng thái bữa ăn.')
+      useUiStore
+        .getState()
+        .showToast('Thực đơn đã lưu trữ vào lịch sử, không thể chỉnh sửa trạng thái bữa ăn.')
       return
     }
 
     if (!isConfirmed) {
-      useUiStore.getState().showToast(
-        '⚠️ Thực đơn đang ở trạng thái Nháp. Vui lòng bấm "Xác nhận thực đơn" ở phía trên để bắt đầu theo dõi và đánh dấu các bữa ăn hàng ngày!'
-      )
+      useUiStore
+        .getState()
+        .showToast(
+          'Thực đơn đang ở trạng thái Nháp. Hãy bấm "Xác nhận thực đơn" ở phía trên để bắt đầu đánh dấu các bữa đã ăn!',
+        )
       return
     }
 
     try {
       await toggleCompleted.mutateAsync({ mealId: meal.id, completed: !meal.completed })
-      useUiStore.getState().showToast(
-        !meal.completed ? '✓ Đã đánh dấu bữa ăn: Đã ăn' : 'Đã chuyển bữa ăn sang: Chưa ăn'
-      )
+      useUiStore
+        .getState()
+        .showToast(
+          !meal.completed ? 'Đã đánh dấu bữa ăn: Đã ăn' : 'Đã chuyển bữa ăn sang: Chưa ăn',
+        )
     } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || 'Không thể cập nhật trạng thái bữa ăn'
+      const msg =
+        err?.response?.data?.message || err?.message || 'Không thể cập nhật trạng thái bữa ăn'
       useUiStore.getState().showToast(msg)
     }
   }
@@ -118,10 +122,10 @@ export default function PlanMealSlot({
       return
     }
     setIsRegenerating(true)
-    useUiStore.getState().showToast('AI đang phân tích và tìm combo phù hợp thay thế...')
+    useUiStore.getState().showToast('AI đang tìm combo thay thế phù hợp...')
     try {
       await regenerateMeal.mutateAsync(meal.id)
-      useUiStore.getState().showToast('✓ Đã đổi món bằng gợi ý AI mới!')
+      useUiStore.getState().showToast('Đã đổi món bằng gợi ý AI mới!')
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.message || 'Có lỗi khi AI đổi món'
       useUiStore.getState().showToast(msg)
@@ -145,7 +149,12 @@ export default function PlanMealSlot({
 
   const handleRemoveItem = async (itemId: number) => {
     if (isReadOnly || planStatus === 'ARCHIVED') return
-    if (await globalShowConfirm('Xóa món này?', 'Món sẽ được bỏ khỏi bữa ăn.', { danger: true, confirmText: 'Xóa món' })) {
+    if (
+      await globalShowConfirm('Xóa món này?', 'Món sẽ được bỏ khỏi bữa ăn.', {
+        danger: true,
+        confirmText: 'Xóa món',
+      })
+    ) {
       try {
         await removeItem.mutateAsync({ mealId: meal.id, itemId })
         useUiStore.getState().showToast('Đã xóa món khỏi bữa ăn.')
@@ -157,33 +166,34 @@ export default function PlanMealSlot({
 
   return (
     <div
-      className={`group relative flex flex-col rounded-2xl border transition-all duration-200 ${
+      className={`group relative flex flex-col rounded-card border transition-all duration-200 ${
         meal.completed
-          ? 'border-emerald-200/80 bg-emerald-50/20 shadow-2xs'
-          : 'border-slate-200/80 bg-white hover:border-emerald-300 hover:shadow-xs'
+          ? 'border-leaf-200 bg-leaf-50/40 shadow-xs'
+          : 'border-line bg-white shadow-card hover:border-leaf-500/40'
       }`}
     >
       {/* Header Slot */}
-      <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-        <div className="flex items-center gap-2">
-          <div className={`flex h-7 w-7 items-center justify-center rounded-lg ${config.bg} ${config.text}`}>
+      <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
+        <div className="flex items-center gap-2.5">
+          <div className={`flex h-8 w-8 items-center justify-center rounded-xl ${config.bg} ${config.text}`}>
             <Icon size={16} />
           </div>
-          <span className="text-sm font-semibold text-slate-800">{config.label}</span>
+          <span className="text-sm font-bold text-ink">{config.label}</span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {/* Nút sinh lại bằng AI */}
           {!isReadOnly && planStatus !== 'ARCHIVED' && (
             <button
+              type="button"
               onClick={handleRegenerate}
               disabled={isRegenerating || regenerateMeal.isPending}
-              className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:bg-emerald-50 hover:text-emerald-700 transition"
+              className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-ink-muted transition hover:bg-leaf-50 hover:text-leaf-700"
               title="Sinh lại món ăn khác phù hợp dị ứng/sở thích"
             >
               <RefreshCw
                 size={13}
-                className={isRegenerating || regenerateMeal.isPending ? 'animate-spin text-emerald-600' : ''}
+                className={isRegenerating || regenerateMeal.isPending ? 'animate-spin text-leaf-600' : ''}
               />
               <span className="hidden sm:inline">Đổi gợi ý AI</span>
             </button>
@@ -191,36 +201,37 @@ export default function PlanMealSlot({
 
           {/* Nút Đã ăn / Chưa ăn / Chưa kích hoạt */}
           <button
+            type="button"
             onClick={handleToggle}
             disabled={toggleCompleted.isPending}
-            className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition ${
+            className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
               !isConfirmed
-                ? 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'
+                ? 'border border-sun-500/40 bg-sun-100/70 text-soil-800 hover:bg-sun-100'
                 : meal.completed
-                ? 'bg-emerald-100 text-emerald-800'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  ? 'bg-leaf-100 text-leaf-800'
+                  : 'border border-line bg-paper text-ink-muted hover:bg-paper-warm hover:text-ink'
             }`}
             title={
               !isConfirmed
-                ? 'Thực đơn chưa xác nhận: Bấm để xem hướng dẫn kích hoạt'
+                ? 'Thực đơn chưa xác nhận: bấm để xem hướng dẫn kích hoạt'
                 : meal.completed
-                ? 'Bấm để chuyển về Chưa ăn'
-                : 'Bấm để đánh dấu Đã ăn'
+                  ? 'Bấm để chuyển về Chưa ăn'
+                  : 'Bấm để đánh dấu Đã ăn'
             }
           >
             {!isConfirmed ? (
               <>
-                <Lock size={12} className="text-amber-600" />
-                <span>Chưa kích hoạt</span>
+                <Lock size={12} className="text-soil-700" />
+                <span>Bản nháp</span>
               </>
             ) : meal.completed ? (
               <>
-                <CheckCircle2 size={14} className="text-emerald-600 fill-emerald-600" />
+                <CheckCircle2 size={14} className="text-leaf-700" />
                 <span>Đã ăn</span>
               </>
             ) : (
               <>
-                <Circle size={14} className="text-slate-400" />
+                <Circle size={14} className="text-ink-subtle" />
                 <span>Chưa ăn</span>
               </>
             )}
@@ -229,199 +240,225 @@ export default function PlanMealSlot({
       </div>
 
       {/* Danh sách Combos trong bữa */}
-      <div className="flex-1 p-3 space-y-2.5">
-        {meal.planMealItems && meal.planMealItems.length > 0 ? (
-          meal.planMealItems.map((item) => {
-            const isOutOfStock = item.inStock === false || (item.remainingStock !== undefined && item.remainingStock <= 0) || (item.combo?.remainingStock !== undefined && item.combo.remainingStock <= 0)
-            return (
-              <div
-                key={item.id}
-                className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border p-2.5 transition ${
-                  meal.completed
-                    ? 'border-slate-100 bg-white/40 opacity-75 line-through'
-                    : isOutOfStock
-                    ? 'border-rose-300 bg-rose-50/50 shadow-xs'
-                    : 'border-slate-100 bg-slate-50/60 hover:bg-slate-50'
-                }`}
-              >
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  {/* Thumbnail */}
-                  <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-slate-100 border border-slate-200/60">
-                    {(item.imageUrl || item.combo?.imageUrl) ? (
-                      <img
-                        src={item.imageUrl || item.combo?.imageUrl}
-                        alt={item.comboName || item.combo?.comboName || 'Combo'}
-                        className="h-full w-full object-cover"
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-slate-400">
-                        <Sun size={20} />
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Combo Info */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="truncate text-sm font-semibold text-slate-800">
-                        {item.comboName || item.combo?.comboName || 'Combo dinh dưỡng'}
-                      </span>
-                      {isOutOfStock ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700 border border-rose-200">
-                          <AlertTriangle size={10} className="text-rose-600" /> Hết hàng tại vườn
-                        </span>
-                      ) : item.isAiSuggested && !item.userOverride ? (
-                        <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-50 px-1.5 py-0.2 text-[10px] font-semibold text-emerald-700">
-                          <Sparkles size={10} /> AI
-                        </span>
-                      ) : null}
-                    </div>
-
-                    {/* Region Badge & Combo Type */}
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                      {(item.regionDisplayName || item.region || item.combo?.regionDisplayName || item.combo?.region) && (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-900 border border-amber-200/80 shadow-2xs">
-                          {item.regionDisplayName || item.combo?.regionDisplayName || item.region || item.combo?.region}
-                        </span>
-                      )}
-                      {(item.comboType || item.combo?.type) && (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800 border border-sky-200/80 shadow-2xs">
-                          🏷️ {item.comboType || item.combo?.type}
-                        </span>
+      <div className="flex-1 space-y-3 p-3.5">
+        {meal.planMealItems && meal.planMealItems.length > 0
+          ? meal.planMealItems.map((item) => {
+              const maxStock = item.remainingStock ?? item.combo?.remainingStock
+              const isOutOfStock =
+                maxStock !== undefined ? maxStock <= 0 : item.inStock === false
+              const hasPartialStock =
+                !isOutOfStock && item.inStock === false && maxStock !== undefined && maxStock > 0
+              const reachedStockLimit =
+                isOutOfStock || (maxStock !== undefined && item.quantity >= maxStock)
+              return (
+                <div
+                  key={item.id}
+                  className={`flex flex-col justify-between gap-3 rounded-xl border p-3 transition ${
+                    meal.completed
+                      ? 'border-line bg-white/60 opacity-75'
+                      : isOutOfStock
+                        ? 'border-sale/40 bg-sale-soft/60'
+                        : hasPartialStock
+                          ? 'border-sun-500/45 bg-sun-100/40'
+                          : 'border-line bg-paper hover:bg-paper-warm/70'
+                  }`}
+                >
+                  <div className="flex min-w-0 items-start gap-3">
+                    {/* Thumbnail */}
+                    <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-line bg-paper-warm">
+                      {item.imageUrl || item.combo?.imageUrl ? (
+                        <img
+                          src={item.imageUrl || item.combo?.imageUrl}
+                          alt={item.comboName || item.combo?.comboName || 'Combo'}
+                          className="h-full w-full object-cover"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-ink-subtle">
+                          <Sun size={20} />
+                        </div>
                       )}
                     </div>
 
-                    {/* AI Explainability Reason Tag & Farm Info */}
-                    <div className="mt-1 flex flex-wrap items-center gap-2">
-                      {item.aiReasonTag && (
+                    {/* Combo Info */}
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span
-                          className="inline-flex items-center gap-1 rounded-md bg-emerald-50/80 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800 border border-emerald-200/60"
-                          title={item.aiDescription || 'Lý do gợi ý từ AI'}
+                          className={`truncate text-sm font-bold text-ink ${
+                            meal.completed ? 'line-through' : ''
+                          }`}
                         >
-                          <span>{item.aiReasonTag}</span>
+                          {item.comboName || item.combo?.comboName || 'Combo dinh dưỡng'}
                         </span>
-                      )}
-                      {item.combo?.shopName && (
-                        <span className="text-[11px] text-slate-500 font-medium">
-                          🏡 {item.combo.shopName}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Chef's Cooking Pairing Suggestion (Nguyên liệu kèm ngoài sàn) */}
-                    {(item.cookingSuggestion || item.combo?.cookingSuggestion) && (
-                      <div className="mt-1.5 rounded-lg bg-orange-50/80 border border-orange-200/70 px-2 py-1.5 text-[11px] text-slate-700 leading-relaxed">
-                        <span className="font-bold text-orange-900">💡 Gợi ý nấu kèm: </span>
-                        <span>{item.cookingSuggestion || item.combo?.cookingSuggestion}</span>
+                        {isOutOfStock ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-sale/30 bg-sale-soft px-2 py-0.5 text-xs font-bold text-sale">
+                            <AlertTriangle size={11} /> Hết hàng
+                          </span>
+                        ) : hasPartialStock ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-sun-500/40 bg-sun-100 px-2 py-0.5 text-xs font-bold text-soil-800">
+                            <AlertTriangle size={11} /> Chỉ còn {maxStock}/{item.quantity} suất
+                          </span>
+                        ) : item.isAiSuggested && !item.userOverride ? (
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-leaf-100 px-2 py-0.5 text-xs font-bold text-leaf-700">
+                            <Sparkles size={11} /> AI
+                          </span>
+                        ) : null}
                       </div>
-                    )}
 
-                    <div className="mt-1 flex items-center gap-3 text-xs text-slate-500">
-                      <span className="font-semibold text-emerald-700">
-                        {(item.unitPriceSnapshot || 0).toLocaleString('vi-VN')}đ
-                      </span>
-                      {(item.calories || 0) > 0 ? (
-                        <span className="text-amber-600 font-medium">
-                          🔥 {item.calories} kcal
-                        </span>
-                      ) : null}
+                      {/* Gọn tối đa 2 dòng meta: Vùng miền / Loại / Lý do AI / Nhà vườn */}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {(item.regionDisplayName ||
+                          item.region ||
+                          item.combo?.regionDisplayName ||
+                          item.combo?.region) && (
+                          <span className="inline-flex items-center rounded-md border border-soil-100 bg-soil-50 px-2 py-0.5 text-xs font-semibold text-soil-700">
+                            {item.regionDisplayName ||
+                              item.combo?.regionDisplayName ||
+                              item.region ||
+                              item.combo?.region}
+                          </span>
+                        )}
+                        {(item.comboType || item.combo?.type) && (
+                          <span className="inline-flex items-center rounded-md border border-line bg-white px-2 py-0.5 text-xs font-medium text-ink-muted">
+                            {item.comboType || item.combo?.type}
+                          </span>
+                        )}
+                        {item.aiReasonTag && (
+                          <span
+                            className="inline-flex items-center rounded-md border border-leaf-200 bg-leaf-50 px-2 py-0.5 text-xs font-semibold text-leaf-700"
+                            title={item.aiDescription || 'Lý do gợi ý từ AI'}
+                          >
+                            {item.aiReasonTag}
+                          </span>
+                        )}
+                      </div>
+
+                      {item.combo?.shopName && (
+                        <div className="text-xs font-medium text-ink-muted">
+                          Nhà vườn: {item.combo.shopName}
+                        </div>
+                      )}
+
+                      {/* Gợi ý nấu kèm */}
+                      {(item.cookingSuggestion || item.combo?.cookingSuggestion) && (
+                        <div className="rounded-lg border border-soil-100 bg-soil-50/70 px-2.5 py-1.5 text-xs leading-relaxed text-ink">
+                          <span className="font-bold text-soil-700">Gợi ý nấu kèm: </span>
+                          <span>{item.cookingSuggestion || item.combo?.cookingSuggestion}</span>
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                        <div className="flex items-center gap-3 text-xs">
+                          <span className="text-sm font-bold text-leaf-700">
+                            {(item.unitPriceSnapshot || 0).toLocaleString('vi-VN')}đ
+                          </span>
+                          {(item.calories || 0) > 0 ? (
+                            <span className="font-semibold text-soil-600">
+                              {Math.round(item.calories || 0)} kcal
+                            </span>
+                          ) : null}
+                        </div>
+
+                        {/* Thao tác: Đổi món, Số lượng, Xóa */}
+                        {!isReadOnly && planStatus !== 'ARCHIVED' && (
+                          <div className="flex items-center gap-1.5">
+                            {isOutOfStock && onOpenSwap && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenSwap(meal.id, item.id, meal.mealType)}
+                                className="flex items-center gap-1 rounded-lg bg-sale px-2.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#b71c1c]"
+                                title="Combo này đã hết hàng. Bấm để đổi sang combo tương tự còn hàng"
+                              >
+                                <ArrowLeftRight size={12} />
+                                <span>Đổi món</span>
+                              </button>
+                            )}
+
+                            <div className="flex items-center rounded-lg border border-line bg-white">
+                              <button
+                                type="button"
+                                disabled={item.quantity <= 1 || updateQuantity.isPending}
+                                onClick={() => handleUpdateQty(item.id, item.quantity - 1)}
+                                aria-label="Giảm số lượng"
+                                className="p-1.5 text-ink-muted hover:text-ink disabled:opacity-40"
+                              >
+                                <Minus size={12} />
+                              </button>
+                              <span className="min-w-[24px] text-center text-xs font-bold text-ink">
+                                {item.quantity}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={updateQuantity.isPending || reachedStockLimit}
+                                onClick={() => handleUpdateQty(item.id, item.quantity + 1)}
+                                aria-label="Tăng số lượng"
+                                title={
+                                  reachedStockLimit && maxStock !== undefined
+                                    ? `Kho hiện chỉ còn tối đa ${maxStock} suất`
+                                    : 'Tăng số lượng'
+                                }
+                                className="p-1.5 text-ink-muted hover:text-ink disabled:opacity-40"
+                              >
+                                <Plus size={12} />
+                              </button>
+                            </div>
+
+                            {!isOutOfStock && onOpenSwap && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenSwap(meal.id, item.id, meal.mealType)}
+                                className="rounded-lg p-1.5 text-ink-muted transition hover:bg-leaf-50 hover:text-leaf-700"
+                                title="Chọn combo khác cho bữa này"
+                              >
+                                <ArrowLeftRight size={14} />
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              disabled={removeItem.isPending}
+                              onClick={() => handleRemoveItem(item.id)}
+                              className="rounded-lg p-1.5 text-ink-muted transition hover:bg-sale-soft hover:text-sale"
+                              title="Xóa combo"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
+              )
+            })
+          : null}
 
-                {/* Thao tác: Đổi món khẩn cấp nếu hết hàng, Số lượng, Đổi, Xóa */}
-                {!isReadOnly && planStatus !== 'ARCHIVED' && (
-                  <div className="flex items-center gap-1.5 self-end sm:self-center shrink-0">
-                    {/* Nút hành động nhanh: Đổi sang món tương tự còn hàng nếu combo hết hàng */}
-                    {isOutOfStock && onOpenSwap && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenSwap(meal.id, item.id, meal.mealType)}
-                        className="flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-rose-700 transition"
-                        title="Combo này đã hết hàng tại nhà vườn. Bấm để đổi sang combo tương tự còn hàng"
-                      >
-                        <ArrowLeftRight size={12} />
-                        <span>Đổi món còn hàng</span>
-                      </button>
-                    )}
-
-                    {/* Stepper số lượng */}
-                    <div className="flex items-center rounded-lg border border-slate-200 bg-white shadow-2xs">
-                      <button
-                        type="button"
-                        disabled={item.quantity <= 1 || updateQuantity.isPending}
-                        onClick={() => handleUpdateQty(item.id, item.quantity - 1)}
-                        className="p-1 text-slate-500 hover:text-slate-800 disabled:opacity-40"
-                      >
-                        <Minus size={12} />
-                      </button>
-                      <span className="px-1.5 text-xs font-bold text-slate-800">
-                        {item.quantity}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={updateQuantity.isPending}
-                        onClick={() => handleUpdateQty(item.id, item.quantity + 1)}
-                        className="p-1 text-slate-500 hover:text-slate-800"
-                      >
-                        <Plus size={12} />
-                      </button>
-                    </div>
-
-                    {/* Nút Đổi món bình thường */}
-                    {!isOutOfStock && onOpenSwap && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenSwap(meal.id, item.id, meal.mealType)}
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
-                        title="Chọn combo khác cho bữa này"
-                      >
-                        <ArrowLeftRight size={14} />
-                      </button>
-                    )}
-
-                    {/* Nút Xóa món */}
-                    <button
-                      type="button"
-                      disabled={removeItem.isPending}
-                      onClick={() => handleRemoveItem(item.id)}
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
-                      title="Xóa combo"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                )}
-              </div>
-            )
-          })
-        ) : null}
-
-        {/* Nút thêm combo khi bữa ăn đã có món hoặc chưa có món */}
-        {!isReadOnly && planStatus !== 'ARCHIVED' && onOpenAdd && (
-          meal.planMealItems && meal.planMealItems.length > 0 ? (
+        {/* Nút thêm combo (đã xóa dấu cộng lặp) */}
+        {!isReadOnly &&
+          planStatus !== 'ARCHIVED' &&
+          onOpenAdd &&
+          (meal.planMealItems && meal.planMealItems.length > 0 ? (
             <button
               type="button"
               onClick={() => onOpenAdd(meal.id, meal.mealType)}
-              className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-emerald-300/80 bg-emerald-50/40 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100/70 hover:border-emerald-400 transition"
+              className="flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-leaf-500/60 bg-leaf-50/50 py-2 text-xs font-bold text-leaf-700 transition hover:border-leaf-600 hover:bg-leaf-100/70"
             >
-              <Plus size={13} />
-              <span>+ Thêm combo vào bữa này</span>
+              <Plus size={14} />
+              <span>Thêm combo vào bữa này</span>
             </button>
           ) : (
-            <div className="flex flex-col items-center justify-center py-6 text-center text-slate-400">
+            <div className="flex flex-col items-center justify-center py-6 text-center text-ink-muted">
               <span className="text-xs">Chưa có món ăn trong bữa này</span>
               <button
                 type="button"
                 onClick={() => onOpenAdd(meal.id, meal.mealType)}
-                className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline"
+                className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-leaf-700 hover:underline"
               >
-                <Plus size={13} /> Thêm món
+                <Plus size={14} />
+                <span>Thêm món</span>
               </button>
             </div>
-          )
-        )}
+          ))}
       </div>
     </div>
   )

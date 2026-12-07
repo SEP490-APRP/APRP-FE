@@ -130,6 +130,7 @@ export function useRegenerateMeal(planId: number) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: MEAL_PLAN_KEYS.detail(planId) })
       queryClient.invalidateQueries({ queryKey: MEAL_PLAN_KEYS.shoppingList(planId) })
+      queryClient.invalidateQueries({ queryKey: MEAL_PLAN_KEYS.lists() })
     },
   })
 }
@@ -150,6 +151,7 @@ export function useReplaceMealItem(planId: number) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: MEAL_PLAN_KEYS.detail(planId) })
       queryClient.invalidateQueries({ queryKey: MEAL_PLAN_KEYS.shoppingList(planId) })
+      queryClient.invalidateQueries({ queryKey: MEAL_PLAN_KEYS.lists() })
     },
   })
 }
@@ -168,6 +170,7 @@ export function useAddMealItem(planId: number) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: MEAL_PLAN_KEYS.detail(planId) })
       queryClient.invalidateQueries({ queryKey: MEAL_PLAN_KEYS.shoppingList(planId) })
+      queryClient.invalidateQueries({ queryKey: MEAL_PLAN_KEYS.lists() })
     },
   })
 }
@@ -188,6 +191,7 @@ export function useUpdateMealItemQuantity(planId: number) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: MEAL_PLAN_KEYS.detail(planId) })
       queryClient.invalidateQueries({ queryKey: MEAL_PLAN_KEYS.shoppingList(planId) })
+      queryClient.invalidateQueries({ queryKey: MEAL_PLAN_KEYS.lists() })
     },
   })
 }
@@ -201,6 +205,7 @@ export function useRemoveMealItem(planId: number) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: MEAL_PLAN_KEYS.detail(planId) })
       queryClient.invalidateQueries({ queryKey: MEAL_PLAN_KEYS.shoppingList(planId) })
+      queryClient.invalidateQueries({ queryKey: MEAL_PLAN_KEYS.lists() })
     },
   })
 }
@@ -270,6 +275,7 @@ export function useCopilotApply(planId: number) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: MEAL_PLAN_KEYS.detail(planId) })
       queryClient.invalidateQueries({ queryKey: MEAL_PLAN_KEYS.shoppingList(planId) })
+      queryClient.invalidateQueries({ queryKey: MEAL_PLAN_KEYS.lists() })
     },
   })
 }

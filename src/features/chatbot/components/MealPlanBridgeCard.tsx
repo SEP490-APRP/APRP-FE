@@ -40,19 +40,17 @@ export const MealPlanBridgeCard: React.FC<MealPlanBridgeCardProps> = ({ bridge }
   }
 
   return (
-    <div className="mt-3 p-3 sm:p-4 rounded-2xl bg-gradient-to-br from-[#f8faf6] via-[#f1f6ed] to-[#e8f1e2] border border-[#d2e0cb] shadow-xs space-y-3.5">
+    <div className="mt-3 space-y-3.5 rounded-2xl border border-leaf-200 bg-leaf-50/70 p-3 shadow-xs sm:p-4">
       {/* 1. Header Card */}
-      <div className="flex items-start justify-between border-b border-[#cfe0c7] pb-2.5">
+      <div className="flex items-start justify-between border-b border-leaf-200 pb-2.5">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-[#326318] text-white shadow-2xs flex-shrink-0">
-            <HeartPulse className="w-4 h-4" />
+          <div className="flex-shrink-0 rounded-xl bg-leaf-600 p-2 text-white shadow-2xs">
+            <HeartPulse className="h-4 w-4" />
           </div>
           <div>
-            <h4 className="text-xs sm:text-sm font-bold text-[#1c2216] leading-snug">
-              {title}
-            </h4>
-            <span className="text-[10px] text-[#326318] font-semibold flex items-center gap-1 mt-0.5">
-              <Sparkles className="w-3 h-3 text-[#ffba41]" />
+            <h4 className="text-xs font-bold leading-snug text-ink sm:text-sm">{title}</h4>
+            <span className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-leaf-700">
+              <Sparkles className="h-3 w-3 text-sun-500" />
               Trợ lý dinh dưỡng AI CapNong
             </span>
           </div>
@@ -61,33 +59,31 @@ export const MealPlanBridgeCard: React.FC<MealPlanBridgeCardProps> = ({ bridge }
 
       {/* 2. Lời khuyên dinh dưỡng & Giải thích y khoa */}
       {advice && (
-        <div className="p-3 rounded-xl bg-white/95 border border-[#d8e4d2] space-y-1.5 shadow-2xs">
-          <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#326318]">
-            <Lightbulb className="w-3.5 h-3.5 text-[#ffba41]" />
+        <div className="space-y-1.5 rounded-xl border border-line bg-white p-3 shadow-2xs">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-leaf-700">
+            <Lightbulb className="h-3.5 w-3.5 text-soil-600" />
             <span>Lời Khuyên Dinh Dưỡng & Cơ Chế Sức Khỏe:</span>
           </div>
-          <p className="text-xs text-[#2d3824] leading-relaxed whitespace-pre-line">
-            {advice}
-          </p>
+          <p className="whitespace-pre-line text-xs leading-relaxed text-ink">{advice}</p>
         </div>
       )}
 
-      <p className="text-[11px] text-ink-muted leading-relaxed">
+      <p className="text-xs leading-relaxed text-ink-muted">
         Nội dung chỉ mang tính tham khảo, không thay thế tư vấn y khoa. Nếu bạn đang điều trị bệnh, hãy hỏi ý kiến bác sĩ trước khi thay đổi chế độ ăn.
       </p>
 
       {/* 3. Gợi ý thực đơn mẫu trong ngày */}
       {sampleMeals.length > 0 && (
         <div className="space-y-1.5">
-          <div className="text-[11px] font-bold text-[#1c2216] flex items-center gap-1.5">
-            <Utensils className="w-3.5 h-3.5 text-[#326318]" />
+          <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
+            <Utensils className="h-3.5 w-3.5 text-leaf-700" />
             <span>Gợi Ý Thực Đơn Mẫu Trong Ngày:</span>
           </div>
           <div className="space-y-1.5">
             {sampleMeals.map((meal, idx) => (
               <div
                 key={idx}
-                className="p-2 rounded-lg bg-white/90 border border-[#e2ebd9] text-xs text-[#2c3722] font-medium shadow-2xs leading-snug"
+                className="rounded-lg border border-line bg-white p-2 text-xs font-medium leading-snug text-ink shadow-2xs"
               >
                 {meal}
               </div>
@@ -100,18 +96,18 @@ export const MealPlanBridgeCard: React.FC<MealPlanBridgeCardProps> = ({ bridge }
       {(goodProduce.length > 0 || avoidProduce.length > 0) && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
           {goodProduce.length > 0 && (
-            <div className="p-2.5 rounded-xl bg-emerald-50/90 border border-emerald-200 space-y-1.5">
-              <div className="flex items-center gap-1 text-[11px] font-bold text-emerald-800">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+            <div className="p-2.5 rounded-xl bg-leaf-50 border border-leaf-200 space-y-1.5">
+              <div className="flex items-center gap-1 text-xs font-bold text-leaf-800">
+                <CheckCircle2 className="w-3.5 h-3.5 text-leaf-600" />
                 <span>Nông sản khuyên dùng:</span>
               </div>
               <div className="flex flex-wrap gap-1">
                 {goodProduce.map((g, idx) => (
                   <span
                     key={idx}
-                    className="px-2 py-0.5 rounded-md bg-white text-emerald-800 text-[10px] font-semibold border border-emerald-200 shadow-2xs"
+                    className="px-2 py-0.5 rounded-md bg-white text-leaf-800 text-xs font-semibold border border-leaf-200 shadow-2xs"
                   >
-                    🌱 {g}
+                    {g}
                   </span>
                 ))}
               </div>
@@ -119,18 +115,18 @@ export const MealPlanBridgeCard: React.FC<MealPlanBridgeCardProps> = ({ bridge }
           )}
 
           {avoidProduce.length > 0 && (
-            <div className="p-2.5 rounded-xl bg-rose-50/90 border border-rose-200 space-y-1.5">
-              <div className="flex items-center gap-1 text-[11px] font-bold text-rose-800">
-                <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
+            <div className="p-2.5 rounded-xl bg-sale-soft border border-sale/30 space-y-1.5">
+              <div className="flex items-center gap-1 text-xs font-bold text-sale">
+                <AlertTriangle className="w-3.5 h-3.5 text-sale" />
                 <span>Nông sản nên hạn chế:</span>
               </div>
               <div className="flex flex-wrap gap-1">
                 {avoidProduce.map((a, idx) => (
                   <span
                     key={idx}
-                    className="px-2 py-0.5 rounded-md bg-white text-rose-800 text-[10px] font-semibold border border-rose-200 shadow-2xs"
+                    className="px-2 py-0.5 rounded-md bg-white text-sale text-xs font-semibold border border-sale/25 shadow-2xs"
                   >
-                    ⚠️ {a}
+                    {a}
                   </span>
                 ))}
               </div>
@@ -142,49 +138,49 @@ export const MealPlanBridgeCard: React.FC<MealPlanBridgeCardProps> = ({ bridge }
       {/* 5. Gợi ý nông sản sạch có sẵn tại CapNong */}
       {products.length > 0 && (
         <div className="space-y-1.5">
-          <div className="text-[11px] font-bold text-[#1c2216] flex items-center gap-1.5">
-            <span>🛒 Nông sản sạch phù hợp đang có tại nhà vườn:</span>
+          <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
+            <span>Nông sản sạch phù hợp đang có tại nhà vườn:</span>
           </div>
           <div className="space-y-1.5">
             {products.map((item) => (
               <div
                 key={`${item.itemType}-${item.itemId}`}
                 onClick={(e) => handleViewDetail(e, item)}
-                className="flex items-center justify-between p-2 rounded-xl bg-white border border-[#e2ebd9] hover:border-[#326318] text-xs cursor-pointer transition-all shadow-2xs group"
+                className="group flex cursor-pointer items-center justify-between rounded-xl border border-line bg-white p-2 text-xs shadow-2xs transition-all hover:border-leaf-600"
               >
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex min-w-0 items-center gap-2.5">
                   {item.imageUrl ? (
                     <img
                       src={item.imageUrl}
                       alt={item.name}
-                      className="w-9 h-9 rounded-lg object-cover border border-[#e5e2da] flex-shrink-0 group-hover:scale-105 transition-transform"
+                      className="h-9 w-9 flex-shrink-0 rounded-lg border border-line object-cover transition-transform group-hover:scale-105"
                     />
                   ) : (
-                    <div className="w-9 h-9 rounded-lg bg-[#f0f4ec] flex items-center justify-center text-sm flex-shrink-0">
-                      🥬
+                    <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-leaf-50 text-leaf-700">
+                      <Utensils className="h-4 w-4" />
                     </div>
                   )}
                   <div className="min-w-0">
-                    <p className="font-semibold text-[#1c2216] truncate text-xs group-hover:text-[#326318] transition-colors">
+                    <p className="truncate text-xs font-semibold text-ink transition-colors group-hover:text-leaf-700">
                       {item.name}
                     </p>
-                    <div className="flex items-center gap-1 text-[11px]">
-                      <span className="text-[#d32f2f] font-bold">
+                    <div className="flex items-center gap-1 text-xs">
+                      <span className="font-bold text-sale">
                         {formatPrice(item.salePrice || item.price)}
                       </span>
-                      {item.unit && <span className="text-[#6b7563]">/ {item.unit}</span>}
+                      {item.unit && <span className="text-ink-muted">/ {item.unit}</span>}
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex shrink-0 items-center gap-1">
                   <button
                     type="button"
                     onClick={(e) => handleViewDetail(e, item)}
-                    className="py-1 px-2 rounded-md border border-[#326318]/30 hover:border-[#326318] hover:bg-[#326318]/10 text-[#326318] text-[10px] font-medium flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
+                    className="flex cursor-pointer items-center gap-0.5 whitespace-nowrap rounded-md border border-leaf-600/30 px-2 py-1 text-xs font-semibold text-leaf-700 hover:border-leaf-600 hover:bg-leaf-50"
                     title="Xem chi tiết nông sản"
                   >
-                    <Eye className="w-3 h-3" />
+                    <Eye className="h-3 w-3" />
                     <span>Chi tiết</span>
                   </button>
                   <button
@@ -194,10 +190,10 @@ export const MealPlanBridgeCard: React.FC<MealPlanBridgeCardProps> = ({ bridge }
                       selectOption(item, 1)
                     }}
                     disabled={isLoading}
-                    className="py-1 px-2 text-[10px] font-semibold text-white bg-[#326318] hover:bg-[#254b12] rounded-md transition-all flex items-center gap-1 cursor-pointer shrink-0 disabled:opacity-50 whitespace-nowrap shadow-2xs"
+                    className="flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md bg-leaf-600 px-2 py-1 text-xs font-semibold text-white shadow-2xs transition-all hover:bg-leaf-700 disabled:opacity-50"
                     title="Chọn mua vào giỏ"
                   >
-                    <ShoppingCart className="w-3 h-3" />
+                    <ShoppingCart className="h-3 w-3" />
                     <span>Chọn</span>
                   </button>
                 </div>
@@ -208,14 +204,14 @@ export const MealPlanBridgeCard: React.FC<MealPlanBridgeCardProps> = ({ bridge }
       )}
 
       {/* 6. Hộp gợi ý chuyển tiếp & Kêu gọi hành động (CTA Box) */}
-      <div className="p-3 rounded-xl bg-gradient-to-r from-emerald-100/70 via-teal-100/60 to-green-100/80 border border-emerald-300/80 space-y-2">
-        <p className="text-xs text-emerald-950 font-medium leading-relaxed">
+      <div className="p-3 rounded-xl bg-leaf-100/80 border border-leaf-200 space-y-2">
+        <p className="text-xs text-leaf-900 font-medium leading-relaxed">
           {ctaMessage}
         </p>
         <Link
           to={targetUrl}
           onClick={() => toggleOpen()}
-          className="w-full py-2.5 px-3 text-xs font-bold text-white bg-[#326318] hover:bg-[#244c11] active:scale-[0.99] rounded-xl shadow-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+          className="w-full py-2.5 px-3 text-xs font-bold text-white bg-leaf-600 hover:bg-leaf-700 active:scale-[0.99] rounded-xl shadow-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
         >
           <span>{actionLabel}</span>
           <ArrowRight className="w-3.5 h-3.5" />

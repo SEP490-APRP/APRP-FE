@@ -63,7 +63,7 @@ export const mealPlanService = {
 
   // Cập nhật tiêu đề & ngân sách
   async updatePlanHeader(id: number, request: PlanHeaderUpdateRequest): Promise<BuildPlanResponse> {
-    const res = await axiosInstance.patch(`/build-plans/${id}`, request)
+    const res = await axiosInstance.put(`/build-plans/${id}`, request)
     return unwrap<BuildPlanResponse>(res)
   },
 

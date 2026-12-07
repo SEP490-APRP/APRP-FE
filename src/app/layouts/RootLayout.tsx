@@ -34,6 +34,11 @@ export default function RootLayout() {
 
   const isSubAdmin =
     user?.role === 'admin' && (user.managedHubId != null || user.managedCampaignId != null)
+  const isMealPlanPage =
+    pathname.startsWith('/ke-hoach-an-uong') ||
+    pathname.startsWith('/meal-plan') ||
+    pathname.startsWith('/meal-planner') ||
+    pathname.startsWith('/thuc-don')
 
   // 0. Kết nối WebSocket Notification và tải thông báo ban đầu
   useEffect(() => {
@@ -101,8 +106,8 @@ export default function RootLayout() {
       <Suspense fallback={<PageLoading />}>
         <Outlet />
       </Suspense>
-      {/* Trợ lý AI Copilot xuất hiện trên các phân hệ có quyền (ẩn với nhân sự vận hành Hub / Chiến dịch để không che nút thao tác trên mobile) */}
-      {!isSubAdmin && <ChatbotFloatingWidget />}
+      {/* Trợ lý AI Copilot xuất hiện trên các phân hệ có quyền (ẩn với Sub-Admin và trang Thực đơn AI vốn có AI Đồng Hành chuyên biệt) */}
+      {!isSubAdmin && !isMealPlanPage && <ChatbotFloatingWidget />}
     </div>
   )
 }

@@ -5,12 +5,8 @@ import {
   Send,
   Bot,
   User,
-  ArrowRight,
   CheckCircle2,
   Clock,
-  ShieldAlert,
-  Flame,
-  Store,
   RefreshCw,
   Lightbulb,
 } from 'lucide-react'
@@ -41,13 +37,12 @@ interface MessageItem {
 
 function FormattedMessage({ content, isUser }: { content: string; isUser: boolean }) {
   if (isUser) {
-    return <div className="whitespace-pre-line">{content}</div>
+    return <div className="whitespace-pre-line text-sm">{content}</div>
   }
 
   const lines = content.split('\n')
 
   const parseInline = (text: string) => {
-    // Tách các đoạn in đậm **text**
     const parts = text.split(/(\*\*[^*]+\*\*)/g)
     return parts.map((part, i) => {
       if (part.startsWith('**') && part.endsWith('**') && part.length >= 4) {
@@ -55,7 +50,7 @@ function FormattedMessage({ content, isUser }: { content: string; isUser: boolea
         return (
           <strong
             key={i}
-            className="font-bold text-emerald-950 bg-emerald-100/70 px-1.5 py-0.5 rounded-md border border-emerald-200/60"
+            className="rounded-md border border-leaf-200 bg-leaf-50 px-1.5 py-0.5 font-bold text-leaf-900"
           >
             {inner}
           </strong>
@@ -66,26 +61,25 @@ function FormattedMessage({ content, isUser }: { content: string; isUser: boolea
   }
 
   return (
-    <div className="space-y-1.5 leading-relaxed text-xs">
+    <div className="space-y-1.5 text-sm leading-relaxed">
       {lines.map((line, idx) => {
         const trimmed = line.trim()
         if (!trimmed) {
           return <div key={idx} className="h-1" />
         }
 
-        // Dòng dạng danh sách gạch đầu dòng
         if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
           const bulletText = trimmed.slice(2)
           return (
-            <div key={idx} className="flex items-start gap-1.5 pl-1 text-slate-700">
-              <span className="text-emerald-600 font-bold mt-0.5">•</span>
+            <div key={idx} className="flex items-start gap-1.5 pl-1 text-ink">
+              <span className="mt-0.5 font-bold text-leaf-700">•</span>
               <div className="flex-1">{parseInline(bulletText)}</div>
             </div>
           )
         }
 
         return (
-          <div key={idx} className="text-slate-800">
+          <div key={idx} className="text-ink">
             {parseInline(line)}
           </div>
         )
@@ -102,12 +96,12 @@ export default function PlanAiCopilotDrawer({
   const [inputMessage, setInputMessage] = useState('')
   const [messages, setMessages] = useState<MessageItem[]>([])
   const [quickChips, setQuickChips] = useState<string[]>([])
+  const lastPlanIdRef = useRef<number | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   const copilotChatMutation = useCopilotChat(plan?.planId || 0)
   const copilotApplyMutation = useCopilotApply(plan?.planId || 0)
 
-  // Scroll xuống tin nhắn cuối
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }
@@ -118,25 +112,34 @@ export default function PlanAiCopilotDrawer({
     }
   }, [messages, isOpen])
 
-  // Khởi tạo tin nhắn chào mừng & phân tích khi mở drawer lần đầu
+  // Reset hội thoại mỗi khi người dùng chuyển sang xem thực đơn khác
+  useEffect(() => {
+    if (plan?.planId && lastPlanIdRef.current !== plan.planId) {
+      lastPlanIdRef.current = plan.planId
+      setMessages([])
+      setInputMessage('')
+    }
+  }, [plan?.planId])
+
+  // Khởi tạo tin nhắn chào mừng khi mở drawer
   useEffect(() => {
     if (isOpen && plan && messages.length === 0) {
       const isDraft = plan.status === 'AI_DRAFT' || plan.status === 'DRAFT'
       const isConfirmed = plan.status === 'CONFIRMED'
 
-      let welcomeText = `Xin chào! Tôi là **Trợ Lý Dinh Dưỡng AI** đồng hành cùng bạn.\n\n`
+      let welcomeText = `Xin chào! Tôi là **AI Đồng Hành Thực Đơn** của CapNong.\n\n`
       if (isDraft) {
-        welcomeText += `Thực đơn **${plan.planName}** (${plan.numberOfDays} ngày, ${plan.numberOfPeople} người) đang ở chế độ **Bản nháp AI**.\n\n`
-        welcomeText += `Tôi đã tối ưu hóa mâm cơm từ kho combo giải cứu, loại trừ 100% chất gây dị ứng và ưu tiên các nguyên liệu nhẹ bụng. Bạn có thể hỏi tôi lý do chọn món, hoặc ra lệnh đổi combo theo ý muốn!`
+        welcomeText += `Thực đơn **${plan.planName}** (${plan.numberOfDays} ngày · ${plan.numberOfPeople} người) đang ở chế độ **Bản nháp AI**.\n\n`
+        welcomeText += `Bạn có thể hỏi tôi lý do chọn món, cân đối chi phí, hoặc yêu cầu đổi combo trực tiếp ngay tại đây!`
       } else if (isConfirmed) {
-        welcomeText += `Thực đơn **${plan.planName}** đã được **Xác nhận**. Tôi sẵn sàng giải thích chi tiết dinh dưỡng, hướng dẫn cách sơ chế và bảo quản nông sản tươi ngon trong tuần!`
+        welcomeText += `Thực đơn **${plan.planName}** đã được **Xác nhận**. Tôi sẵn sàng giải đáp dinh dưỡng, mẹo sơ chế và cách bảo quản nông sản tươi lâu trong tuần!`
       } else {
-        welcomeText += `Thực đơn này đã được **Lưu trữ vào lịch sử**. Tôi sẵn sàng giải đáp thắc mắc và tổng kết các chỉ số dinh dưỡng tuần qua.`
+        welcomeText += `Thực đơn này đã được **Lưu trữ**. Tôi sẵn sàng hỗ trợ tổng kết và giải đáp thông tin dinh dưỡng cho bạn.`
       }
 
       setMessages([
         {
-          id: 'welcome-1',
+          id: `welcome-${plan.planId}`,
           role: 'assistant',
           content: welcomeText,
           timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
@@ -144,18 +147,24 @@ export default function PlanAiCopilotDrawer({
       ])
 
       setQuickChips(
-        isConfirmed
+        plan.status === 'ARCHIVED'
           ? [
-              'Tại sao AI lại chọn các món này?',
-              'Cách bảo quản nông sản trong tủ lạnh?',
-              'Thực đơn này cung cấp bao nhiêu calo?',
+              'Tổng kết dinh dưỡng thực đơn này',
+              'Thực đơn này đã cung cấp bao nhiêu calo?',
+              'Mẹo sơ chế và bảo quản nông sản tươi lâu',
             ]
-          : [
-              'Tại sao AI lại chọn các món này?',
-              'Đổi bữa tối Ngày 1 sang món canh/súp',
-              'Tối mai nhà tôi có thêm 2 khách, tăng khẩu phần',
-              'Cách bảo quản nông sản trong tủ lạnh',
-            ]
+          : isConfirmed
+            ? [
+                'Tại sao AI lại chọn các món này?',
+                'Cách bảo quản nông sản trong tủ lạnh?',
+                'Thực đơn này cung cấp bao nhiêu calo?',
+              ]
+            : [
+                'Tại sao AI lại chọn các món này?',
+                'Đổi bữa tối Ngày 1 sang món canh/súp',
+                'Tối mai nhà tôi có thêm 2 khách, tăng khẩu phần',
+                'Cách bảo quản nông sản trong tủ lạnh',
+              ],
       )
     }
   }, [isOpen, plan, messages.length])
@@ -164,7 +173,6 @@ export default function PlanAiCopilotDrawer({
 
   const isDraft = plan.status === 'AI_DRAFT' || plan.status === 'DRAFT'
   const isConfirmed = plan.status === 'CONFIRMED'
-  const isArchived = plan.status === 'ARCHIVED'
 
   const handleSendMessage = async (textToSend?: string) => {
     const text = (textToSend || inputMessage).trim()
@@ -180,7 +188,6 @@ export default function PlanAiCopilotDrawer({
     setMessages((prev) => [...prev, userMsg])
     setInputMessage('')
 
-    // Chuẩn bị history cho backend
     const history: CopilotChatMessage[] = messages.slice(-6).map((m) => ({
       role: m.role,
       content: m.content,
@@ -213,7 +220,7 @@ export default function PlanAiCopilotDrawer({
         role: 'assistant',
         content:
           err?.response?.data?.message ||
-          'Xin lỗi, kết nối tới Trợ lý AI đang gặp sự cố. Vui lòng thử lại sau ít phút!',
+          'Xin lỗi, kết nối tới AI Đồng Hành đang gặp sự cố. Vui lòng thử lại sau ít phút!',
         timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
       }
       setMessages((prev) => [...prev, errorMsg])
@@ -224,9 +231,9 @@ export default function PlanAiCopilotDrawer({
     if (!action || copilotApplyMutation.isPending) return
 
     if (!isDraft) {
-      useUiStore.getState().showToast(
-        'Thực đơn này đã được xác nhận hoặc lưu trữ, không thể chỉnh sửa trực tiếp qua AI!'
-      )
+      useUiStore
+        .getState()
+        .showToast('Thực đơn đã xác nhận hoặc lưu trữ, không thể chỉnh sửa trực tiếp qua AI.')
       return
     }
 
@@ -239,14 +246,13 @@ export default function PlanAiCopilotDrawer({
         quantity: action.quantity || 1,
       })
 
-      // Đánh dấu action card đã áp dụng
-      setMessages((prev) =>
-        prev.map((m) => (m.id === msgId ? { ...m, applied: true } : m))
-      )
+      setMessages((prev) => prev.map((m) => (m.id === msgId ? { ...m, applied: true } : m)))
 
-      useUiStore.getState().showToast(
-        `✓ Đã áp dụng thành công: Đổi sang ${action.newComboName || 'combo mới'}!`
-      )
+      const successText =
+        action.actionType === 'UPDATE_QUANTITY'
+          ? `Đã cập nhật ${action.newComboName || 'món ăn'} thành ${action.quantity || 1} suất!`
+          : `Đã áp dụng: Đổi sang ${action.newComboName || 'combo mới'}${action.quantity && action.quantity > 1 ? ` (×${action.quantity} suất)` : ''}!`
+      useUiStore.getState().showToast(successText)
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.message || 'Có lỗi khi áp dụng thay đổi'
       useUiStore.getState().showToast(msg)
@@ -254,147 +260,155 @@ export default function PlanAiCopilotDrawer({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"
-        onClick={onClose}
-      />
+    <div className="fixed inset-0 z-[60] flex justify-end">
+      <div className="fixed inset-0 bg-ink/45 backdrop-blur-xs" onClick={onClose} />
 
-      {/* Drawer Panel */}
-      <div className="relative z-10 flex h-full w-full max-w-md flex-col bg-white shadow-2xl border-l border-slate-200">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 bg-gradient-to-r from-emerald-900 via-emerald-800 to-teal-900 text-white">
+      <div className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-line bg-white shadow-2xl">
+        {/* Header đồng nhất với CapNong Copilot & FloatingChatWidget (leaf-700 ấm áp) */}
+        <div className="flex items-center justify-between border-b border-leaf-800/30 bg-leaf-700 px-5 py-4 text-white">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-amber-300 shadow-xs">
+            <div className="flex h-10 w-10 items-center justify-center rounded-card border border-white/25 bg-white/15 text-sun-300">
               <Sparkles size={20} />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-white">Trợ Lý Dinh Dưỡng AI</h3>
-                <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                <h3 className="text-base font-bold text-white">AI Đồng Hành Thực Đơn</h3>
+                <span className="flex h-2 w-2 rounded-full bg-leaf-300 animate-pulse" />
               </div>
-              <p className="text-[11px] text-emerald-100/80">
-                Đồng hành phân tích & tối ưu thực đơn CapNong
-              </p>
+              <p className="text-xs text-leaf-100">Phân tích & tối ưu thực đơn CapNong</p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="rounded-full p-2 text-white/70 hover:bg-white/10 hover:text-white transition"
+            aria-label="Đóng"
+            className="rounded-full p-2 text-white/80 transition hover:bg-white/15 hover:text-white"
           >
             <X size={18} />
           </button>
         </div>
 
-        {/* Status Governance Matrix Banner */}
+        {/* Trạng thái kế hoạch */}
         <div
-          className={`border-b px-4 py-2.5 text-xs flex items-center gap-2 ${
+          className={`flex items-center gap-2 border-b px-4 py-2.5 text-xs ${
             isDraft
-              ? 'bg-amber-50 text-amber-900 border-amber-200/80'
+              ? 'border-sun-500/35 bg-sun-100/70 text-soil-900'
               : isConfirmed
-              ? 'bg-emerald-50 text-emerald-900 border-emerald-200/80'
-              : 'bg-slate-100 text-slate-700 border-slate-200'
+                ? 'border-leaf-200 bg-leaf-50 text-leaf-900'
+                : 'border-line bg-paper-warm text-ink-muted'
           }`}
         >
           {isDraft ? (
             <>
-              <Sparkles size={14} className="shrink-0 text-amber-600" />
+              <Sparkles size={14} className="shrink-0 text-soil-700" />
               <span>
-                <b>Chế độ Nháp AI:</b> AI có thể phân tích và thay đổi món trực tiếp theo yêu cầu.
+                <strong>Bản nháp AI:</strong> AI có thể đổi món trực tiếp theo yêu cầu của bạn.
               </span>
             </>
           ) : isConfirmed ? (
             <>
-              <CheckCircle2 size={14} className="shrink-0 text-emerald-600" />
+              <CheckCircle2 size={14} className="shrink-0 text-leaf-700" />
               <span>
-                <b>Đã xác nhận:</b> AI hỗ trợ giải thích dinh dưỡng, mẹo nấu và bảo quản nông sản.
+                <strong>Đã xác nhận:</strong> AI hỗ trợ giải đáp dinh dưỡng, mẹo nấu và bảo quản.
               </span>
             </>
           ) : (
             <>
-              <Clock size={14} className="shrink-0 text-slate-500" />
+              <Clock size={14} className="shrink-0 text-ink-muted" />
               <span>
-                <b>Lưu trữ (Chỉ đọc):</b> Thực đơn đã hoàn tất, AI hỗ trợ giải đáp & tổng kết.
+                <strong>Đã lưu trữ:</strong> Chế độ chỉ đọc, AI hỗ trợ tổng kết dinh dưỡng.
               </span>
             </>
           )}
         </div>
 
         {/* Messages Body */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/40">
+        <div className="scrollbar-modal flex-1 space-y-4 overflow-y-auto bg-paper p-4">
           {messages.map((msg) => (
             <div
               key={msg.id}
-              className={`flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+              className={`flex gap-2.5 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
             >
               {msg.role === 'assistant' && (
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-amber-300 shadow-xs">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-leaf-600 text-sun-300 shadow-xs">
                   <Bot size={16} />
                 </div>
               )}
 
               <div
-                className={`max-w-[85%] rounded-2xl px-4 py-3 text-xs leading-relaxed space-y-2 shadow-2xs ${
+                className={`max-w-[85%] space-y-2 rounded-2xl px-4 py-3 shadow-xs ${
                   msg.role === 'user'
-                    ? 'bg-emerald-700 text-white font-medium rounded-tr-xs'
-                    : 'bg-white text-slate-800 border border-slate-100 rounded-tl-xs'
+                    ? 'rounded-tr-xs bg-leaf-600 font-medium text-white'
+                    : 'rounded-tl-xs border border-line bg-white text-ink'
                 }`}
               >
-                {/* Message Content formatted */}
                 <FormattedMessage content={msg.content} isUser={msg.role === 'user'} />
 
-                {/* Interactive Action Card Widget if AI proposed a tweak */}
                 {msg.suggestedAction && (
-                  <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 space-y-2">
-                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-900">
-                      <Sparkles size={13} className="text-amber-500" />
-                      <span>Đề xuất điều chỉnh từ AI:</span>
+                  <div className="mt-3 space-y-2.5 rounded-xl border border-leaf-200 bg-leaf-50/70 p-3">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-leaf-800">
+                      <Sparkles size={13} className="text-soil-600" />
+                      <span>
+                        {msg.suggestedAction.actionType === 'UPDATE_QUANTITY'
+                          ? 'Đề xuất điều chỉnh khẩu phần từ AI'
+                          : 'Đề xuất đổi món từ AI'}
+                      </span>
                     </div>
 
-                    <div className="rounded-lg bg-white p-2.5 border border-emerald-100 flex items-center justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-bold text-slate-900 truncate">
-                            {msg.suggestedAction.newComboName}
+                    <div className="rounded-lg border border-line bg-white p-2.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate text-sm font-bold text-ink">
+                          {msg.suggestedAction.newComboName}
+                        </span>
+                        <span className="rounded-md bg-leaf-100 px-2 py-0.5 text-xs font-bold text-leaf-800">
+                          Ngày {msg.suggestedAction.dayIndex} ·{' '}
+                          {formatMealType(msg.suggestedAction.mealType)}
+                        </span>
+                        {msg.suggestedAction.actionType === 'UPDATE_QUANTITY' ? (
+                          <span className="rounded-md bg-sun-100 px-2 py-0.5 text-xs font-bold text-soil-800">
+                            Cập nhật: ×{msg.suggestedAction.quantity || 1} suất
                           </span>
-                          <span className="rounded-md bg-emerald-100 px-1.5 py-0.2 text-[9px] font-bold text-emerald-800">
-                            Ngày {msg.suggestedAction.dayIndex} - {formatMealType(msg.suggestedAction.mealType)}
+                        ) : msg.suggestedAction.quantity && msg.suggestedAction.quantity > 1 ? (
+                          <span className="rounded-md bg-paper-warm px-2 py-0.5 text-xs font-bold text-ink">
+                            ×{msg.suggestedAction.quantity} suất
                           </span>
-                        </div>
-                        {msg.suggestedAction.reason && (
-                          <p className="text-[10px] text-slate-500 mt-0.5 line-clamp-1">
-                            {msg.suggestedAction.reason}
-                          </p>
-                        )}
-                        {msg.suggestedAction.newPrice && (
-                          <span className="text-[11px] font-bold text-emerald-700">
-                            {msg.suggestedAction.newPrice.toLocaleString('vi-VN')}đ
-                          </span>
-                        )}
+                        ) : null}
                       </div>
+                      {msg.suggestedAction.reason && (
+                        <p className="mt-1 text-xs text-ink-muted">{msg.suggestedAction.reason}</p>
+                      )}
+                      {msg.suggestedAction.newPrice ? (
+                        <span className="mt-1 inline-block text-xs font-bold text-leaf-700">
+                          {(
+                            msg.suggestedAction.newPrice * (msg.suggestedAction.quantity || 1)
+                          ).toLocaleString('vi-VN')}
+                          đ
+                          {msg.suggestedAction.quantity && msg.suggestedAction.quantity > 1
+                            ? ` (${msg.suggestedAction.newPrice.toLocaleString('vi-VN')}đ/suất)`
+                            : ''}
+                        </span>
+                      ) : null}
                     </div>
 
-                    {/* Button Áp dụng */}
                     {isDraft ? (
                       <button
                         type="button"
                         disabled={msg.applied || copilotApplyMutation.isPending}
                         onClick={() => handleApplyAction(msg.id, msg.suggestedAction!)}
-                        className={`w-full flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition shadow-xs ${
+                        className={`flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition ${
                           msg.applied
-                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                            : 'bg-emerald-700 text-white hover:bg-emerald-800'
+                            ? 'border border-leaf-200 bg-leaf-100 text-leaf-800'
+                            : 'bg-leaf-600 text-white shadow-xs hover:bg-leaf-700'
                         }`}
                       >
                         {msg.applied ? (
                           <>
-                            <CheckCircle2 size={14} className="text-emerald-700" />
+                            <CheckCircle2 size={14} className="text-leaf-700" />
                             <span>Đã áp dụng vào thực đơn</span>
                           </>
                         ) : copilotApplyMutation.isPending ? (
                           <>
-                            <RefreshCw size={13} className="animate-spin" />
+                            <RefreshCw size={14} className="animate-spin" />
                             <span>Đang áp dụng...</span>
                           </>
                         ) : (
@@ -405,20 +419,24 @@ export default function PlanAiCopilotDrawer({
                         )}
                       </button>
                     ) : (
-                      <p className="text-[10px] text-slate-400 italic text-center">
-                        (Thực đơn đã xác nhận, bạn có thể tự đổi ở thẻ món nếu cần)
+                      <p className="text-center text-xs italic text-ink-muted">
+                        Thực đơn đã xác nhận, bạn có thể đổi món trực tiếp trên thẻ nếu cần.
                       </p>
                     )}
                   </div>
                 )}
 
-                <div className="text-[9px] opacity-60 text-right mt-1">
+                <div
+                  className={`mt-1 text-right text-xs ${
+                    msg.role === 'user' ? 'text-white/75' : 'text-ink-subtle'
+                  }`}
+                >
                   {msg.timestamp}
                 </div>
               </div>
 
               {msg.role === 'user' && (
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-200 text-slate-700 shadow-xs">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-line bg-paper-warm text-ink-muted">
                   <User size={16} />
                 </div>
               )}
@@ -426,13 +444,13 @@ export default function PlanAiCopilotDrawer({
           ))}
 
           {copilotChatMutation.isPending && (
-            <div className="flex gap-3 justify-start">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-amber-300">
+            <div className="flex justify-start gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-leaf-600 text-sun-300">
                 <Bot size={16} />
               </div>
-              <div className="rounded-2xl rounded-tl-xs bg-white border border-slate-100 px-4 py-3 shadow-2xs text-xs text-slate-500 flex items-center gap-2">
-                <RefreshCw size={13} className="animate-spin text-emerald-600" />
-                <span>AI đang phân tích thực đơn và tìm câu trả lời...</span>
+              <div className="flex items-center gap-2 rounded-2xl rounded-tl-xs border border-line bg-white px-4 py-3 text-xs text-ink-muted shadow-xs">
+                <RefreshCw size={14} className="animate-spin text-leaf-600" />
+                <span>AI đang phân tích thực đơn...</span>
               </div>
             </div>
           )}
@@ -442,16 +460,16 @@ export default function PlanAiCopilotDrawer({
 
         {/* Quick Suggestion Chips */}
         {quickChips.length > 0 && (
-          <div className="border-t border-slate-100 bg-white px-3 py-2">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-              <Lightbulb size={13} className="shrink-0 text-amber-500 ml-1" />
+          <div className="border-t border-line bg-white px-3 py-2.5">
+            <div className="scrollbar-none flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              <Lightbulb size={14} className="ml-1 shrink-0 text-soil-600" />
               {quickChips.map((chip, idx) => (
                 <button
                   key={idx}
                   type="button"
                   disabled={copilotChatMutation.isPending}
                   onClick={() => handleSendMessage(chip)}
-                  className="rounded-lg bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-emerald-50 hover:text-emerald-800 border border-slate-200/80 whitespace-nowrap transition"
+                  className="whitespace-nowrap rounded-lg border border-line bg-paper px-3 py-1.5 text-xs font-semibold text-ink-muted transition hover:border-leaf-500 hover:bg-leaf-50 hover:text-leaf-700"
                 >
                   {chip}
                 </button>
@@ -461,7 +479,7 @@ export default function PlanAiCopilotDrawer({
         )}
 
         {/* Input Bar */}
-        <div className="border-t border-slate-100 p-3 bg-white">
+        <div className="border-t border-line bg-white p-3.5">
           <form
             onSubmit={(e) => {
               e.preventDefault()
@@ -475,27 +493,25 @@ export default function PlanAiCopilotDrawer({
               onChange={(e) => setInputMessage(e.target.value)}
               placeholder={
                 isDraft
-                  ? 'Nhập câu hỏi hoặc ra lệnh đổi combo...'
+                  ? 'Nhập câu hỏi hoặc yêu cầu đổi combo...'
                   : 'Hỏi AI về dinh dưỡng, mẹo nấu, bảo quản...'
               }
               disabled={copilotChatMutation.isPending}
-              className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-hidden transition"
+              className="flex-1 rounded-xl border border-line-strong bg-paper px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-subtle transition focus:border-leaf-600 focus:bg-white focus:outline-hidden"
             />
             <button
               type="submit"
               disabled={!inputMessage.trim() || copilotChatMutation.isPending}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-white hover:bg-emerald-800 disabled:opacity-40 transition shadow-xs"
+              aria-label="Gửi tin nhắn"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-leaf-600 text-white shadow-xs transition hover:bg-leaf-700 disabled:opacity-40"
             >
-              <Send size={15} />
+              <Send size={16} />
             </button>
           </form>
 
-          {/* Medical & Nutritional Disclaimer Badge */}
-          <div className="mt-2 text-center">
-            <span className="text-[10px] text-slate-400 leading-tight block">
-              🛡️ Gợi ý dinh dưỡng AI dựa trên định mức RDA Viện Dinh Dưỡng Quốc Gia. Không thay thế tư vấn y khoa chuyên sâu.
-            </span>
-          </div>
+          <p className="mt-2 text-center text-xs text-ink-subtle">
+            Gợi ý AI dựa trên định mức dinh dưỡng tham khảo, không thay thế tư vấn y khoa.
+          </p>
         </div>
       </div>
     </div>
