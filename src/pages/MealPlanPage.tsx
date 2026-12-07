@@ -53,6 +53,12 @@ export default function MealPlanPage() {
   const [isHealthProfileOpen, setIsHealthProfileOpen] = useState(false)
   const [isShoppingListOpen, setIsShoppingListOpen] = useState(false)
   const [isCopilotOpen, setIsCopilotOpen] = useState(false)
+  const [copilotInitialPrompt, setCopilotInitialPrompt] = useState<string | null>(null)
+
+  const openCopilotWithPrompt = (prompt?: string) => {
+    setCopilotInitialPrompt(prompt ?? null)
+    setIsCopilotOpen(true)
+  }
 
   // Swap / Add Modal State
   const [modalMode, setModalMode] = useState<'swap' | 'add'>('swap')
@@ -604,7 +610,11 @@ export default function MealPlanPage() {
             </div>
             <button
               type="button"
-              onClick={() => setIsCopilotOpen(true)}
+              onClick={() =>
+                openCopilotWithPrompt(
+                  `Thực đơn hiện có món trùng dị ứng (${allergenConflicts.join(', ')}), hãy kiểm tra và đề xuất đổi sang combo an toàn giúp tôi!`,
+                )
+              }
               className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-sale px-4 py-2 text-xs font-bold text-white transition hover:bg-[#b71c1c]"
             >
               <Sparkles size={14} />
@@ -632,7 +642,11 @@ export default function MealPlanPage() {
             </div>
             <button
               type="button"
-              onClick={() => setIsCopilotOpen(true)}
+              onClick={() =>
+                openCopilotWithPrompt(
+                  'Chi phí thực đơn đang vượt ngân sách mục tiêu, hãy giúp tôi cân đối lại chi phí tiết kiệm hơn nhé!',
+                )
+              }
               className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-soil-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-soil-700"
             >
               <Sparkles size={14} />
@@ -771,8 +785,13 @@ export default function MealPlanPage() {
       {/* AI Co-pilot Drawer */}
       <PlanAiCopilotDrawer
         isOpen={isCopilotOpen}
-        onClose={() => setIsCopilotOpen(false)}
+        onClose={() => {
+          setIsCopilotOpen(false)
+          setCopilotInitialPrompt(null)
+        }}
         plan={activePlan || null}
+        initialPrompt={copilotInitialPrompt}
+        onInitialPromptConsumed={() => setCopilotInitialPrompt(null)}
       />
     </div>
   )

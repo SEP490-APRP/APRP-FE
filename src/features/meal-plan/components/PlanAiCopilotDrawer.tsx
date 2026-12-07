@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import {
   Sparkles,
   X,
@@ -9,6 +9,7 @@ import {
   Clock,
   RefreshCw,
   Lightbulb,
+  RotateCcw,
 } from 'lucide-react'
 import type {
   BuildPlanResponse,
@@ -23,6 +24,8 @@ interface PlanAiCopilotDrawerProps {
   isOpen: boolean
   onClose: () => void
   plan: BuildPlanResponse | null
+  initialPrompt?: string | null
+  onInitialPromptConsumed?: () => void
 }
 
 interface MessageItem {
@@ -88,15 +91,105 @@ function FormattedMessage({ content, isUser }: { content: string; isUser: boolea
   )
 }
 
+function computePlanContext(plan: BuildPlanResponse) {
+  let stockIssueCount = 0
+  let calcCost = 0
+  for (const day of plan.planDays || []) {
+    for (const meal of day.planMeals || []) {
+      for (const item of meal.planMealItems || []) {
+        const qty = item.quantity || 1
+        calcCost += (item.unitPriceSnapshot || item.combo?.price || 0) * qty
+        const rem = item.remainingStock ?? item.combo?.remainingStock
+        if (item.inStock === false || (rem !== undefined && rem < qty)) {
+          stockIssueCount++
+        }
+      }
+    }
+  }
+  const totalCost = (plan.totalCost ?? plan.totalEstimatedPrice) || calcCost
+  const isOverBudget = Boolean(
+    plan.targetBudget && plan.targetBudget > 0 && totalCost > plan.targetBudget,
+  )
+  return { stockIssueCount, totalCost, isOverBudget }
+}
+
+function buildContextQuickChips(plan: BuildPlanResponse): string[] {
+  if (plan.status === 'ARCHIVED') {
+    return [
+      'Tổng kết dinh dưỡng thực đơn này',
+      'Thực đơn này cung cấp bao nhiêu calo mỗi ngày?',
+      'Mẹo sơ chế và bảo quản nông sản tươi lâu',
+    ]
+  }
+  if (plan.status === 'CONFIRMED') {
+    return [
+      'Tổng kết dinh dưỡng & tiến độ thực đơn',
+      'Hướng dẫn đi chợ & đánh dấu bữa đã ăn',
+      'Thực đơn này có phù hợp hồ sơ sức khỏe của tôi không?',
+      'Cách bảo quản các combo nông sản trong tủ lạnh?',
+    ]
+  }
+  const { stockIssueCount, isOverBudget } = computePlanContext(plan)
+  const chips: string[] = []
+  if (stockIssueCount > 0) {
+    chips.push('Đổi giúp tôi các món đang hết hoặc thiếu hàng')
+  }
+  if (isOverBudget) {
+    chips.push('Giúp tôi cân đối lại chi phí cho vừa ngân sách')
+  }
+  chips.push('Tại sao AI lại chọn các món này?')
+  chips.push('Hướng dẫn sử dụng tính năng Thực đơn AI')
+  if (chips.length < 4) {
+    chips.push('Tối mai nhà tôi có thêm 2 khách, tăng khẩu phần')
+  }
+  if (chips.length < 4) {
+    chips.push('Cách bảo quản nông sản trong tủ lạnh')
+  }
+  return chips.slice(0, 4)
+}
+
+function buildWelcomeMessage(plan: BuildPlanResponse): MessageItem {
+  const isDraft = plan.status === 'AI_DRAFT' || plan.status === 'DRAFT'
+  const isConfirmed = plan.status === 'CONFIRMED'
+  const { stockIssueCount, isOverBudget } = computePlanContext(plan)
+
+  let welcomeText = `Xin chào! Tôi là **AI Đồng Hành Thực Đơn** của CapNong.\n\n`
+  if (isDraft) {
+    welcomeText += `Thực đơn **${plan.planName}** (${plan.numberOfDays} ngày · ${plan.numberOfPeople} người) đang ở chế độ **Bản nháp AI**.\n\n`
+    if (stockIssueCount > 0) {
+      welcomeText += `- Lưu ý: Có **${stockIssueCount} món** đang thiếu hoặc hết tồn kho — bạn có thể nhờ tôi tìm combo thay thế ngay.\n`
+    }
+    if (isOverBudget) {
+      welcomeText += `- Lưu ý: Tổng chi phí hiện đang cao hơn ngân sách mục tiêu — tôi có thể giúp bạn cân đối lại.\n`
+    }
+    welcomeText += `Bạn có thể hỏi tôi **dinh dưỡng/calo**, **cách sử dụng tính năng Thực đơn AI**, hoặc yêu cầu **đổi món / tăng giảm khẩu phần** ngay tại đây!`
+  } else if (isConfirmed) {
+    welcomeText += `Thực đơn **${plan.planName}** đã được **Xác nhận**. Tôi sẵn sàng tổng kết dinh dưỡng/tiến độ, giải đáp hồ sơ sức khỏe, hướng dẫn đi chợ và chia sẻ mẹo bảo quản nông sản tươi lâu!`
+  } else {
+    welcomeText += `Thực đơn **${plan.planName}** đã được **Lưu trữ**. Tôi sẵn sàng hỗ trợ tổng kết dinh dưỡng và giải đáp mọi câu hỏi của bạn.`
+  }
+
+  return {
+    id: `welcome-${plan.planId}-${Date.now()}`,
+    role: 'assistant',
+    content: welcomeText,
+    timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+  }
+}
+
 export default function PlanAiCopilotDrawer({
   isOpen,
   onClose,
   plan,
+  initialPrompt,
+  onInitialPromptConsumed,
 }: PlanAiCopilotDrawerProps) {
   const [inputMessage, setInputMessage] = useState('')
   const [messages, setMessages] = useState<MessageItem[]>([])
   const [quickChips, setQuickChips] = useState<string[]>([])
   const lastPlanIdRef = useRef<number | null>(null)
+  const lastStatusRef = useRef<string | null>(null)
+  const consumedPromptRef = useRef<string | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   const copilotChatMutation = useCopilotChat(plan?.planId || 0)
@@ -116,115 +209,113 @@ export default function PlanAiCopilotDrawer({
   useEffect(() => {
     if (plan?.planId && lastPlanIdRef.current !== plan.planId) {
       lastPlanIdRef.current = plan.planId
+      lastStatusRef.current = plan.status
+      consumedPromptRef.current = null
       setMessages([])
       setInputMessage('')
+      setQuickChips(buildContextQuickChips(plan))
     }
-  }, [plan?.planId])
+  }, [plan])
+
+  // Đồng bộ lại bộ quick chips khi trạng thái thực đơn đổi (VD: vừa bấm Xác nhận hoặc Lưu trữ)
+  useEffect(() => {
+    if (plan && lastStatusRef.current && lastStatusRef.current !== plan.status) {
+      lastStatusRef.current = plan.status
+      setQuickChips(buildContextQuickChips(plan))
+    }
+  }, [plan])
 
   // Khởi tạo tin nhắn chào mừng khi mở drawer
   useEffect(() => {
     if (isOpen && plan && messages.length === 0) {
-      const isDraft = plan.status === 'AI_DRAFT' || plan.status === 'DRAFT'
-      const isConfirmed = plan.status === 'CONFIRMED'
-
-      let welcomeText = `Xin chào! Tôi là **AI Đồng Hành Thực Đơn** của CapNong.\n\n`
-      if (isDraft) {
-        welcomeText += `Thực đơn **${plan.planName}** (${plan.numberOfDays} ngày · ${plan.numberOfPeople} người) đang ở chế độ **Bản nháp AI**.\n\n`
-        welcomeText += `Bạn có thể hỏi tôi lý do chọn món, cân đối chi phí, hoặc yêu cầu đổi combo trực tiếp ngay tại đây!`
-      } else if (isConfirmed) {
-        welcomeText += `Thực đơn **${plan.planName}** đã được **Xác nhận**. Tôi sẵn sàng giải đáp dinh dưỡng, mẹo sơ chế và cách bảo quản nông sản tươi lâu trong tuần!`
-      } else {
-        welcomeText += `Thực đơn này đã được **Lưu trữ**. Tôi sẵn sàng hỗ trợ tổng kết và giải đáp thông tin dinh dưỡng cho bạn.`
-      }
-
-      setMessages([
-        {
-          id: `welcome-${plan.planId}`,
-          role: 'assistant',
-          content: welcomeText,
-          timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
-        },
-      ])
-
-      setQuickChips(
-        plan.status === 'ARCHIVED'
-          ? [
-              'Tổng kết dinh dưỡng thực đơn này',
-              'Thực đơn này đã cung cấp bao nhiêu calo?',
-              'Mẹo sơ chế và bảo quản nông sản tươi lâu',
-            ]
-          : isConfirmed
-            ? [
-                'Tại sao AI lại chọn các món này?',
-                'Cách bảo quản nông sản trong tủ lạnh?',
-                'Thực đơn này cung cấp bao nhiêu calo?',
-              ]
-            : [
-                'Tại sao AI lại chọn các món này?',
-                'Đổi bữa tối Ngày 1 sang món canh/súp',
-                'Tối mai nhà tôi có thêm 2 khách, tăng khẩu phần',
-                'Cách bảo quản nông sản trong tủ lạnh',
-              ],
-      )
+      setMessages([buildWelcomeMessage(plan)])
+      setQuickChips(buildContextQuickChips(plan))
     }
   }, [isOpen, plan, messages.length])
+
+  const handleSendMessage = useCallback(
+    async (textToSend?: string) => {
+      const text = (textToSend ?? inputMessage).trim()
+      if (!text || copilotChatMutation.isPending || !plan) return
+
+      const userMsg: MessageItem = {
+        id: `user-${Date.now()}`,
+        role: 'user',
+        content: text,
+        timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+      }
+
+      setMessages((prev) => [...prev, userMsg])
+      setInputMessage('')
+
+      const history: CopilotChatMessage[] = messages.slice(-6).map((m) => ({
+        role: m.role,
+        content: m.content,
+      }))
+
+      try {
+        const res = await copilotChatMutation.mutateAsync({
+          message: text,
+          history,
+        })
+
+        const botMsg: MessageItem = {
+          id: `bot-${Date.now()}`,
+          role: 'assistant',
+          content: res.replyMessage,
+          suggestedAction: res.suggestedAction,
+          canExecute: res.canExecute,
+          applied: false,
+          timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+        }
+
+        setMessages((prev) => [...prev, botMsg])
+
+        if (res.quickSuggestions && res.quickSuggestions.length > 0) {
+          setQuickChips(res.quickSuggestions)
+        }
+      } catch (err: any) {
+        const errorMsg: MessageItem = {
+          id: `err-${Date.now()}`,
+          role: 'assistant',
+          content:
+            err?.response?.data?.message ||
+            'Xin lỗi, kết nối tới AI Đồng Hành đang gặp sự cố. Vui lòng thử lại sau ít phút!',
+          timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+        }
+        setMessages((prev) => [...prev, errorMsg])
+      }
+    },
+    [inputMessage, copilotChatMutation, messages, plan],
+  )
+
+  // Tự động gửi câu hỏi mồi khi mở Drawer từ các nút trên Banner cảnh báo
+  useEffect(() => {
+    if (
+      isOpen &&
+      plan &&
+      initialPrompt &&
+      messages.length > 0 &&
+      consumedPromptRef.current !== initialPrompt &&
+      !copilotChatMutation.isPending
+    ) {
+      consumedPromptRef.current = initialPrompt
+      onInitialPromptConsumed?.()
+      void handleSendMessage(initialPrompt)
+    }
+  }, [isOpen, plan, initialPrompt, messages.length, copilotChatMutation.isPending, handleSendMessage, onInitialPromptConsumed])
 
   if (!isOpen || !plan) return null
 
   const isDraft = plan.status === 'AI_DRAFT' || plan.status === 'DRAFT'
   const isConfirmed = plan.status === 'CONFIRMED'
 
-  const handleSendMessage = async (textToSend?: string) => {
-    const text = (textToSend || inputMessage).trim()
-    if (!text || copilotChatMutation.isPending) return
-
-    const userMsg: MessageItem = {
-      id: `user-${Date.now()}`,
-      role: 'user',
-      content: text,
-      timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
-    }
-
-    setMessages((prev) => [...prev, userMsg])
+  const handleResetChat = () => {
+    if (copilotChatMutation.isPending) return
+    consumedPromptRef.current = null
+    setMessages([buildWelcomeMessage(plan)])
+    setQuickChips(buildContextQuickChips(plan))
     setInputMessage('')
-
-    const history: CopilotChatMessage[] = messages.slice(-6).map((m) => ({
-      role: m.role,
-      content: m.content,
-    }))
-
-    try {
-      const res = await copilotChatMutation.mutateAsync({
-        message: text,
-        history,
-      })
-
-      const botMsg: MessageItem = {
-        id: `bot-${Date.now()}`,
-        role: 'assistant',
-        content: res.replyMessage,
-        suggestedAction: res.suggestedAction,
-        canExecute: res.canExecute,
-        applied: false,
-        timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
-      }
-
-      setMessages((prev) => [...prev, botMsg])
-
-      if (res.quickSuggestions && res.quickSuggestions.length > 0) {
-        setQuickChips(res.quickSuggestions)
-      }
-    } catch (err: any) {
-      const errorMsg: MessageItem = {
-        id: `err-${Date.now()}`,
-        role: 'assistant',
-        content:
-          err?.response?.data?.message ||
-          'Xin lỗi, kết nối tới AI Đồng Hành đang gặp sự cố. Vui lòng thử lại sau ít phút!',
-        timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
-      }
-      setMessages((prev) => [...prev, errorMsg])
-    }
   }
 
   const handleApplyAction = async (msgId: string, action: PlanCopilotActionDto) => {
@@ -278,14 +369,26 @@ export default function PlanAiCopilotDrawer({
               <p className="text-xs text-leaf-100">Phân tích & tối ưu thực đơn CapNong</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Đóng"
-            className="rounded-full p-2 text-white/80 transition hover:bg-white/15 hover:text-white"
-          >
-            <X size={18} />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={handleResetChat}
+              disabled={copilotChatMutation.isPending}
+              aria-label="Làm mới cuộc trò chuyện"
+              title="Làm mới cuộc trò chuyện"
+              className="rounded-full p-2 text-white/80 transition hover:bg-white/15 hover:text-white disabled:opacity-40"
+            >
+              <RotateCcw size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Đóng"
+              className="rounded-full p-2 text-white/80 transition hover:bg-white/15 hover:text-white"
+            >
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
         {/* Trạng thái kế hoạch */}
