@@ -389,7 +389,8 @@ function CampaignList({ at, onAt, onOpen, onCreate }: {
                 const notiAlert = byCampaign[c.campaignId]
                 const totalAlertCount = claimAlertCount + (notiAlert?.total ?? 0)
                 const staff = managersByCampaign.get(c.campaignId) ?? []
-                const assignable = c.status !== 'COMPLETED' && c.status !== 'CANCELLED'
+                // Chỉ phân công phụ trách từ lúc chiến dịch đã đủ ngưỡng (THRESHOLD_MET) trở đi
+                const assignable = c.status === 'THRESHOLD_MET' || c.status === 'FULFILLING'
                 return (
                   <tr key={c.campaignId} onClick={() => onOpen(c.campaignId)} className="cursor-pointer hover:bg-[#f7faf4]">
                     <td className="min-w-[280px] max-w-[420px] px-4 py-3">
@@ -540,6 +541,14 @@ function CampaignDetail({
   const claims = useQuery({ queryKey: damageClaimsKey(id), queryFn: () => adminCampaignService.damageClaims(id) })
   // Cùng khoá với màn xe: chốt xong là thanh tiến trình đổi ngay
   const trips = useQuery({ queryKey: ['admin-campaigns', 'hub-trips', id], queryFn: () => adminHubTripService.list(id) })
+  const managersQ = useQuery({
+    queryKey: HUB_MANAGERS_KEY,
+    queryFn: () => adminHubService.listManagers(),
+    enabled: !isCampaignAdmin,
+  })
+  const campaignStaff = (managersQ.data ?? []).filter((m) => m.campaignId === id && m.status === 'ACTIVE')
+  const hasManager = isCampaignAdmin || campaignStaff.length > 0
+  const [assignOpen, setAssignOpen] = useState(false)
   const [tab, setTab] = useState<'farms' | 'orders' | 'claims' | 'banner'>('farms')
   const [intakeFor, setIntakeFor] = useState<FarmRegistrationResponse | null>(null)
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
@@ -639,9 +648,10 @@ function CampaignDetail({
     {
       label: 'Bắt đầu gom hàng',
       done: after('FULFILLING', 'COMPLETED'),
-      // Chỉ gom hàng từ ngày bắt đầu chiến dịch (BE cũng chặn)
-      action: c.status === 'THRESHOLD_MET' && collectOpen && trucksCalled ? button('start-fulfilling', 'Bắt đầu gom hàng', 'Đã báo nhà vườn mang hàng tới điểm tập kết.', <Truck size={16} />) : undefined,
-      hint: !trucksCalled ? 'Mở sau khi dự toán và gửi thông báo gọi xe'
+      // Chỉ gom hàng khi đã phân công nhân sự phụ trách, đã gọi xe và tới ngày bắt đầu chiến dịch (BE cũng chặn)
+      action: c.status === 'THRESHOLD_MET' && hasManager && collectOpen && trucksCalled ? button('start-fulfilling', 'Bắt đầu gom hàng', 'Đã báo nhà vườn mang hàng tới điểm tập kết.', <Truck size={16} />) : undefined,
+      hint: !hasManager ? 'Cần phân công người phụ trách điểm tập kết trước khi gom hàng'
+        : !trucksCalled ? 'Mở sau khi dự toán và gửi thông báo gọi xe'
         : startDay ? `Mở từ ngày bắt đầu chiến dịch ${startDay.toLocaleDateString('vi-VN')}` : undefined,
     },
     {
@@ -693,7 +703,7 @@ function CampaignDetail({
       // Bước riêng: mở bán xong (đủ ngưỡng) là biết số đơn, số kg -> kêu gọi shipper sớm
       label: 'Dự toán & gọi xe',
       done: c.status === 'COMPLETED' || (after('THRESHOLD_MET', 'FULFILLING') && trucksReady),
-      action: after('THRESHOLD_MET', 'FULFILLING') ? (
+      action: after('THRESHOLD_MET', 'FULFILLING') && hasManager ? (
         <>
           <button type="button" onClick={openPlan} className="inline-flex items-center gap-2 rounded-xl bg-[#326318] px-3.5 py-2 text-sm font-bold text-white hover:bg-[#254d12]">
             <BellRing size={16} /> Dự toán & gọi xe
@@ -703,7 +713,9 @@ function CampaignDetail({
           )}
         </>
       ) : undefined,
-      hint: c.status === 'ACTIVE' ? `Mở sau khi chốt đơn ${closingText}` : 'Sau khi mở bán đặt trước',
+      hint: after('THRESHOLD_MET', 'FULFILLING') && !hasManager
+        ? 'Cần phân công người phụ trách điểm tập kết trước'
+        : c.status === 'ACTIVE' ? `Mở sau khi chốt đơn ${closingText}` : 'Sau khi mở bán đặt trước',
       // Khi đang gom hàng đã có nút "Xe chở hàng ra hub" bên dưới
       extra: activeTrips.length > 0 && c.status === 'THRESHOLD_MET' ? (
         <button type="button" onClick={openPlan} className="text-left text-xs font-bold text-[#326318] underline">
@@ -874,6 +886,42 @@ function CampaignDetail({
 
         {/* Thanh thao tác: tiến trình theo thứ tự các bước, rồi các nhóm việc phụ */}
         <div className="flex flex-col gap-5 border-t border-gray-100 bg-[#fafbf8] px-5 py-5 sm:px-8">
+          {!isCampaignAdmin && (c.status === 'THRESHOLD_MET' || c.status === 'FULFILLING') && (
+            hasManager ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#cde0bf] bg-[#f2f9ed] px-4 py-3 text-sm">
+                <div className="flex items-center gap-2 text-[#1f4e12]">
+                  <UserCheck size={17} className="shrink-0" />
+                  <span>
+                    Phụ trách điểm tập kết:{' '}
+                    <b>{campaignStaff.map((s) => `${s.fullName} (${s.email})`).join(', ')}</b>
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAssignOpen(true)}
+                  className="rounded-xl border border-[#326318] bg-white px-3 py-1.5 text-xs font-bold text-[#326318] hover:bg-[#e7f3de]"
+                >
+                  Đổi / Quản lý
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm">
+                <div className="flex items-center gap-2 text-amber-900">
+                  <UserPlus size={17} className="shrink-0 text-amber-700" />
+                  <span>
+                    <b>Chưa phân công người phụ trách điểm tập kết.</b> Hãy phân công nhân sự phụ trách chiến dịch rồi mới mở bước <b>Dự toán &amp; gọi xe</b> và <b>Bắt đầu gom hàng</b>.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAssignOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-amber-700"
+                >
+                  <UserPlus size={14} /> Phân công phụ trách ngay
+                </button>
+              </div>
+            )
+          )}
           <section aria-label="Tiến trình chiến dịch">
             <p className="mb-2 text-sm font-black text-gray-900">Tiến trình</p>
             {c.status === 'CANCELLED' ? (
@@ -1010,6 +1058,23 @@ function CampaignDetail({
 
       {reportOpen && (
         <CampaignReportDialog c={c} orders={orders.data ?? []} regs={regs.data ?? []} onClose={() => setReportOpen(false)} />
+      )}
+
+      {assignOpen && (
+        <QuickAssignManagerModal
+          target={{
+            scopeType: 'CAMPAIGN',
+            campaignId: c.campaignId,
+            campaignCode: c.code,
+            campaignTitle: c.title,
+            siteName: c.collectionSiteName,
+          }}
+          onClose={() => setAssignOpen(false)}
+          onAssigned={(msg) => {
+            setNotice({ ok: true, text: msg })
+            qc.invalidateQueries({ queryKey: HUB_MANAGERS_KEY })
+          }}
+        />
       )}
 
       {planOpen && (

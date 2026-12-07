@@ -595,6 +595,12 @@ export const truckTier = (cfg: HubFeeConfig, totalKg: number, vehicleKg?: number
   return cfg.tiers.find((t) => billKg <= t.maxKg) ?? cfg.tiers[cfg.tiers.length - 1]
 }
 
+/** Tài xế có cùng đúng phân khúc hạng xe với chuyến (tránh gọi xe 5 tấn chạy giá xe 1 tấn) */
+export function sameVehicleTier(cfg: HubFeeConfig, driverCapKg: number, tripKg: number, selectedVehicleKg?: number): boolean {
+  if (driverCapKg < Math.max(tripKg, cfg.minVehicleKg)) return false
+  return truckTier(cfg, driverCapKg).maxKg === truckTier(cfg, tripKg, selectedVehicleKg).maxKg
+}
+
 /** Cước gộp một chuyến xe ra hub: giá mở cửa + km thứ 5-20 + km trên 20, làm tròn 1.000đ */
 export function tripFee(cfg: HubFeeConfig, routeKm: number | null, totalKg: number, vehicleKg?: number): number {
   const t = truckTier(cfg, totalKg, vehicleKg)
@@ -801,12 +807,12 @@ export interface SizeOption {
   best: boolean
 }
 
-/** Số xe không ghép được tài xế: xe nặng chọn trước, lấy tài xế có tải nhỏ nhất vẫn chở được */
-export function vehiclesWithoutDriver(vehicleKgs: number[], driverCaps: number[]) {
+/** Số xe không ghép được tài xế: xe nặng chọn trước, chỉ ghép tài xế cùng đúng phân khúc cỡ xe (nếu có cfg) */
+export function vehiclesWithoutDriver(vehicleKgs: number[], driverCaps: number[], cfg?: HubFeeConfig, selectedVehicleKg?: number) {
   const free = [...driverCaps].sort((a, b) => a - b)
   let missing = 0
   for (const kg of [...vehicleKgs].sort((a, b) => b - a)) {
-    const i = free.findIndex((cap) => cap >= kg)
+    const i = free.findIndex((cap) => (cfg ? sameVehicleTier(cfg, cap, kg, selectedVehicleKg) : cap >= kg))
     if (i < 0) missing++
     else free.splice(i, 1)
   }
@@ -839,7 +845,7 @@ export function compareVehicleSizes(
     })
     const f = forecast(orders, fleet, cfg, kg)
     const open = fleet.vehicles.filter((v) => v.trip?.driverId == null)
-    return { kg, vehicles: fleet.vehicles.length, tripCost: f.tripCost, profit: f.profit, noDriver: vehiclesWithoutDriver(open.map((v) => v.totalKg), driverCaps), best: false }
+    return { kg, vehicles: fleet.vehicles.length, tripCost: f.tripCost, profit: f.profit, noDriver: vehiclesWithoutDriver(open.map((v) => v.totalKg), driverCaps, cfg, kg), best: false }
   })
   const top = [...list].sort((a, b) => a.noDriver - b.noDriver || b.profit - a.profit || a.vehicles - b.vehicles || a.kg - b.kg)[0]
   return list.map((o) => ({ ...o, best: o === top && o.vehicles > 0 }))

@@ -92,6 +92,7 @@ export default function HubGoodsWorkspace({
     return () => window.removeEventListener('keydown', onKey, true)
   }, [zoom])
 
+  const [qrDamage, setQrDamage] = useState<{ code: string; issue: number; issueKg: number; unitPrice: number; amount: number; note: string } | null>(null)
   const refresh = () => qc.invalidateQueries({ queryKey: ['admin-hubs'] })
   const fail = (e: unknown, text: string) => {
     refresh()
@@ -616,14 +617,14 @@ export default function HubGoodsWorkspace({
                                   onClick={async () => {
                                     const agreed = await globalShowConfirm(
                                       `Xác nhận nhận thực tế ${intact} thùng?`,
-                                      `Đơn ${o.code} (${o.recipientName}) bị thiếu/hư ${issue} thùng. Bạn chốt nhận ${intact} thùng nguyên vẹn để shipper đi giao. Tiền cọc tương ứng của ${issue} thùng sẽ được hoàn vào ví người mua và trừ ${formatVnd(driverDeduction)} vào tiền ký quỹ/ví tài xế chở ra hub.`,
+                                      `Đơn ${o.code} (${o.recipientName}) bị thiếu/hư ${issue} thùng. Bạn chốt nhận ${intact} thùng nguyên vẹn để shipper đi giao. Tiền cọc tương ứng của ${issue} thùng sẽ được hoàn vào ví người mua và gửi yêu cầu thanh toán bồi thường ${formatVnd(driverDeduction)} qua QR cho tài xế chở ra hub.`,
                                       {
                                         confirmText: `Nhận ${intact} thùng (trừ ${issue} thùng)`,
                                         warning: true,
                                         details: [
                                           `Thực nhận: ${intact} thùng (${intact * o.crateKg} kg)`,
                                           `Thiếu / hư: ${issue} thùng (${issueKg} kg)`,
-                                          `Trừ tiền tài xế chở ra hub: ${formatVnd(driverDeduction)} (${issueKg} kg × ${formatVnd(o.unitPrice ?? 0)}/kg)`,
+                                          `Bồi thường tài xế chở ra hub: ${formatVnd(driverDeduction)} (${issueKg} kg × ${formatVnd(o.unitPrice ?? 0)}/kg)`,
                                           `Lý do: ${o.hubIssueNote}`,
                                         ],
                                       },
@@ -644,13 +645,13 @@ export default function HubGoodsWorkspace({
                                   onClick={async () => {
                                     const agreed = await globalShowConfirm(
                                       `Huỷ đơn do hư hỏng toàn bộ?`,
-                                      `Đơn ${o.code} (${o.recipientName}) bị hư hỏng / thiếu toàn bộ ${o.crateQuantity} thùng. Đơn sẽ bị huỷ, hoàn 100% cọc cho người mua và trừ ${formatVnd(driverDeduction)} vào tiền ký quỹ/ví tài xế chở ra hub.`,
+                                      `Đơn ${o.code} (${o.recipientName}) bị hư hỏng / thiếu toàn bộ ${o.crateQuantity} thùng. Đơn sẽ bị huỷ, hoàn 100% cọc cho người mua và gửi yêu cầu thanh toán bồi thường ${formatVnd(driverDeduction)} qua QR cho tài xế chở ra hub.`,
                                       {
                                         confirmText: 'Huỷ đơn & hoàn cọc',
                                         warning: true,
                                         details: [
                                           `Thiếu / hư: ${o.crateQuantity} thùng (${issueKg} kg)`,
-                                          `Trừ tiền tài xế chở ra hub: ${formatVnd(driverDeduction)} (${issueKg} kg × ${formatVnd(o.unitPrice ?? 0)}/kg)`,
+                                          `Bồi thường tài xế chở ra hub: ${formatVnd(driverDeduction)} (${issueKg} kg × ${formatVnd(o.unitPrice ?? 0)}/kg)`,
                                           `Lý do: ${o.hubIssueNote}`,
                                         ],
                                       },
@@ -661,6 +662,24 @@ export default function HubGoodsWorkspace({
                                 >
                                   {confirmIssue.isPending ? <Loader2 size={14} className="animate-spin" /> : <X size={14} />}
                                   <span>Huỷ đơn do hỏng toàn bộ {o.crateQuantity} thùng</span>
+                                </button>
+                              )}
+                              {driverDeduction > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setQrDamage({
+                                      code: o.code,
+                                      issue,
+                                      issueKg,
+                                      unitPrice: Number(o.unitPrice ?? 0),
+                                      amount: driverDeduction,
+                                      note: o.hubIssueNote ?? '',
+                                    })
+                                  }
+                                  className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-amber-400 bg-white px-3 py-2 text-xs font-extrabold text-amber-900 hover:bg-amber-100"
+                                >
+                                  Xem mã QR thu tiền tài xế ({formatVnd(driverDeduction)})
                                 </button>
                               )}
 
@@ -808,6 +827,34 @@ export default function HubGoodsWorkspace({
                 type="button"
                 onClick={() => setZoom(null)}
                 className="min-h-[36px] px-4 text-xs font-bold text-gray-500 underline"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>,
+          document.body,
+        )}
+      {qrDamage &&
+        createPortal(
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm" onClick={() => setQrDamage(null)}>
+            <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+              <h3 className="text-center text-base font-extrabold text-gray-900">QR bồi thường thiếu/hư hàng</h3>
+              <p className="mt-1 text-center text-xs text-gray-500">
+                Đơn <span className="font-bold text-gray-800">{qrDamage.code}</span> · Thiếu/hư {qrDamage.issue} thùng ({qrDamage.issueKg} kg × {formatVnd(qrDamage.unitPrice)}/kg)
+              </p>
+              <div className="my-4 flex flex-col items-center rounded-2xl border border-amber-200 bg-amber-50/50 p-4">
+                <img
+                  src={`https://img.vietqr.io/image/MB-0901234567-compact2.png?amount=${qrDamage.amount}&addInfo=${encodeURIComponent(`BOI THUONG ${qrDamage.code} ${qrDamage.issueKg}KG`)}&accountName=CAPNONG`}
+                  alt="QR bồi thường"
+                  className="h-56 w-56 rounded-xl bg-white object-contain p-1 shadow-sm"
+                />
+                <p className="mt-3 text-lg font-black text-amber-900">{formatVnd(qrDamage.amount)}</p>
+                <p className="text-[11px] font-semibold text-gray-600">Nội dung: BOI THUONG {qrDamage.code} {qrDamage.issueKg}KG</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQrDamage(null)}
+                className="w-full rounded-xl bg-[#326318] py-2.5 text-sm font-bold text-white hover:bg-[#254d12]"
               >
                 Đóng
               </button>

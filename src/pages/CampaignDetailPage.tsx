@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useParams, useSearchParams } from 'react-router-dom'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
   ArrowRight,
@@ -29,6 +29,8 @@ import { splitCrates } from '@/features/campaign/crates'
 import { wardOf } from '@/features/campaign/ward'
 import { formatKg, formatVnd, progressOf, timeLeftLabel } from '@/features/campaign/utils'
 import { adminCampaignService, campaignService, type CampaignResponse } from '@/services'
+import { createSavedAddress, getSavedAddresses } from '@/services/address.service'
+import type { SavedAddress } from '@/types/address.types'
 import logoIcon from '@/assets/logo-icon.png'
 import { useMyWallet } from '@/features/wallet/hooks/useWalletQueries'
 import { PlaceSearch, type PlaceValue } from '@/components/common/AddressPicker'
@@ -174,8 +176,8 @@ function Article({ c, preview }: { c: CampaignResponse; preview: boolean }) {
       </header>
 
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px]">
-          <div className="mx-auto w-full min-w-0 max-w-3xl">
+        <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="w-full min-w-0">
             {/* Thân bài: giữ đúng định dạng soạn trong CKEditor */}
             {richHtml ? (
               <RichTextContent html={richHtml} />
@@ -237,10 +239,6 @@ function Article({ c, preview }: { c: CampaignResponse; preview: boolean }) {
               </div>
               <JoinSection c={c} farmOpen={farmOpen} variant="cards" />
             </div>
-
-            <a href="/chien-dich" className="mt-10 inline-flex items-center gap-2 text-sm font-bold text-[#2b5619] hover:underline">
-              <ArrowLeft size={16} /> Xem các chiến dịch khác
-            </a>
           </div>
 
           {/* Cột phải (kiểu trang gây quỹ): tiến độ + Cùng tham gia, bám theo khi cuộn */}
@@ -270,7 +268,7 @@ function Article({ c, preview }: { c: CampaignResponse; preview: boolean }) {
                 <dl className="mt-4 grid grid-cols-3 divide-x divide-[#ede8df] rounded-2xl bg-[#faf7ef] py-3 text-center">
                   <SideStat label="Giá giải cứu" value={`${formatVnd(c.rescuePricePerKg)}`} />
                   <SideStat label="Lô nhà vườn" value={String(c.approvedLotCount ?? c.approvedFarmCount ?? 0)} />
-                  <SideStat label="Chốt đơn" value={fmtDate(c.cutoffAt)?.slice(0, 5) ?? '—'} />
+                  <SideStat label="Đơn đã đặt" value={String(c.totalOrderCount ?? 0)} />
                 </dl>
                 {hasLocation && (
                   <a href="#vi-tri" className="mt-3 flex items-center justify-center gap-1.5 text-xs font-bold text-[#6b7363] hover:text-[#2b5619]">
@@ -287,8 +285,92 @@ function Article({ c, preview }: { c: CampaignResponse; preview: boolean }) {
             </div>
           </aside>
         </div>
+
+        {/* Các chiến dịch khác: ấn trực tiếp để chuyển qua không cần quay lại danh sách */}
+        <OtherCampaignsSection currentId={c.campaignId} />
       </div>
     </article>
+  )
+}
+
+/* ─────────────────────────── Các chiến dịch khác ─────────────────────────── */
+
+function OtherCampaignsSection({ currentId }: { currentId: number }) {
+  const { data } = useQuery({
+    queryKey: ['campaigns', 'other', currentId],
+    queryFn: async () => {
+      const [ongoing, upcoming, delivering] = await Promise.all([
+        campaignService.getCampaigns('ONGOING', 0, 6).catch(() => ({ content: [] as CampaignResponse[] })),
+        campaignService.getCampaigns('UPCOMING', 0, 6).catch(() => ({ content: [] as CampaignResponse[] })),
+        campaignService.getCampaigns('DELIVERING', 0, 6).catch(() => ({ content: [] as CampaignResponse[] })),
+      ])
+      const seen = new Set<number>([currentId])
+      const list: CampaignResponse[] = []
+      for (const item of [...ongoing.content, ...upcoming.content, ...delivering.content]) {
+        if (!seen.has(item.campaignId)) {
+          seen.add(item.campaignId)
+          list.push(item)
+        }
+        if (list.length >= 3) break
+      }
+      return list
+    },
+  })
+
+  if (!data || data.length === 0) return null
+
+  return (
+    <section className="mt-14 border-t border-[#e4ddcc] pt-10">
+      <div className="mb-6 flex items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-extrabold uppercase tracking-wider text-[#4a7c2f]">Khám phá thêm</p>
+          <h2 className="mt-1 text-2xl font-black text-[#1c1c18]">Các chiến dịch giải cứu khác</h2>
+        </div>
+        <a href="/chien-dich" className="inline-flex items-center gap-1.5 text-sm font-bold text-[#2b5619] hover:underline">
+          Xem tất cả <ArrowRight size={15} />
+        </a>
+      </div>
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {data.map((item) => {
+          const pct = progressOf(item)
+          const img = item.coverImageUrl || item.bannerImageUrl || bannerImg
+          return (
+            <a
+              key={item.campaignId}
+              href={`/chien-dich/${item.campaignId}`}
+              className="group flex flex-col overflow-hidden rounded-3xl border border-[#e4ddcc] bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-[#4a7c2f] hover:shadow-md"
+            >
+              <div className="relative h-44 overflow-hidden bg-[#ede8df]">
+                <img src={img} alt={item.title} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-extrabold text-[#2b5619] shadow-sm">
+                  {STATUS_LABEL[item.status] ?? item.status}
+                </span>
+              </div>
+              <div className="flex flex-1 flex-col p-5">
+                <h3 className="line-clamp-2 text-base font-black text-[#1c1c18] group-hover:text-[#2b5619]">{item.title}</h3>
+                {item.collectionSiteName && (
+                  <p className="mt-1.5 flex items-center gap-1 truncate text-xs text-[#6b7363]">
+                    <MapPin size={13} className="shrink-0 text-[#4a7c2f]" />
+                    <span className="truncate">{item.collectionSiteName}</span>
+                  </p>
+                )}
+                <div className="mt-auto pt-4">
+                  <div className="mb-1.5 flex items-baseline justify-between text-xs">
+                    <span className="font-black text-[#2b5619] text-sm">{formatVnd(item.rescuePricePerKg)}/kg</span>
+                    <span className="font-bold text-[#6b7363]">
+                      {formatKg(item.bookedVolumeKg)} / {formatKg(item.targetVolumeKg)}
+                    </span>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-[#ede8df]">
+                    <div className="h-full rounded-full bg-gradient-to-r from-[#4a7c2f] to-[#9ed67d]" style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+              </div>
+            </a>
+          )
+        })}
+      </div>
+    </section>
   )
 }
 
@@ -420,7 +502,7 @@ function ShippingRulesCard({ c }: { c: CampaignResponse }) {
                       {s.badge}
                     </span>
                   )}
-                  <span className="text-lg font-black leading-none sm:text-2xl">{s.fee}</span>
+                  <span className={`px-1.5 text-center font-black leading-none whitespace-nowrap ${s.badge ? 'text-lg sm:text-xl' : 'text-sm sm:text-base'}`}>{s.fee}</span>
                   <span className="mt-1 text-[11px] font-semibold opacity-80">{s.sub}</span>
                 </div>
               </div>
@@ -753,6 +835,7 @@ const QUICK_KG = [10, 20, 30, 50, 100]
 
 function PreOrderBox({ c }: { c: CampaignResponse }) {
   const { user } = useAuth()
+  const qc = useQueryClient()
   // Người mua chỉ nhập số kg, hệ thống tự chia thùng
   const [kgText, setKgText] = useState('5')
   // Cách nhận hàng: giao tận nơi (tính phí theo km + tổng kg) hoặc tự đến điểm tập kết (0đ)
@@ -763,6 +846,71 @@ function PreOrderBox({ c }: { c: CampaignResponse }) {
   // Một ô địa chỉ có gợi ý, chọn xong là ghim trên bản đồ
   const [addr, setAddr] = useState<PlaceValue>({ name: '', address: '' })
   const [addrError, setAddrError] = useState<string | null>(null)
+  const [addressMode, setAddressMode] = useState<'saved' | 'custom'>('saved')
+  const [selectedSavedId, setSelectedSavedId] = useState<number | 'profile' | null>(null)
+  const [customLabel, setCustomLabel] = useState('')
+  const [savedNotice, setSavedNotice] = useState<string | null>(null)
+  const savedAddrQ = useQuery({
+    queryKey: ['saved-addresses'],
+    queryFn: getSavedAddresses,
+    enabled: !!user,
+    staleTime: 60_000,
+  })
+  const savedAddresses = savedAddrQ.data ?? []
+  const hasSavedOptions = savedAddresses.length > 0 || Boolean(user?.address?.trim())
+
+  const saveNewAddr = useMutation({
+    mutationFn: () =>
+      createSavedAddress({
+        label: customLabel.trim() || undefined,
+        recipientName: name.trim() || user?.fullName || user?.name || 'Người nhận',
+        phone: phone.trim() || user?.phoneNumber || user?.phone || '',
+        address: addr.address.trim(),
+        latitude: addr.lat,
+        longitude: addr.lng,
+        isDefault: savedAddresses.length === 0,
+      }),
+    onSuccess: (created) => {
+      qc.invalidateQueries({ queryKey: ['saved-addresses'] })
+      setCustomLabel('')
+      setSavedNotice('Đã lưu địa chỉ mới vào sổ địa chỉ hồ sơ của bạn.')
+      applySavedAddress(created)
+    },
+    onError: (err) => setAddrError(getErrorMessage(err, 'Không lưu được địa chỉ vào hồ sơ.')),
+  })
+
+  const applySavedAddress = (s: SavedAddress) => {
+    setAddressMode('saved')
+    setSelectedSavedId(s.id)
+    setAddr({ name: s.label || '', address: s.address, lat: s.latitude, lng: s.longitude })
+    if (s.recipientName?.trim()) setName(s.recipientName.trim())
+    if (s.phone?.trim()) setPhone(s.phone.trim())
+    setAddrError(null)
+  }
+
+  const applyProfileAddress = () => {
+    if (!user?.address?.trim()) return
+    setAddressMode('saved')
+    setSelectedSavedId('profile')
+    setAddr({ name: 'Địa chỉ mặc định', address: user.address.trim() })
+    setAddrError(null)
+  }
+
+  // Tự động chọn địa chỉ mặc định của người dùng ngay khi tải xong sổ địa chỉ
+  useEffect(() => {
+    if (selectedSavedId != null || addressMode !== 'saved') return
+    if (savedAddresses.length > 0) {
+      const def = savedAddresses.find((a) => a.isDefault) ?? savedAddresses[0]
+      applySavedAddress(def)
+    } else if (savedAddrQ.isFetched) {
+      if (user?.address?.trim()) {
+        applyProfileAddress()
+      } else {
+        setAddressMode('custom')
+      }
+    }
+  }, [savedAddresses, savedAddrQ.isFetched, user?.address, selectedSavedId, addressMode])
+
   const address = addr.address.trim()
   const [note, setNote] = useState('')
 
@@ -831,8 +979,8 @@ function PreOrderBox({ c }: { c: CampaignResponse }) {
   // Bước 1 chỉ kiểm tra form rồi mở bước xác nhận; tạo đơn và sang PayOS ở bước 2
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    // Bản đồ tải được thì phải ghim vị trí: phí giao và hub nhận hàng tính từ đó
-    if (method === 'DELIVERY' && (!address || (addr.lat == null && 'google' in window))) {
+    // Bản đồ tải được thì phải ghim vị trí khi nhập địa chỉ mới; nếu dùng địa chỉ đã lưu thì chấp nhận (server tự định vị nếu thiếu toạ độ)
+    if (method === 'DELIVERY' && (!address || (addressMode === 'custom' && addr.lat == null && 'google' in window))) {
       setAddrError(address ? 'Chọn một gợi ý hoặc chạm bản đồ để ghim vị trí giao hàng.' : 'Nhập địa chỉ giao hàng.')
       return
     }
@@ -957,12 +1105,148 @@ function PreOrderBox({ c }: { c: CampaignResponse }) {
                   </ul>
                 </div>
               ) : (
-                <>
-                  <PlaceSearch id="po-address" label="Địa chỉ giao hàng" value={addr} onChange={setAddr} placeholder="Nhập số nhà, tên đường, vd: 45 Lê Lợi, Quận 1" />
-                  {user?.address && !addr.address && (
-                    <p className="text-xs text-[#6b7363]">Địa chỉ trong hồ sơ: {user.address}</p>
+                <div className="flex flex-col gap-3">
+                  {hasSavedOptions && (
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-bold text-[#1c1c18]">Địa chỉ giao hàng</span>
+                        <div className="inline-flex rounded-xl border border-[#e4ddcc] bg-[#faf7ef] p-0.5 text-xs font-bold">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAddressMode('saved')
+                              if (savedAddresses.length > 0) {
+                                const pick = savedAddresses.find((a) => a.id === selectedSavedId) ?? savedAddresses.find((a) => a.isDefault) ?? savedAddresses[0]
+                                applySavedAddress(pick)
+                              } else {
+                                applyProfileAddress()
+                              }
+                            }}
+                            className={`rounded-lg px-2.5 py-1 transition ${
+                              addressMode === 'saved' ? 'bg-[#326318] text-white shadow-sm' : 'text-[#5d6657] hover:text-[#1c1c18]'
+                            }`}
+                          >
+                            Địa chỉ đã lưu
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAddressMode('custom')
+                              setAddr({ name: '', address: '' })
+                              setAddrError(null)
+                            }}
+                            className={`rounded-lg px-2.5 py-1 transition ${
+                              addressMode === 'custom' ? 'bg-[#326318] text-white shadow-sm' : 'text-[#5d6657] hover:text-[#1c1c18]'
+                            }`}
+                          >
+                            + Địa chỉ khác
+                          </button>
+                        </div>
+                      </div>
+
+                      {addressMode === 'saved' && (
+                        <div className="flex flex-col gap-2">
+                          {savedAddresses.length > 0 ? (
+                            savedAddresses.map((s) => {
+                              const active = selectedSavedId === s.id
+                              return (
+                                <button
+                                  key={s.id}
+                                  type="button"
+                                  onClick={() => applySavedAddress(s)}
+                                  className={`flex items-start gap-2.5 rounded-2xl border p-3 text-left transition ${
+                                    active ? 'border-[#326318] bg-[#f2f9ed]' : 'border-[#e4ddcc] bg-white hover:border-[#9ed67d]'
+                                  }`}
+                                >
+                                  <span
+                                    className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                                      active ? 'border-[#326318] bg-[#326318] text-white' : 'border-[#c8c2b4] bg-white'
+                                    }`}
+                                  >
+                                    {active && <Check size={11} />}
+                                  </span>
+                                  <div className="min-w-0 flex-1 text-xs">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span className="font-extrabold text-[#1c1c18]">{s.recipientName}</span>
+                                      <span className="text-[#6b7363]">· {s.phone}</span>
+                                      {s.label && (
+                                        <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[#5d6657] border border-[#e4ddcc]">
+                                          {s.label}
+                                        </span>
+                                      )}
+                                      {s.isDefault && (
+                                        <span className="rounded-full bg-[#e7f3de] px-2 py-0.5 text-[10px] font-extrabold text-[#2b5619]">
+                                          Mặc định
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p className="mt-1 text-[#42493c]">{s.address}</p>
+                                  </div>
+                                </button>
+                              )
+                            })
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={applyProfileAddress}
+                              className="flex items-start gap-2.5 rounded-2xl border border-[#326318] bg-[#f2f9ed] p-3 text-left"
+                            >
+                              <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[#326318] bg-[#326318] text-white">
+                                <Check size={11} />
+                              </span>
+                              <div className="min-w-0 flex-1 text-xs">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="font-extrabold text-[#1c1c18]">{name || user?.fullName}</span>
+                                  <span className="rounded-full bg-[#e7f3de] px-2 py-0.5 text-[10px] font-extrabold text-[#2b5619]">
+                                    Mặc định
+                                  </span>
+                                </div>
+                                <p className="mt-1 text-[#42493c]">{user?.address}</p>
+                              </div>
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   )}
-                </>
+
+                  {(!hasSavedOptions || addressMode === 'custom') && (
+                    <div className="flex flex-col gap-2">
+                      <PlaceSearch
+                        id="po-address"
+                        label={hasSavedOptions ? '' : 'Địa chỉ giao hàng'}
+                        value={addr}
+                        onChange={(v) => {
+                          setAddr(v)
+                          setSavedNotice(null)
+                        }}
+                        placeholder="Nhập số nhà, tên đường, vd: 45 Lê Lợi, Quận 1"
+                      />
+                      {user && (
+                        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-[#d6dfce] bg-[#fafcf8] p-2.5">
+                          <input
+                            type="text"
+                            value={customLabel}
+                            onChange={(e) => setCustomLabel(e.target.value)}
+                            placeholder="Nhãn lưu (vd: Nhà, Công ty...)"
+                            maxLength={30}
+                            className="min-w-0 flex-1 rounded-lg border border-[#e4ddcc] bg-white px-2.5 py-1.5 text-xs text-[#1c1c18] outline-none focus:border-[#326318]"
+                          />
+                          <button
+                            type="button"
+                            disabled={!addr.address.trim() || saveNewAddr.isPending}
+                            onClick={() => saveNewAddr.mutate()}
+                            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#326318] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#254d12] disabled:opacity-50"
+                          >
+                            {saveNewAddr.isPending ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />}
+                            Lưu vào sổ địa chỉ
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {savedNotice && <p className="text-xs font-semibold text-[#2b5619]">{savedNotice}</p>}
+                </div>
               )}
               {addrError && <p className="text-sm font-semibold text-[#b3261e]">{addrError}</p>}
             </fieldset>

@@ -109,7 +109,7 @@ export default function QuickAssignManagerModal({
 
   const candidateManagers = useMemo(() => {
     return allManagers
-      .filter((m) => !isAssignedToTarget(m, target))
+      .filter((m) => scopeOf(m) === target.scopeType && !isAssignedToTarget(m, target))
       .slice()
       .sort((a, b) => Number(isFreeOrIdle(b)) - Number(isFreeOrIdle(a)) || a.fullName.localeCompare(b.fullName, 'vi'))
   }, [allManagers, target, closedCampaignIds, inactiveHubIds])
