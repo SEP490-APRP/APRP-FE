@@ -45,6 +45,32 @@ const BACKEND_ERROR_CODE_MAP: Record<number, string> = {
   4002: 'Dung lượng ảnh vượt quá giới hạn cho phép (tối đa 10MB)',
   4003: 'Tải tệp lên máy chủ lưu trữ thất bại',
 
+  // Thực đơn AI & Hồ sơ sức khỏe (Series 11000)
+  11001: 'Không tìm thấy chất gây dị ứng',
+  11002: 'Tên chất gây dị ứng đã tồn tại',
+  11003: 'Không tìm thấy tình trạng sức khỏe',
+  11004: 'Tên tình trạng sức khỏe đã tồn tại',
+  11005: 'Không tìm thấy thông tin dinh dưỡng của sản phẩm',
+  11006: 'Không tìm thấy kế hoạch bữa ăn',
+  11007: 'Bạn không có quyền xem hoặc sửa kế hoạch này',
+  11008: 'Không thể chuyển kế hoạch sang trạng thái này',
+  11009:
+    'Kho nông sản hiện không có đủ combo rau củ còn hàng phù hợp với yêu cầu (ngân sách, khẩu phần hoặc danh mục bữa) của bạn.',
+  11010: 'Combo nông sản này hiện đã hết hàng hoặc tạm thời ngưng cung cấp.',
+  11011: 'Món ăn chứa thành phần nằm trong danh mục dị ứng của bạn.',
+  11012: 'Tổng chi phí thực đơn vượt quá ngân sách bạn đã đặt ra.',
+  11013: 'Dịch vụ AI đang tạm ngưng, vui lòng thử lại sau',
+  11014: 'AI trả về dữ liệu không hợp lệ, vui lòng thử lại',
+  11015: 'Yêu cầu cập nhật hồ sơ đã được xác nhận',
+  11016: 'Không tìm thấy yêu cầu cập nhật hồ sơ',
+  11017: 'Không tìm thấy bữa ăn trong kế hoạch',
+  11018:
+    'Loại combo không phù hợp với bữa ăn (Bữa sáng không thể dùng combo trưa/tối và ngược lại)',
+  11019:
+    "Thực đơn đang ở trạng thái nháp. Vui lòng bấm 'Xác nhận thực đơn' để bắt đầu theo dõi bữa ăn!",
+  11020: 'Thực đơn này đã được lưu trữ, không thể chỉnh sửa thêm!',
+  11021: "Thực đơn đã xác nhận không thể xóa. Vui lòng chọn 'Lưu trữ' thay thế!",
+
   // Tài khoản & Vi phạm bom hàng (Series 1000)
   1026: 'Tài khoản của bạn đã bị khóa. Vui lòng liên hệ bộ phận hỗ trợ',
   1034: 'Tài khoản của bạn đang bị tạm khóa 7 ngày do vi phạm chính sách giao nhận (bom hàng 5 lần)',
@@ -87,6 +113,12 @@ const ENGLISH_MESSAGE_TRANSLATIONS: Record<string, string> = {
     'Hạn sử dụng không được ở trong quá khứ',
   'rejection reason is required':
     'Vui lòng nhập lý do từ chối',
+  'allergen warning: product contains allergens':
+    'Món ăn chứa thành phần nằm trong danh mục dị ứng của bạn.',
+  'no suitable combos found':
+    'Kho nông sản hiện không có đủ combo rau củ còn hàng phù hợp với yêu cầu (ngân sách, khẩu phần hoặc danh mục bữa) của bạn.',
+  'meal type mismatch':
+    'Loại combo không phù hợp với bữa ăn (Bữa sáng không thể dùng combo trưa/tối và ngược lại)',
 }
 
 const VIETNAMESE_CHARS = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i
@@ -100,7 +132,6 @@ export function getErrorMessage(
   fallback = 'Đã có lỗi xảy ra. Vui lòng thử lại.',
 ): string {
   if (isRecord(error)) {
-    // 1. Ưu tiên mã lỗi nghiệp vụ code
     const code =
       (isRecord(error.data) && typeof error.data.code === 'number' ? error.data.code : undefined) ??
       (isRecord(error.response) &&
@@ -109,11 +140,6 @@ export function getErrorMessage(
         ? (error.response.data.code as number)
         : undefined)
 
-    if (code && BACKEND_ERROR_CODE_MAP[code]) {
-      return BACKEND_ERROR_CODE_MAP[code]
-    }
-
-    // 2. Kiểm tra message từ API response
     let rawMsg: string | undefined
     if (isRecord(error.data) && typeof error.data.message === 'string' && error.data.message.trim()) {
       rawMsg = error.data.message.trim()
@@ -126,6 +152,16 @@ export function getErrorMessage(
       rawMsg = error.response.data.message.trim()
     } else if (typeof error.message === 'string' && error.message.trim()) {
       rawMsg = error.message.trim()
+    }
+
+    // Nếu Backend trả câu thông báo chi tiết bằng tiếng Việt (chứa tên combo/dị ứng cụ thể), giữ nguyên để người dùng dễ hiểu
+    if (rawMsg && VIETNAMESE_CHARS.test(rawMsg)) {
+      return rawMsg
+    }
+
+    // Ưu tiên ánh xạ theo mã lỗi nghiệp vụ code
+    if (code && BACKEND_ERROR_CODE_MAP[code]) {
+      return BACKEND_ERROR_CODE_MAP[code]
     }
 
     if (rawMsg) {
