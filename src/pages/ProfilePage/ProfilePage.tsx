@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useSearchParams, useLocation } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   User,
   MapPin,
@@ -39,12 +40,18 @@ import type { SavedAddress, SavedAddressRequest } from '@/types/address.types'
 import { useAuth, useUiStore, useNotificationStore } from '@/stores'
 import { globalShowAlert, globalShowConfirm } from '@/components/common/Popup'
 import { CapNongLoading } from '@/components/ui/Loading'
+import {
+  HEALTH_PROFILE_KEYS,
+  MEAL_PLAN_KEYS,
+  useHealthProfile,
+} from '@/features/meal-plan/hooks/useMealPlanQueries'
 import HealthProfileTab from './HealthProfileTab'
 import NotificationTab from './NotificationTab'
 
 type ActiveTab = 'account' | 'address' | 'health' | 'security' | 'notifications'
 
 export default function ProfilePage() {
+  const queryClient = useQueryClient()
   const { user: authUser, setUser: setAuthUser } = useAuth()
   const { showToast } = useUiStore()
   const unreadCount = useNotificationStore((s) => s.unreadCount)
@@ -94,6 +101,16 @@ export default function ProfilePage() {
 
   // Modal: Rescue Program Info & Badge Tiers
   const [isTierModalOpen, setIsTierModalOpen] = useState(false)
+  const { data: syncedHealthProfile } = useHealthProfile(true)
+
+  useEffect(() => {
+    if (syncedHealthProfile?.dietPreference && activeTab === 'account') {
+      const pref = syncedHealthProfile.dietPreference
+      if (pref === 'VEGAN' || pref === 'VEGETARIAN' || pref === 'NON_VEGETARIAN') {
+        setDietPreference(pref)
+      }
+    }
+  }, [syncedHealthProfile?.dietPreference, activeTab])
 
   // Load user profile on mount
   useEffect(() => {
@@ -188,6 +205,8 @@ export default function ProfilePage() {
       const res = await authService.updateAvatar(file)
       if (res.result) {
         setProfile(res.result)
+        queryClient.invalidateQueries({ queryKey: HEALTH_PROFILE_KEYS.profile })
+        queryClient.invalidateQueries({ queryKey: MEAL_PLAN_KEYS.all })
         if (authUser) {
           setAuthUser({
             ...authUser,
@@ -235,6 +254,8 @@ export default function ProfilePage() {
       const res = await authService.updateMyInfo(updateData)
       if (res.result) {
         setProfile(res.result)
+        queryClient.invalidateQueries({ queryKey: HEALTH_PROFILE_KEYS.profile })
+        queryClient.invalidateQueries({ queryKey: MEAL_PLAN_KEYS.all })
         if (authUser) {
           setAuthUser({
             ...authUser,
@@ -818,9 +839,9 @@ export default function ProfilePage() {
                             : 'border-[#dfd8cb] hover:bg-[#faf7f0]'
                         }`}
                       >
-                        <div className="text-lg mb-1">🥩</div>
-                        <div className="text-xs font-bold text-[#1c2317]">Đa dạng</div>
-                        <div className="text-[10px] text-[#717b69]">Ăn mặn & rau củ quả</div>
+                        <div className="text-lg mb-1">🍽️</div>
+                        <div className="text-xs font-bold text-[#1c2317]">Ăn đa dạng</div>
+                        <div className="text-[10px] text-[#717b69]">Đầy đủ rau củ, thịt cá &amp; ngũ cốc</div>
                       </button>
 
                       <button
@@ -833,7 +854,7 @@ export default function ProfilePage() {
                         }`}
                       >
                         <div className="text-lg mb-1">🥗</div>
-                        <div className="text-xs font-bold text-[#1c2317]">Ăn Chay</div>
+                        <div className="text-xs font-bold text-[#1c2317]">Ăn chay</div>
                         <div className="text-[10px] text-[#717b69]">Linh hoạt (trứng, sữa)</div>
                       </button>
 
@@ -847,8 +868,8 @@ export default function ProfilePage() {
                         }`}
                       >
                         <div className="text-lg mb-1">🌱</div>
-                        <div className="text-xs font-bold text-[#1c2317]">Thuần Chay</div>
-                        <div className="text-[10px] text-[#717b69]">100% Thực vật sạch</div>
+                        <div className="text-xs font-bold text-[#1c2317]">Thuần chay</div>
+                        <div className="text-[10px] text-[#717b69]">100% thực vật sạch</div>
                       </button>
                     </div>
                   </div>
