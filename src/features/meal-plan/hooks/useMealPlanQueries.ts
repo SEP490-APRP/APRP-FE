@@ -260,6 +260,26 @@ export function useHealthProfile(enabled = true) {
   })
 }
 
+/** Hook lấy danh mục dị ứng từ hệ thống */
+export function useAllergensCatalog(enabled = true) {
+  return useQuery({
+    queryKey: HEALTH_PROFILE_KEYS.allergens,
+    queryFn: () => healthProfileService.getAllergens(),
+    staleTime: 5 * 60 * 1000,
+    enabled,
+  })
+}
+
+/** Hook lấy danh mục tình trạng sức khỏe từ hệ thống */
+export function useHealthConditionsCatalog(enabled = true) {
+  return useQuery({
+    queryKey: HEALTH_PROFILE_KEYS.conditions,
+    queryFn: () => healthProfileService.getHealthConditions(),
+    staleTime: 5 * 60 * 1000,
+    enabled,
+  })
+}
+
 /** Hook trích xuất hồ sơ sức khỏe bằng AI (Flow A) */
 export function useExtractHealthProfile() {
   return useMutation({
@@ -275,6 +295,9 @@ export function useConfirmHealthProfile() {
       healthProfileService.confirmProfileUpdate(requestId, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: HEALTH_PROFILE_KEYS.profile })
+      queryClient.invalidateQueries({ queryKey: HEALTH_PROFILE_KEYS.allergens })
+      queryClient.invalidateQueries({ queryKey: HEALTH_PROFILE_KEYS.conditions })
+      queryClient.invalidateQueries({ queryKey: MEAL_PLAN_KEYS.all })
     },
   })
 }
@@ -286,6 +309,7 @@ export function useUpdateHealthProfile() {
     mutationFn: (data: ManualHealthProfileUpdateRequest) => healthProfileService.updateMyProfile(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: HEALTH_PROFILE_KEYS.profile })
+      queryClient.invalidateQueries({ queryKey: MEAL_PLAN_KEYS.all })
     },
   })
 }

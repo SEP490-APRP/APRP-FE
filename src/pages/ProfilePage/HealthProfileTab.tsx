@@ -1,183 +1,327 @@
-import React, { useState, useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  HeartPulse,
-  ShieldCheck,
   AlertTriangle,
-  Sparkles,
-  Save,
-  Loader2,
-  Check,
-  Plus,
-  X,
-  Apple,
-  Salad,
-  Flame,
-  Scale,
-  Send,
-  Info,
   ArrowRight,
-  RefreshCw,
-  Search,
+  Check,
   CheckCircle2,
+  HeartPulse,
+  Info,
+  Lightbulb,
+  Loader2,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Salad,
+  Save,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+  Sprout,
+  Utensils,
+  X,
 } from 'lucide-react'
 import {
-  healthProfileService,
-  type Allergen,
-  type HealthCondition,
-  type UserHealthProfile,
-  type ManualHealthProfileUpdateRequest,
-} from '@/services/healthProfile.service'
+  useAllergensCatalog,
+  useConfirmHealthProfile,
+  useExtractHealthProfile,
+  useHealthConditionsCatalog,
+  useHealthProfile,
+  useUpdateHealthProfile,
+} from '@/features/meal-plan/hooks/useMealPlanQueries'
+import {
+  DIET_PREFERENCE_OPTIONS,
+  formatDietPreferenceLabel,
+  normalizeDietPreference,
+  sameIdSet,
+  splitExtractionItems,
+  type HealthDietValue,
+} from '@/features/meal-plan/utils/healthProfileHelpers'
+import type { ProfileExtraction } from '@/services/healthProfile.types'
 import { useUiStore } from '@/stores/useUiStore'
-import { globalShowAlert } from '@/components/common/Popup'
+import { getErrorMessage } from '@/utils'
 
-// Default fallback catalogs matching backend sep.sql seeding in case DB is being initialized
-const DEFAULT_ALLERGENS: Allergen[] = [
-  { id: 1, name: 'Đậu phộng / Lạc' },
-  { id: 2, name: 'Phấn hoa thực vật' },
-  { id: 3, name: 'Đậu nành' },
-  { id: 4, name: 'Gluten / Lúa mì' },
-  { id: 5, name: 'Hải sản / Tôm cua' },
-  { id: 6, name: 'Trứng gà' },
-  { id: 7, name: 'Sữa bò / Lactose' },
-  { id: 8, name: 'Mè / Vừng' },
-  { id: 9, name: 'Cà rốt' },
-  { id: 10, name: 'Dưa leo' },
-  { id: 11, name: 'Nấm các loại' },
-  { id: 12, name: 'Cá biển' },
-]
-
-const DEFAULT_CONDITIONS: HealthCondition[] = [
-  { id: 1, name: 'Tiểu đường type 2 (Cần giảm đường bột)' },
-  { id: 2, name: 'Huyết áp cao (Ăn nhạt, nhiều kali)' },
-  { id: 3, name: 'Đau dạ dày / Tiêu hóa nhạy cảm' },
-  { id: 4, name: 'Ăn kiêng giảm cân (Keto / Low-carb)' },
-  { id: 5, name: 'Trào ngược dạ dày thực quản (GERD)' },
-  { id: 6, name: 'Gout / Tăng acid uric máu' },
-  { id: 7, name: 'Mỡ máu cao / Tim mạch' },
-  { id: 8, name: 'Suy thận nhẹ (Hạn chế kali, đạm cao)' },
-  { id: 9, name: 'Viêm xoang / Hạn chế đồ lạnh' },
-  { id: 10, name: 'Hội chứng ruột kích thích (IBS)' },
-]
-
-interface DietOption {
-  key: string
-  backendPref: 'NON_VEGETARIAN' | 'VEGETARIAN' | 'VEGAN'
-  title: string
-  subtitle: string
-  icon: React.ReactNode
+const DIET_ICON_MAP: Record<HealthDietValue, typeof Utensils> = {
+  NON_VEGETARIAN: Utensils,
+  VEGETARIAN: Salad,
+  VEGAN: Sprout,
 }
 
-const DIET_OPTIONS: DietOption[] = [
-  {
-    key: 'OMNIVORE',
-    backendPref: 'NON_VEGETARIAN',
-    title: 'Ăn Đa Dạng (Omnivore)',
-    subtitle: 'Không kiêng khem, ăn đầy đủ rau củ, thịt, cá & ngũ cốc',
-    icon: <Apple className="size-5 text-emerald-600" />,
-  },
-  {
-    key: 'VEGETARIAN',
-    backendPref: 'VEGETARIAN',
-    title: 'Ăn Chay (Vegetarian)',
-    subtitle: 'Thực phẩm gốc thực vật, có thể dùng trứng, sữa & mật ong',
-    icon: <Salad className="size-5 text-[#326318]" />,
-  },
-  {
-    key: 'VEGAN',
-    backendPref: 'VEGAN',
-    title: 'Thuần Chay (Vegan)',
-    subtitle: '100% nguồn gốc thực vật, không sử dụng phụ phẩm động vật',
-    icon: <Salad className="size-5 text-green-600" />,
-  },
-  {
-    key: 'KETO',
-    backendPref: 'NON_VEGETARIAN',
-    title: 'Keto / Low-Carb',
-    subtitle: 'Cắt giảm tối đa tinh bột và đường, ưu tiên chất béo tốt',
-    icon: <Flame className="size-5 text-amber-600" />,
-  },
-  {
-    key: 'BALANCED',
-    backendPref: 'NON_VEGETARIAN',
-    title: 'Cân Bằng / Eat Clean',
-    subtitle: 'Kiểm soát calo, giảm chế biến công nghiệp, giàu chất xơ',
-    icon: <Scale className="size-5 text-teal-600" />,
-  },
+const AI_QUICK_PROMPTS = [
+  'Tôi bị đau dạ dày và dị ứng đậu nành, cần lưu ý gì?',
+  'Tôi bị huyết áp cao, muốn ăn nhạt và hạn chế đường.',
+  'Tôi muốn chuyển sang ăn thuần chay và dị ứng hải sản.',
 ]
+
+interface CatalogSectionProps {
+  stepNumber: number
+  title: string
+  description: string
+  selectedTitle: string
+  catalogTitle: string
+  searchPlaceholder: string
+  emptySearchText: string
+  emptyCatalogText: string
+  aiHintText: string
+  items: { id: number; name: string }[]
+  selectedIds: number[]
+  searchValue: string
+  onSearchChange: (val: string) => void
+  onToggle: (id: number) => void
+  isLoading: boolean
+  isError: boolean
+  onRetry: () => void
+  tone: 'danger' | 'warn'
+}
+
+function HealthCatalogSection({
+  stepNumber,
+  title,
+  description,
+  selectedTitle,
+  catalogTitle,
+  searchPlaceholder,
+  emptySearchText,
+  emptyCatalogText,
+  aiHintText,
+  items,
+  selectedIds,
+  searchValue,
+  onSearchChange,
+  onToggle,
+  isLoading,
+  isError,
+  onRetry,
+  tone,
+}: CatalogSectionProps) {
+  const filteredItems = useMemo(() => {
+    const q = searchValue.trim().toLowerCase()
+    if (!q) return items
+    return items.filter((item) => item.name.toLowerCase().includes(q))
+  }, [items, searchValue])
+
+  const selectedItems = useMemo(
+    () => items.filter((item) => selectedIds.includes(item.id)),
+    [items, selectedIds],
+  )
+
+  const isDanger = tone === 'danger'
+
+  return (
+    <section className="rounded-3xl border border-line bg-white p-5 sm:p-6 shadow-xs space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-line">
+        <div>
+          <h4 className="text-sm font-extrabold text-ink flex items-center gap-2">
+            <span
+              className={`inline-flex size-6 items-center justify-center rounded-lg text-xs font-bold ${
+                isDanger ? 'bg-sale-soft text-sale' : 'bg-sun-100 text-soil-800'
+              }`}
+            >
+              {stepNumber}
+            </span>
+            <span>{title}</span>
+            {selectedIds.length > 0 && (
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                  isDanger ? 'bg-sale-soft text-sale' : 'bg-sun-100 text-soil-800'
+                }`}
+              >
+                Đã chọn {selectedIds.length}
+              </span>
+            )}
+          </h4>
+          <p className="mt-1 text-xs text-ink-muted">{description}</p>
+        </div>
+
+        <div className="relative w-full sm:w-64 shrink-0">
+          <Search className="size-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-ink-subtle" />
+          <input
+            type="text"
+            value={searchValue}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder={searchPlaceholder}
+            className="w-full rounded-xl border border-line bg-paper pl-8 pr-8 py-2 text-xs text-ink placeholder:text-ink-subtle focus:border-leaf-600 focus:bg-white focus:outline-hidden"
+          />
+          {searchValue && (
+            <button
+              type="button"
+              onClick={() => onSearchChange('')}
+              aria-label="Xóa từ khóa tìm kiếm"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-subtle hover:text-ink cursor-pointer"
+            >
+              <X size={13} />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {isError ? (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-sale/30 bg-sale-soft p-4 text-xs text-sale">
+          <div className="flex items-center gap-2 font-semibold">
+            <AlertTriangle size={16} className="shrink-0" />
+            <span>Không thể tải danh mục từ máy chủ. Vui lòng thử lại.</span>
+          </div>
+          <button
+            type="button"
+            onClick={onRetry}
+            className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-xl border border-sale/30 bg-white px-3 py-1.5 font-bold text-sale hover:bg-sale/5 cursor-pointer"
+          >
+            <RefreshCw size={13} />
+            <span>Thử lại</span>
+          </button>
+        </div>
+      ) : isLoading ? (
+        <div className="flex items-center gap-2 py-4 text-xs text-ink-muted">
+          <Loader2 size={15} className="animate-spin text-leaf-600" />
+          <span>Đang tải danh mục...</span>
+        </div>
+      ) : (
+        <>
+          {selectedItems.length > 0 && (
+            <div
+              className={`rounded-2xl border p-3.5 space-y-2 ${
+                isDanger
+                  ? 'border-sale/25 bg-sale-soft/70'
+                  : 'border-soil-200 bg-sun-50/70'
+              }`}
+            >
+              <div
+                className={`flex items-center gap-1.5 text-[11px] font-bold ${
+                  isDanger ? 'text-sale' : 'text-soil-800'
+                }`}
+              >
+                {isDanger ? <ShieldAlert size={14} /> : <Info size={14} />}
+                <span>{selectedTitle}</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {selectedItems.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onToggle(item.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border bg-white px-3 py-1.5 text-xs font-bold shadow-2xs transition cursor-pointer ${
+                      isDanger
+                        ? 'border-sale/30 text-sale hover:bg-sale/10'
+                        : 'border-soil-200 text-soil-800 hover:bg-sun-100'
+                    }`}
+                  >
+                    <span>{item.name}</span>
+                    <X size={13} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-ink-subtle">
+              {catalogTitle}
+            </div>
+            {items.length === 0 ? (
+              <p className="text-xs text-ink-muted py-2">{emptyCatalogText}</p>
+            ) : filteredItems.length === 0 ? (
+              <p className="text-xs text-ink-muted py-2">{emptySearchText}</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {filteredItems.map((item) => {
+                  const isSelected = selectedIds.includes(item.id)
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onToggle(item.id)}
+                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                        isSelected
+                          ? isDanger
+                            ? 'border-sale bg-sale text-white shadow-2xs'
+                            : 'border-soil-600 bg-soil-600 text-white shadow-2xs'
+                          : 'border-line bg-paper text-ink hover:border-leaf-500 hover:bg-leaf-50/50'
+                      }`}
+                    >
+                      {isSelected ? <Check size={13} /> : <Plus size={13} />}
+                      <span>{item.name}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      <div className="flex items-start gap-2 rounded-xl bg-paper px-3.5 py-2.5 text-[11px] text-ink-muted">
+        <Sparkles size={14} className="mt-0.5 shrink-0 text-leaf-600" />
+        <span>{aiHintText}</span>
+      </div>
+    </section>
+  )
+}
 
 export default function HealthProfileTab() {
   const navigate = useNavigate()
   const { showToast } = useUiStore()
 
-  // Data Catalogs
-  const [allergensList, setAllergensList] = useState<Allergen[]>(DEFAULT_ALLERGENS)
-  const [conditionsList, setConditionsList] = useState<HealthCondition[]>(DEFAULT_CONDITIONS)
-  const [loading, setLoading] = useState(true)
-  const [isSaving, setIsSaving] = useState(false)
+  const profileQuery = useHealthProfile()
+  const allergensQuery = useAllergensCatalog()
+  const conditionsQuery = useHealthConditionsCatalog()
+  const updateMutation = useUpdateHealthProfile()
+  const extractMutation = useExtractHealthProfile()
+  const confirmMutation = useConfirmHealthProfile()
 
-  // Current Selections
-  const [dietKey, setDietKey] = useState<string>('OMNIVORE')
+  const [dietPreference, setDietPreference] = useState<HealthDietValue>('NON_VEGETARIAN')
   const [selectedAllergenIds, setSelectedAllergenIds] = useState<number[]>([])
   const [selectedConditionIds, setSelectedConditionIds] = useState<number[]>([])
 
-  // Search / Quick Add
   const [allergenSearch, setAllergenSearch] = useState('')
   const [conditionSearch, setConditionSearch] = useState('')
-  const [customAllergenName, setCustomAllergenName] = useState('')
-  const [customConditionName, setCustomConditionName] = useState('')
 
-  // AI Assistant State
+  // Trạng thái Trợ lý AI phân tích & xác nhận lưu (Flow A)
   const [aiPrompt, setAiPrompt] = useState('')
-  const [isAiAnalyzing, setIsAiAnalyzing] = useState(false)
-  const [aiAdvice, setAiAdvice] = useState<string | null>(null)
-  const [isAiBoxOpen, setIsAiBoxOpen] = useState(false)
+  const [isAiBoxOpen, setIsAiBoxOpen] = useState(true)
+  const [extractedRequestId, setExtractedRequestId] = useState<number | null>(null)
+  const [extractedDiff, setExtractedDiff] = useState<ProfileExtraction | null>(null)
+  const [selectedAddConditions, setSelectedAddConditions] = useState<string[]>([])
+  const [selectedAddAllergies, setSelectedAddAllergies] = useState<string[]>([])
 
-  // Load user profile & catalogs
+  const savedDiet = normalizeDietPreference(profileQuery.data?.dietPreference)
+  const savedAllergenIds = useMemo(
+    () => (profileQuery.data?.allergens ?? []).map((a) => a.id).filter((id) => id > 0),
+    [profileQuery.data?.allergens],
+  )
+  const savedConditionIds = useMemo(
+    () => (profileQuery.data?.healthConditions ?? []).map((c) => c.id).filter((id) => id > 0),
+    [profileQuery.data?.healthConditions],
+  )
+
   useEffect(() => {
-    loadData()
-  }, [])
+    if (!profileQuery.data) return
+    setDietPreference(normalizeDietPreference(profileQuery.data.dietPreference))
+    setSelectedAllergenIds(
+      (profileQuery.data.allergens ?? []).map((a) => a.id).filter((id) => id > 0),
+    )
+    setSelectedConditionIds(
+      (profileQuery.data.healthConditions ?? []).map((c) => c.id).filter((id) => id > 0),
+    )
+  }, [profileQuery.data])
 
-  const loadData = async () => {
-    setLoading(true)
-    try {
-      // 1. Fetch catalogs (with fallback)
-      const [fetchedAllergens, fetchedConditions, userProfile] = await Promise.all([
-        healthProfileService.getAllergens().catch(() => DEFAULT_ALLERGENS),
-        healthProfileService.getHealthConditions().catch(() => DEFAULT_CONDITIONS),
-        healthProfileService.getMyProfile().catch(() => null),
-      ])
+  const isDirty = useMemo(() => {
+    if (!profileQuery.data) return false
+    return (
+      dietPreference !== savedDiet ||
+      !sameIdSet(selectedAllergenIds, savedAllergenIds) ||
+      !sameIdSet(selectedConditionIds, savedConditionIds)
+    )
+  }, [
+    profileQuery.data,
+    dietPreference,
+    savedDiet,
+    selectedAllergenIds,
+    savedAllergenIds,
+    selectedConditionIds,
+    savedConditionIds,
+  ])
 
-      if (fetchedAllergens && fetchedAllergens.length > 0) {
-        setAllergensList(fetchedAllergens)
-      }
-      if (fetchedConditions && fetchedConditions.length > 0) {
-        setConditionsList(fetchedConditions)
-      }
-
-      // 2. Hydrate user selection if exists
-      if (userProfile) {
-        // Map diet preference
-        const rawPref = userProfile.dietPreference || 'NON_VEGETARIAN'
-        if (rawPref === 'VEGAN') setDietKey('VEGAN')
-        else if (rawPref === 'VEGETARIAN') setDietKey('VEGETARIAN')
-        else setDietKey('OMNIVORE')
-
-        if (Array.isArray(userProfile.allergens)) {
-          setSelectedAllergenIds(userProfile.allergens.map((a) => a.id))
-        }
-        if (Array.isArray(userProfile.healthConditions)) {
-          setSelectedConditionIds(userProfile.healthConditions.map((c) => c.id))
-        }
-      }
-    } catch (err) {
-      console.error('Error loading health profile data:', err)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  // Toggle selection
   const toggleAllergen = (id: number) => {
     setSelectedAllergenIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
@@ -190,493 +334,341 @@ export default function HealthProfileTab() {
     )
   }
 
-  // Quick Add Custom
-  const handleAddCustomAllergen = () => {
-    const trimmed = customAllergenName.trim()
-    if (!trimmed) return
-
-    // Check if already in list
-    const existing = allergensList.find((a) => a.name.toLowerCase() === trimmed.toLowerCase())
-    if (existing) {
-      if (!selectedAllergenIds.includes(existing.id)) {
-        setSelectedAllergenIds((prev) => [...prev, existing.id])
-      }
-      setCustomAllergenName('')
-      return
-    }
-
-    // Create a client-side temporary item with negative ID
-    const newId = -Math.floor(Date.now() % 100000)
-    const newItem: Allergen = { id: newId, name: trimmed }
-    setAllergensList((prev) => [...prev, newItem])
-    setSelectedAllergenIds((prev) => [...prev, newId])
-    setCustomAllergenName('')
+  const handleReset = () => {
+    setDietPreference(savedDiet)
+    setSelectedAllergenIds(savedAllergenIds)
+    setSelectedConditionIds(savedConditionIds)
   }
 
-  const handleAddCustomCondition = () => {
-    const trimmed = customConditionName.trim()
-    if (!trimmed) return
-
-    const existing = conditionsList.find((c) => c.name.toLowerCase() === trimmed.toLowerCase())
-    if (existing) {
-      if (!selectedConditionIds.includes(existing.id)) {
-        setSelectedConditionIds((prev) => [...prev, existing.id])
-      }
-      setCustomConditionName('')
-      return
+  const handleSave = async () => {
+    if (!isDirty || updateMutation.isPending) return
+    try {
+      await updateMutation.mutateAsync({
+        dietPreference,
+        allergenIds: selectedAllergenIds.filter((id) => id > 0),
+        conditionIds: selectedConditionIds.filter((id) => id > 0),
+      })
+      showToast('Đã lưu hồ sơ dinh dưỡng & dị ứng thành công!')
+    } catch (err: unknown) {
+      showToast(getErrorMessage(err, 'Không thể lưu hồ sơ sức khỏe lúc này.'), 'error')
     }
-
-    const newId = -Math.floor(Date.now() % 100000)
-    const newItem: HealthCondition = { id: newId, name: trimmed }
-    setConditionsList((prev) => [...prev, newItem])
-    setSelectedConditionIds((prev) => [...prev, newId])
-    setCustomConditionName('')
   }
 
-  // AI Extraction Helper
   const handleAiAnalyze = async () => {
     if (!aiPrompt.trim()) {
-      showToast('Vui lòng nhập mô tả triệu chứng hoặc câu hỏi trước khi phân tích.')
+      showToast('Vui lòng nhập mô tả tình trạng sức khỏe hoặc dị ứng trước khi phân tích.', 'warning')
       return
     }
-
-    setIsAiAnalyzing(true)
-    setAiAdvice(null)
     try {
-      const res = await healthProfileService.extractProfile({ text: aiPrompt.trim() })
-      if (res?.diff) {
-        const diff = res.diff
-        if (diff.advice || diff.notes) {
-          setAiAdvice(diff.advice || diff.notes || '')
-        }
-
-        // Auto select matched allergens from catalog
-        const toAddAllergies = diff.addAllergies || []
-        const matchedAllergenIds = allergensList
-          .filter((a) =>
-            toAddAllergies.some((tag) => a.name.toLowerCase().includes(tag.toLowerCase())),
-          )
-          .map((a) => a.id)
-
-        // Auto select matched conditions
-        const toAddConditions = diff.addConditions || []
-        const matchedConditionIds = conditionsList
-          .filter((c) =>
-            toAddConditions.some((tag) => c.name.toLowerCase().includes(tag.toLowerCase())),
-          )
-          .map((c) => c.id)
-
-        if (matchedAllergenIds.length > 0) {
-          setSelectedAllergenIds((prev) => Array.from(new Set([...prev, ...matchedAllergenIds])))
-        }
-        if (matchedConditionIds.length > 0) {
-          setSelectedConditionIds((prev) => Array.from(new Set([...prev, ...matchedConditionIds])))
-        }
-
-        if (diff.dietPreference) {
-          const norm = diff.dietPreference.toUpperCase()
-          if (norm.includes('VEGAN')) setDietKey('VEGAN')
-          else if (norm.includes('VEGETARIAN') || norm.includes('CHAY')) setDietKey('VEGETARIAN')
-          else if (norm.includes('KETO')) setDietKey('KETO')
-        }
-
-        showToast('AI đã phân tích và tự động gắn các tag dinh dưỡng phù hợp!')
+      const res = await extractMutation.mutateAsync({ text: aiPrompt.trim() })
+      const diffObj = res.diff as ProfileExtraction & {
+        add_conditions?: string[]
+        add_allergies?: string[]
       }
-    } catch (err: any) {
-      console.error('Error analyzing health profile via AI:', err)
-      const msg = err?.response?.data?.message || err?.message || 'Có lỗi khi phân tích bằng AI.'
-      globalShowAlert(msg, 'Phân tích AI', 'error')
-    } finally {
-      setIsAiAnalyzing(false)
-    }
-  }
-
-  // Handle Save
-  const handleSave = async () => {
-    setIsSaving(true)
-    try {
-      const selectedDietOption = DIET_OPTIONS.find((d) => d.key === dietKey)
-      const backendPref = selectedDietOption?.backendPref || 'NON_VEGETARIAN'
-
-      // Filter out negative temp IDs before sending to backend API
-      const validAllergenIds = selectedAllergenIds.filter((id) => id > 0)
-      const validConditionIds = selectedConditionIds.filter((id) => id > 0)
-
-      const payload: ManualHealthProfileUpdateRequest = {
-        dietPreference: backendPref,
-        allergenIds: validAllergenIds,
-        conditionIds: validConditionIds,
-      }
-
-      await healthProfileService.updateMyProfile(payload)
-      globalShowAlert(
-        'Hồ sơ dinh dưỡng & dị ứng của bạn đã được cập nhật thành công! CapNong sẽ tự động kích hoạt cảnh báo an toàn trên các sản phẩm phù hợp.',
-        'Đã lưu thành công',
-        'success',
+      setExtractedRequestId(res.requestId)
+      setExtractedDiff(res.diff)
+      setSelectedAddConditions(
+        splitExtractionItems(diffObj?.addConditions || diffObj?.add_conditions),
       )
-      showToast('Đã lưu hồ sơ sức khỏe thành công!')
-    } catch (err: any) {
-      console.error('Error saving health profile:', err)
-      const msg = err?.response?.data?.message || err?.message || 'Không thể lưu hồ sơ sức khỏe.'
-      globalShowAlert(msg, 'Lỗi cập nhật', 'error')
-    } finally {
-      setIsSaving(false)
+      setSelectedAddAllergies(
+        splitExtractionItems(diffObj?.addAllergies || diffObj?.add_allergies),
+      )
+    } catch (err: unknown) {
+      showToast(getErrorMessage(err, 'Có lỗi khi phân tích bằng AI. Vui lòng thử lại.'), 'error')
     }
   }
 
-  // Filtered lists for search
-  const filteredAllergens = useMemo(() => {
-    if (!allergenSearch.trim()) return allergensList
-    const query = allergenSearch.toLowerCase()
-    return allergensList.filter((a) => a.name.toLowerCase().includes(query))
-  }, [allergensList, allergenSearch])
+  const hasAiChanges =
+    selectedAddConditions.length > 0 ||
+    selectedAddAllergies.length > 0 ||
+    (extractedDiff?.removeConditions?.length ?? 0) > 0 ||
+    (extractedDiff?.removeAllergies?.length ?? 0) > 0 ||
+    Boolean(extractedDiff?.dietPreference)
 
-  const filteredConditions = useMemo(() => {
-    if (!conditionSearch.trim()) return conditionsList
-    const query = conditionSearch.toLowerCase()
-    return conditionsList.filter((c) => c.name.toLowerCase().includes(query))
-  }, [conditionsList, conditionSearch])
+  const handleAiConfirm = async () => {
+    if (!extractedRequestId || !extractedDiff || !hasAiChanges) return
+    try {
+      const payloadDiff = {
+        ...extractedDiff,
+        addConditions: selectedAddConditions,
+        add_conditions: selectedAddConditions,
+        addAllergies: selectedAddAllergies,
+        add_allergies: selectedAddAllergies,
+      } as ProfileExtraction
+      await confirmMutation.mutateAsync({
+        requestId: extractedRequestId,
+        data: { diff: payloadDiff },
+      })
+      setExtractedDiff(null)
+      setExtractedRequestId(null)
+      setSelectedAddConditions([])
+      setSelectedAddAllergies([])
+      setAiPrompt('')
+      showToast('Đã áp dụng và lưu đề xuất AI vào hồ sơ sức khỏe!')
+    } catch (err: unknown) {
+      showToast(getErrorMessage(err, 'Không thể lưu đề xuất AI lúc này.'), 'error')
+    }
+  }
 
-  if (loading) {
+  const suggestedOptions =
+    (extractedDiff?.suggestedOptions ||
+      (extractedDiff as { suggested_options?: string[] } | null)?.suggested_options) ??
+    []
+
+  const toggleSuggestedCondition = (opt: string) => {
+    setSelectedAddConditions((prev) =>
+      prev.includes(opt) ? prev.filter((item) => item !== opt) : [...prev, opt],
+    )
+  }
+
+  if (profileQuery.isLoading) {
     return (
-      <div className="bg-white rounded-3xl border border-[#e6e0d3] p-12 text-center shadow-xs">
-        <Loader2 className="size-10 animate-spin text-[#326318] mx-auto mb-3" />
-        <p className="text-sm font-bold text-stone-600">
-          Đang tải hồ sơ dinh dưỡng & dị ứng cá nhân...
+      <div className="rounded-3xl border border-line bg-white p-12 text-center shadow-xs">
+        <Loader2 className="mx-auto mb-3 size-9 animate-spin text-leaf-600" />
+        <p className="text-sm font-bold text-ink">Đang tải hồ sơ dinh dưỡng &amp; dị ứng...</p>
+      </div>
+    )
+  }
+
+  if (profileQuery.isError) {
+    return (
+      <div className="rounded-3xl border border-sale/30 bg-white p-8 text-center shadow-xs space-y-3">
+        <AlertTriangle className="mx-auto size-9 text-sale" />
+        <p className="text-sm font-bold text-ink">Không thể tải hồ sơ sức khỏe</p>
+        <p className="text-xs text-ink-muted">
+          {getErrorMessage(profileQuery.error, 'Vui lòng kiểm tra kết nối và thử lại.')}
         </p>
+        <button
+          type="button"
+          onClick={() => void profileQuery.refetch()}
+          className="inline-flex items-center gap-2 rounded-xl bg-leaf-600 px-4 py-2 text-xs font-bold text-white hover:bg-leaf-700 cursor-pointer"
+        >
+          <RefreshCw size={14} />
+          <span>Tải lại</span>
+        </button>
       </div>
     )
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
-      {/* 1. Header Hero Card */}
-      <div className="bg-gradient-to-br from-[#f4faee] via-white to-[#edf7e7] rounded-3xl border border-[#d6ebd0] p-6 sm:p-7 shadow-xs relative overflow-hidden">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 relative z-10">
+    <div className="space-y-5">
+      {/* 0. Header tổng quan hồ sơ */}
+      <div className="relative overflow-hidden rounded-3xl border border-leaf-200 bg-gradient-to-br from-leaf-50 via-white to-paper p-5 sm:p-6 shadow-xs">
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-4">
-            <div className="w-13 h-13 rounded-2xl bg-[#326318] text-white flex items-center justify-center shrink-0 shadow-sm">
-              <HeartPulse size={28} />
+            <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-leaf-600 text-white shadow-xs">
+              <HeartPulse size={24} />
             </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="text-xl sm:text-2xl font-black text-[#1b2216] tracking-tight">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-lg sm:text-xl font-extrabold text-ink">
                   Hồ Sơ Dinh Dưỡng &amp; Dị Ứng
                 </h3>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                  <ShieldCheck size={14} className="text-emerald-700" />
+                <span className="inline-flex items-center gap-1 rounded-full border border-leaf-200 bg-leaf-100 px-2.5 py-0.5 text-[11px] font-bold text-leaf-800">
+                  <ShieldCheck size={13} />
                   <span>Đang bảo vệ an toàn</span>
                 </span>
               </div>
-              <p className="text-xs text-[#5c6853] mt-1.5 max-w-2xl leading-relaxed">
-                Khai báo dị ứng thực phẩm và tình trạng sức khỏe để hệ thống tự động cảnh báo nguy cơ
-                khi xem nông sản, combo và công thức món ăn.
+              <p className="max-w-2xl text-xs leading-relaxed text-ink-muted">
+                Thiết lập chế độ ăn, dị ứng thực phẩm và tình trạng sức khỏe để hệ thống tự động
+                lọc món và cảnh báo nguy cơ khi bạn xem nông sản hoặc tạo thực đơn AI.
               </p>
+              <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-semibold text-ink">
+                <span className="rounded-lg border border-line bg-white px-2.5 py-1">
+                  Chế độ: {formatDietPreferenceLabel(savedDiet)}
+                </span>
+                <span className="rounded-lg border border-line bg-white px-2.5 py-1">
+                  Dị ứng: {savedAllergenIds.length} mục
+                </span>
+                <span className="rounded-lg border border-line bg-white px-2.5 py-1">
+                  Tình trạng sức khỏe: {savedConditionIds.length} mục
+                </span>
+              </div>
             </div>
           </div>
 
-          {/* Quick link button to AI Meal Plan */}
-          <div className="shrink-0 flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => navigate('/ke-hoach-an-uong')}
-              className="py-2.5 px-4.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs flex items-center gap-2 shadow-sm hover:shadow active:scale-[0.98] transition-all cursor-pointer"
-            >
-              <Sparkles size={16} />
-              <span>Lên Kế Hoạch Ăn Uống (AI)</span>
-              <ArrowRight size={14} />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/ke-hoach-an-uong')}
+            className="inline-flex shrink-0 items-center justify-center gap-2 self-start lg:self-center rounded-2xl bg-leaf-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-leaf-700 cursor-pointer"
+          >
+            <Sparkles size={15} />
+            <span>Đi tới Thực đơn AI</span>
+            <ArrowRight size={14} />
+          </button>
         </div>
-
-        {/* Decorative background glow */}
-        <div className="absolute -top-12 -right-12 size-48 bg-emerald-200/30 rounded-full blur-2xl pointer-events-none" />
       </div>
 
-      {/* 2. Dietary Preference (Chế độ ăn uống ưu tiên) */}
-      <div className="bg-white rounded-3xl border border-[#e6e0d3] p-6 shadow-xs space-y-4">
+      {/* 1. Chế độ ăn uống ưu tiên (3 lựa chọn chuẩn khớp BE DietPreference) */}
+      <section className="rounded-3xl border border-line bg-white p-5 sm:p-6 shadow-xs space-y-4">
         <div>
-          <h4 className="text-sm font-black text-[#1b2216] uppercase tracking-wide flex items-center gap-2">
-            <Apple size={17} className="text-[#326318]" />
-            <span>1. Chế độ ăn uống ưu tiên (Dietary Preference)</span>
+          <h4 className="flex items-center gap-2 text-sm font-extrabold text-ink">
+            <span className="inline-flex size-6 items-center justify-center rounded-lg bg-leaf-100 text-xs font-bold text-leaf-800">
+              1
+            </span>
+            <span>Chế độ ăn uống ưu tiên</span>
           </h4>
-          <p className="text-xs text-[#717b6a] mt-0.5">
-            Lựa chọn phong cách dinh dưỡng chủ đạo để CapNong ưu tiên gợi ý thực đơn phù hợp.
+          <p className="mt-1 text-xs text-ink-muted">
+            Chọn chế độ dinh dưỡng chính để AI ưu tiên phối các gói combo phù hợp với bạn.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {DIET_OPTIONS.map((opt) => {
-            const isSelected = dietKey === opt.key
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {DIET_PREFERENCE_OPTIONS.map((opt) => {
+            const Icon = DIET_ICON_MAP[opt.value]
+            const isSelected = dietPreference === opt.value
             return (
               <button
-                key={opt.key}
+                key={opt.value}
                 type="button"
-                onClick={() => setDietKey(opt.key)}
-                className={`p-4 rounded-2xl border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between gap-3 ${
+                onClick={() => setDietPreference(opt.value)}
+                className={`flex flex-col justify-between gap-3 rounded-2xl border p-4 text-left transition cursor-pointer ${
                   isSelected
-                    ? 'border-[#326318] bg-[#f5faef] ring-2 ring-[#326318]/20 shadow-xs'
-                    : 'border-stone-200 bg-white hover:border-[#326318]/40 hover:bg-[#faf8f4]'
+                    ? 'border-leaf-600 bg-leaf-50/75 ring-2 ring-leaf-600/15'
+                    : 'border-line bg-white hover:border-leaf-400 hover:bg-paper'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <div className="p-2 rounded-xl bg-white border border-stone-200/80 shadow-2xs">
-                    {opt.icon}
+                  <div
+                    className={`rounded-xl border p-2 ${
+                      isSelected
+                        ? 'border-leaf-200 bg-white text-leaf-700'
+                        : 'border-line bg-paper text-ink-muted'
+                    }`}
+                  >
+                    <Icon size={18} />
                   </div>
                   <div
-                    className={`size-5 rounded-full border flex items-center justify-center transition-all ${
+                    className={`flex size-5 items-center justify-center rounded-full border transition ${
                       isSelected
-                        ? 'border-[#326318] bg-[#326318] text-white'
-                        : 'border-stone-300 bg-white'
+                        ? 'border-leaf-600 bg-leaf-600 text-white'
+                        : 'border-line-strong bg-white'
                     }`}
                   >
                     {isSelected && <Check size={12} strokeWidth={3} />}
                   </div>
                 </div>
                 <div>
-                  <h5 className="font-extrabold text-xs text-[#1b2216]">{opt.title}</h5>
-                  <p className="text-[11px] text-[#6d7765] mt-1 leading-snug">{opt.subtitle}</p>
+                  <h5 className="text-xs font-extrabold text-ink">{opt.label}</h5>
+                  <p className="mt-1 text-[11px] leading-snug text-ink-muted">{opt.subtitle}</p>
                 </div>
               </button>
             )
           })}
         </div>
-      </div>
+      </section>
 
-      {/* 3. Known Allergens (Dị ứng thực phẩm đã biết) */}
-      <div className="bg-white rounded-3xl border border-[#e6e0d3] p-6 shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-1 border-b border-[#f0ece2]">
-          <div>
-            <h4 className="text-sm font-black text-rose-800 uppercase tracking-wide flex items-center gap-2">
-              <span className="text-rose-600">🚫</span>
-              <span>2. Dị ứng thực phẩm (Known Food Allergens)</span>
-              {selectedAllergenIds.length > 0 && (
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold ml-1">
-                  Đã chọn {selectedAllergenIds.length}
-                </span>
-              )}
-            </h4>
-            <p className="text-xs text-[#717b6a] mt-0.5">
-              Hệ thống sẽ dán nhãn cảnh báo đỏ nguy hiểm nếu nông sản/món ăn có chứa thành phần này.
-            </p>
-          </div>
+      {/* 2. Dị ứng thực phẩm */}
+      <HealthCatalogSection
+        stepNumber={2}
+        title="Dị ứng thực phẩm"
+        description="Hệ thống sẽ cảnh báo và tự động loại bỏ các món chứa thành phần gây dị ứng khỏi thực đơn AI."
+        selectedTitle="Thực phẩm bạn đang khai báo dị ứng (nhấn để bỏ chọn):"
+        catalogTitle="Danh mục dị ứng trong hệ thống"
+        searchPlaceholder="Tìm nhanh thực phẩm gây dị ứng..."
+        emptySearchText="Không tìm thấy dị ứng phù hợp với từ khóa."
+        emptyCatalogText="Chưa có dữ liệu danh mục dị ứng."
+        aiHintText="Chưa thấy dị ứng bạn cần trong danh mục? Hãy mô tả ở mục Trợ lý AI (mục 4) để hệ thống tự nhận diện và lưu vào hồ sơ."
+        items={allergensQuery.data ?? []}
+        selectedIds={selectedAllergenIds}
+        searchValue={allergenSearch}
+        onSearchChange={setAllergenSearch}
+        onToggle={toggleAllergen}
+        isLoading={allergensQuery.isLoading}
+        isError={allergensQuery.isError}
+        onRetry={() => void allergensQuery.refetch()}
+        tone="danger"
+      />
 
-          {/* Quick search input */}
-          <div className="relative w-full sm:w-60">
-            <Search className="size-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
-            <input
-              type="text"
-              placeholder="Tìm nhanh dị ứng..."
-              value={allergenSearch}
-              onChange={(e) => setAllergenSearch(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-stone-200 text-xs focus:outline-hidden focus:border-rose-400 focus:ring-1 focus:ring-rose-400 bg-stone-50/50"
-            />
-          </div>
+      {/* 3. Tình trạng sức khỏe & bệnh lý */}
+      <HealthCatalogSection
+        stepNumber={3}
+        title="Tình trạng sức khỏe & bệnh lý"
+        description="Giúp AI cân đối thực đơn nhẹ bụng, giảm đường hoặc điều chỉnh thành phần phù hợp thể trạng."
+        selectedTitle="Tình trạng sức khỏe đang theo dõi (nhấn để bỏ chọn):"
+        catalogTitle="Danh mục tình trạng sức khỏe trong hệ thống"
+        searchPlaceholder="Tìm nhanh tình trạng sức khỏe..."
+        emptySearchText="Không tìm thấy tình trạng sức khỏe phù hợp với từ khóa."
+        emptyCatalogText="Chưa có dữ liệu danh mục tình trạng sức khỏe."
+        aiHintText="Nếu cần khai báo bệnh lý ngoài danh mục có sẵn, bạn có thể nhập mô tả ở Trợ lý AI ngay bên dưới."
+        items={conditionsQuery.data ?? []}
+        selectedIds={selectedConditionIds}
+        searchValue={conditionSearch}
+        onSearchChange={setConditionSearch}
+        onToggle={toggleCondition}
+        isLoading={conditionsQuery.isLoading}
+        isError={conditionsQuery.isError}
+        onRetry={() => void conditionsQuery.refetch()}
+        tone="warn"
+      />
+
+      {/* Thanh Lưu thay đổi cho các lựa chọn thủ công (mục 1–3) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-3xl border border-line bg-white p-5 shadow-xs">
+        <div className="flex items-center gap-2 text-xs">
+          {isDirty ? (
+            <>
+              <span className="size-2.5 rounded-full bg-sun-500 shrink-0" />
+              <span className="font-semibold text-soil-800">
+                Bạn có thay đổi chưa lưu trong hồ sơ dinh dưỡng.
+              </span>
+            </>
+          ) : (
+            <>
+              <ShieldCheck size={16} className="text-leaf-600 shrink-0" />
+              <span className="text-ink-muted">
+                Hồ sơ đã được đồng bộ với Thực đơn AI và giỏ hàng của bạn.
+              </span>
+            </>
+          )}
         </div>
 
-        {/* Selected allergens pill display */}
-        {selectedAllergenIds.length > 0 && (
-          <div className="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-2">
-            <div className="text-[11px] font-bold text-rose-800 flex items-center gap-1.5">
-              <AlertTriangle size={13} className="text-rose-600" />
-              <span>Các thực phẩm bạn ĐANG BỊ DỊ ỨNG (Click để bỏ chọn):</span>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {allergensList
-                .filter((a) => selectedAllergenIds.includes(a.id))
-                .map((a) => (
-                  <button
-                    key={a.id}
-                    type="button"
-                    onClick={() => toggleAllergen(a.id)}
-                    className="px-3 py-1.5 rounded-xl bg-white text-rose-700 border border-rose-300 font-extrabold text-xs shadow-2xs hover:bg-rose-100 transition-all flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <span>🚫 {a.name}</span>
-                    <X size={13} className="text-rose-500 hover:text-rose-800" />
-                  </button>
-                ))}
-            </div>
-          </div>
-        )}
-
-        {/* Catalog tags list */}
-        <div className="space-y-2">
-          <div className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">
-            Danh mục dị ứng phổ biến:
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {filteredAllergens.map((a) => {
-              const isSelected = selectedAllergenIds.includes(a.id)
-              return (
-                <button
-                  key={a.id}
-                  type="button"
-                  onClick={() => toggleAllergen(a.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                    isSelected
-                      ? 'bg-rose-600 text-white shadow-2xs'
-                      : 'bg-stone-50 text-stone-700 border border-stone-200/90 hover:border-rose-300 hover:bg-rose-50/40'
-                  }`}
-                >
-                  <span>{isSelected ? '🚫' : '+'}</span>
-                  <span>{a.name}</span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* Custom allergen input */}
-        <div className="pt-2 flex items-center gap-2 max-w-md">
-          <input
-            type="text"
-            placeholder="Thêm dị ứng khác (VD: Bột ngọt, Mù tạt...)"
-            value={customAllergenName}
-            onChange={(e) => setCustomAllergenName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault()
-                handleAddCustomAllergen()
-              }
-            }}
-            className="flex-1 px-3.5 py-2 rounded-xl border border-stone-200 text-xs focus:outline-hidden focus:border-rose-400 focus:ring-1 focus:ring-rose-400"
-          />
+        <div className="flex items-center gap-2.5 shrink-0">
+          {isDirty && (
+            <button
+              type="button"
+              onClick={handleReset}
+              disabled={updateMutation.isPending}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-4 py-2 text-xs font-bold text-ink-muted hover:bg-paper cursor-pointer disabled:opacity-50"
+            >
+              <RotateCcw size={14} />
+              <span>Hoàn tác</span>
+            </button>
+          )}
           <button
             type="button"
-            onClick={handleAddCustomAllergen}
-            disabled={!customAllergenName.trim()}
-            className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs disabled:opacity-40 transition-all cursor-pointer"
+            onClick={handleSave}
+            disabled={!isDirty || updateMutation.isPending}
+            className="inline-flex items-center gap-2 rounded-xl bg-leaf-600 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-leaf-700 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
           >
-            <Plus size={14} className="inline mr-1" />
-            Thêm
+            {updateMutation.isPending ? (
+              <>
+                <Loader2 size={14} className="animate-spin" />
+                <span>Đang lưu...</span>
+              </>
+            ) : (
+              <>
+                <Save size={14} />
+                <span>Lưu Hồ Sơ Sức Khỏe</span>
+              </>
+            )}
           </button>
         </div>
       </div>
 
-      {/* 4. Health Conditions & Diseases (Tình trạng sức khỏe & Bệnh lý) */}
-      <div className="bg-white rounded-3xl border border-[#e6e0d3] p-6 shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-1 border-b border-[#f0ece2]">
-          <div>
-            <h4 className="text-sm font-black text-amber-900 uppercase tracking-wide flex items-center gap-2">
-              <span className="text-amber-600">⚠️</span>
-              <span>3. Tình trạng sức khỏe &amp; Bệnh lý (Health Conditions)</span>
-              {selectedConditionIds.length > 0 && (
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold ml-1">
-                  Đã chọn {selectedConditionIds.length}
-                </span>
-              )}
-            </h4>
-            <p className="text-xs text-[#717b6a] mt-0.5">
-              Hệ thống sẽ đề xuất nhóm dinh dưỡng lành tính và cảnh báo nông sản có nguy cơ kích ứng
-              bệnh lý.
-            </p>
-          </div>
-
-          {/* Quick search input */}
-          <div className="relative w-full sm:w-60">
-            <Search className="size-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
-            <input
-              type="text"
-              placeholder="Tìm bệnh lý..."
-              value={conditionSearch}
-              onChange={(e) => setConditionSearch(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-stone-200 text-xs focus:outline-hidden focus:border-amber-400 focus:ring-1 focus:ring-amber-400 bg-stone-50/50"
-            />
-          </div>
-        </div>
-
-        {/* Selected conditions pill display */}
-        {selectedConditionIds.length > 0 && (
-          <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2">
-            <div className="text-[11px] font-bold text-amber-900 flex items-center gap-1.5">
-              <Info size={13} className="text-amber-700" />
-              <span>Tình trạng sức khỏe ĐANG THEO DÕI (Click để bỏ chọn):</span>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {conditionsList
-                .filter((c) => selectedConditionIds.includes(c.id))
-                .map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => toggleCondition(c.id)}
-                    className="px-3 py-1.5 rounded-xl bg-white text-amber-900 border border-amber-300 font-extrabold text-xs shadow-2xs hover:bg-amber-100 transition-all flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <span>⚠️ {c.name}</span>
-                    <X size={13} className="text-amber-600 hover:text-amber-900" />
-                  </button>
-                ))}
-            </div>
-          </div>
-        )}
-
-        {/* Catalog condition tags */}
-        <div className="space-y-2">
-          <div className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">
-            Danh mục tình trạng sức khỏe:
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {filteredConditions.map((c) => {
-              const isSelected = selectedConditionIds.includes(c.id)
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => toggleCondition(c.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                    isSelected
-                      ? 'bg-amber-600 text-white shadow-2xs'
-                      : 'bg-stone-50 text-stone-700 border border-stone-200/90 hover:border-amber-300 hover:bg-amber-50/40'
-                  }`}
-                >
-                  <span>{isSelected ? '⚠️' : '+'}</span>
-                  <span>{c.name}</span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* Custom condition input */}
-        <div className="pt-2 flex items-center gap-2 max-w-md">
-          <input
-            type="text"
-            placeholder="Thêm tình trạng khác (VD: Thiếu máu, Đau khớp...)"
-            value={customConditionName}
-            onChange={(e) => setCustomConditionName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault()
-                handleAddCustomCondition()
-              }
-            }}
-            className="flex-1 px-3.5 py-2 rounded-xl border border-stone-200 text-xs focus:outline-hidden focus:border-amber-400 focus:ring-1 focus:ring-amber-400"
-          />
-          <button
-            type="button"
-            onClick={handleAddCustomCondition}
-            disabled={!customConditionName.trim()}
-            className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs disabled:opacity-40 transition-all cursor-pointer"
-          >
-            <Plus size={14} className="inline mr-1" />
-            Thêm
-          </button>
-        </div>
-      </div>
-
-      {/* 5. Interactive Gemini AI Companion Card */}
-      <div className="bg-gradient-to-r from-purple-50 via-indigo-50/40 to-white rounded-3xl border border-purple-200/80 p-6 shadow-xs space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-purple-600 text-white rounded-xl shadow-2xs">
+      {/* 4. Trợ lý AI phân tích & bổ sung hồ sơ (Extract -> Confirm) */}
+      <section className="rounded-3xl border border-leaf-200 bg-paper-warm p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-leaf-600 text-white shadow-2xs">
               <Sparkles size={18} />
             </div>
             <div>
-              <h4 className="font-extrabold text-sm text-purple-950 flex items-center gap-1.5">
-                <span>Trợ Lý Gemini AI Phân Tích &amp; Tư Vấn Y Khoa</span>
+              <h4 className="text-sm font-extrabold text-ink">
+                4. Trợ lý AI phân tích &amp; bổ sung hồ sơ
               </h4>
-              <p className="text-[11px] text-purple-700">
-                Nhập triệu chứng tự nhiên, AI sẽ tư vấn thực phẩm kiêng cữ và tự động đánh dấu tag
-                cho bạn.
+              <p className="text-xs text-ink-muted">
+                Mô tả tự nhiên triệu chứng, dị ứng hoặc thói quen ăn uống để AI đề xuất và lưu trực
+                tiếp vào hồ sơ của bạn.
               </p>
             </div>
           </div>
@@ -684,121 +676,195 @@ export default function HealthProfileTab() {
           <button
             type="button"
             onClick={() => setIsAiBoxOpen((prev) => !prev)}
-            className="text-xs font-bold text-purple-700 hover:text-purple-900 px-3 py-1.5 rounded-xl border border-purple-200 bg-white hover:bg-purple-100/50 transition-colors cursor-pointer"
+            className="shrink-0 rounded-xl border border-line bg-white px-3 py-1.5 text-xs font-bold text-leaf-700 hover:bg-leaf-50 cursor-pointer"
           >
-            {isAiBoxOpen ? 'Thu gọn' : 'Mở trợ lý AI'}
+            {isAiBoxOpen ? 'Thu gọn' : 'Mở trợ lý'}
           </button>
         </div>
 
         {isAiBoxOpen && (
-          <div className="space-y-3 pt-2 border-t border-purple-100">
+          <div className="space-y-3 border-t border-line pt-4">
             <textarea
               rows={3}
-              placeholder="VD: Dạo này tôi hay bị ợ chua, trào ngược dạ dày khi ăn đồ cay nóng, dị ứng với đậu phộng và muốn chuyển sang ăn chay eat clean thì cần kiêng những gì?"
               value={aiPrompt}
               onChange={(e) => setAiPrompt(e.target.value)}
-              className="w-full p-3.5 rounded-2xl border border-purple-200 text-xs text-stone-800 placeholder-stone-400 focus:outline-hidden focus:ring-2 focus:ring-purple-400 bg-white shadow-inner resize-none"
+              placeholder="Ví dụ: Tôi bị trào ngược dạ dày, dị ứng tôm cua và muốn chuyển sang ăn chay..."
+              className="w-full resize-none rounded-2xl border border-line-strong bg-white p-3.5 text-xs text-ink placeholder:text-ink-subtle focus:border-leaf-600 focus:ring-2 focus:ring-leaf-600/15 focus:outline-hidden"
             />
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-[11px] text-stone-500 font-medium">Gợi ý câu hỏi:</span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setAiPrompt(
-                      'Tôi bị đau dạ dày và dị ứng đậu nành, cần kiêng gì khi đi chợ CapNong?',
-                    )
-                  }
-                  className="text-[10px] px-2.5 py-1 rounded-full bg-white border border-purple-200 text-purple-800 hover:bg-purple-100/70 font-semibold cursor-pointer"
-                >
-                  Đau dạ dày &amp; đậu nành
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setAiPrompt('Tôi bị huyết áp cao và muốn ăn nhạt, nhiều kali để hạ áp.')
-                  }
-                  className="text-[10px] px-2.5 py-1 rounded-full bg-white border border-purple-200 text-purple-800 hover:bg-purple-100/70 font-semibold cursor-pointer"
-                >
-                  Huyết áp cao
-                </button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-ink-muted">Gợi ý nhanh:</span>
+                {AI_QUICK_PROMPTS.map((sample) => (
+                  <button
+                    key={sample}
+                    type="button"
+                    onClick={() => setAiPrompt(sample)}
+                    className="rounded-full border border-line bg-white px-2.5 py-1 text-[11px] font-semibold text-leaf-800 hover:border-leaf-500 hover:bg-leaf-50 cursor-pointer"
+                  >
+                    {sample}
+                  </button>
+                ))}
               </div>
 
               <button
                 type="button"
-                disabled={isAiAnalyzing || !aiPrompt.trim()}
+                disabled={extractMutation.isPending || !aiPrompt.trim()}
                 onClick={handleAiAnalyze}
-                className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs disabled:opacity-50 transition-all cursor-pointer shrink-0"
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-leaf-600 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-leaf-700 cursor-pointer disabled:opacity-50"
               >
-                {isAiAnalyzing ? (
+                {extractMutation.isPending ? (
                   <>
                     <Loader2 size={14} className="animate-spin" />
-                    <span>Đang phân tích y khoa...</span>
+                    <span>Đang phân tích...</span>
                   </>
                 ) : (
                   <>
                     <Sparkles size={14} />
-                    <span>Phân Tích Bằng AI</span>
+                    <span>Phân tích bằng AI</span>
                   </>
                 )}
               </button>
             </div>
 
-            {aiAdvice && (
-              <div className="p-4 rounded-2xl bg-white border border-purple-200/90 shadow-2xs space-y-2 text-xs text-stone-700 leading-relaxed">
-                <div className="font-extrabold text-purple-900 flex items-center gap-1.5">
-                  <CheckCircle2 size={15} className="text-emerald-600" />
-                  <span>Lời khuyên từ Trợ lý Dinh Dưỡng Gemini:</span>
+            {extractedDiff && (
+              <div className="space-y-3.5 rounded-2xl border border-leaf-200 bg-white p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-leaf-800">
+                    <CheckCircle2 size={15} className="text-leaf-600" />
+                    <span>Đề xuất từ Trợ lý AI</span>
+                  </span>
+                  <span className="rounded-full bg-leaf-100 px-2.5 py-0.5 text-[11px] font-bold text-leaf-800">
+                    {hasAiChanges ? 'Chờ bạn xác nhận lưu' : 'Đã phản hồi tư vấn'}
+                  </span>
                 </div>
-                <p className="whitespace-pre-line text-stone-600">{aiAdvice}</p>
+
+                {(extractedDiff.advice || extractedDiff.notes) && (
+                  <div className="rounded-xl border border-line bg-paper p-3.5 text-xs leading-relaxed text-ink">
+                    <div className="mb-1 flex items-center gap-1.5 font-bold text-leaf-700">
+                      <Lightbulb size={14} />
+                      <span>Lời khuyên dinh dưỡng</span>
+                    </div>
+                    <p className="whitespace-pre-line">{extractedDiff.advice || extractedDiff.notes}</p>
+                  </div>
+                )}
+
+                {suggestedOptions.length > 0 && (
+                  <div className="space-y-1.5">
+                    <span className="block text-[11px] font-bold text-ink">
+                      Gợi ý bổ sung (nhấn để chọn hoặc bỏ chọn):
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {suggestedOptions.map((opt) => {
+                        const active = selectedAddConditions.includes(opt)
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => toggleSuggestedCondition(opt)}
+                            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+                              active
+                                ? 'border-leaf-600 bg-leaf-100 text-leaf-800'
+                                : 'border-line bg-paper text-ink-muted hover:border-leaf-400'
+                            }`}
+                          >
+                            {active ? <Check size={12} /> : <Plus size={12} />}
+                            <span>{opt}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {extractedDiff.dietPreference && (
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="font-semibold text-ink-muted">Chế độ ăn đề xuất:</span>
+                    <span className="rounded-lg border border-leaf-200 bg-leaf-50 px-2.5 py-0.5 font-bold text-leaf-800">
+                      {formatDietPreferenceLabel(extractedDiff.dietPreference)}
+                    </span>
+                  </div>
+                )}
+
+                {selectedAddAllergies.length > 0 && (
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-bold text-sale">Dị ứng sẽ thêm:</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {selectedAddAllergies.map((name) => (
+                        <span
+                          key={name}
+                          className="inline-flex items-center gap-1 rounded-lg border border-sale/30 bg-sale-soft px-2.5 py-1 text-xs font-bold text-sale"
+                        >
+                          + {name}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedAddAllergies((prev) => prev.filter((item) => item !== name))
+                            }
+                            aria-label={`Bỏ ${name}`}
+                            className="cursor-pointer"
+                          >
+                            <X size={12} />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {selectedAddConditions.length > 0 && (
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-bold text-soil-800">
+                      Tình trạng sức khỏe sẽ thêm:
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {selectedAddConditions.map((name) => (
+                        <span
+                          key={name}
+                          className="inline-flex items-center gap-1 rounded-lg border border-soil-200 bg-sun-50 px-2.5 py-1 text-xs font-bold text-soil-800"
+                        >
+                          + {name}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedAddConditions((prev) => prev.filter((item) => item !== name))
+                            }
+                            aria-label={`Bỏ ${name}`}
+                            className="cursor-pointer"
+                          >
+                            <X size={12} />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {hasAiChanges && (
+                  <button
+                    type="button"
+                    onClick={handleAiConfirm}
+                    disabled={confirmMutation.isPending}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-leaf-600 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-leaf-700 cursor-pointer disabled:opacity-50"
+                  >
+                    {confirmMutation.isPending ? (
+                      <>
+                        <Loader2 size={14} className="animate-spin" />
+                        <span>Đang xác nhận lưu...</span>
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 size={15} />
+                        <span>Xác nhận &amp; Lưu đề xuất AI vào hồ sơ</span>
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
             )}
           </div>
         )}
-      </div>
-
-      {/* 6. Footer Actions & Save Bar */}
-      <div className="bg-white rounded-3xl border border-[#e6e0d3] p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="text-xs text-[#626e5a] flex items-center gap-2">
-          <ShieldCheck size={16} className="text-[#326318] shrink-0" />
-          <span>
-            Dữ liệu sức khỏe được mã hóa an toàn và chỉ sử dụng để bảo vệ trải nghiệm mua sắm của
-            bạn.
-          </span>
-        </div>
-
-        <div className="flex items-center gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={loadData}
-            disabled={isSaving}
-            className="py-2.5 px-4 rounded-xl border border-stone-200 text-stone-600 hover:bg-stone-50 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
-          >
-            <RefreshCw size={14} />
-            <span>Khôi phục</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={isSaving}
-            className="py-2.5 px-6 rounded-xl bg-[#326318] hover:bg-[#254b12] text-white font-extrabold text-xs flex items-center gap-2 shadow-sm hover:shadow active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50"
-          >
-            {isSaving ? (
-              <>
-                <Loader2 size={15} className="animate-spin" />
-                <span>Đang lưu...</span>
-              </>
-            ) : (
-              <>
-                <Save size={15} />
-                <span>Lưu Hồ Sơ Sức Khỏe</span>
-              </>
-            )}
-          </button>
-        </div>
-      </div>
+      </section>
     </div>
   )
 }
