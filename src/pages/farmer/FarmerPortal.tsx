@@ -502,7 +502,7 @@ export default function FarmerPortal({
     { name: 'Khiếu nại & Trợ giúp', icon: AlertTriangle, id: 'disputes' },
     { name: 'Đánh giá', icon: MessageSquare, id: 'reviews' },
     { name: 'Bài viết & Bảng tin', icon: BookOpen, id: 'blogs' },
-    { name: 'Voucher', icon: Gift, id: 'vouchers' },
+    { name: 'Mã giảm giá', icon: Gift, id: 'vouchers' },
     { name: 'Thông báo', icon: Bell, id: 'notifications' },
     { name: 'Tin nhắn', icon: Send, id: 'messages' },
     { name: 'Ví tiền', icon: Wallet, id: 'wallet' },

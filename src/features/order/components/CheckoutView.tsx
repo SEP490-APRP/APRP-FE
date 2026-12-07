@@ -665,7 +665,7 @@ export const CheckoutView: React.FC = () => {
       )
       globalShowAlert(`Đã lưu thành công mã "${code}" vào ví của bạn! Bạn có thể chọn để áp dụng ngay.`, 'Lưu mã thành công', 'success')
     } catch (err: any) {
-      const errMsg = getErrorMessage(err, 'Mã voucher này đã hết lượt lưu hoặc không còn khả dụng.')
+      const errMsg = getErrorMessage(err, 'Mã giảm giá này đã hết lượt lưu hoặc không còn khả dụng.')
       setVoucherError(errMsg)
       globalShowAlert(errMsg, 'Không thể lưu mã', 'error')
     } finally {
@@ -696,13 +696,13 @@ export const CheckoutView: React.FC = () => {
         })
         matchedVoucher = updatedList.find((vc) => vc.voucherCode?.trim().toUpperCase() === code)
       } catch (err: any) {
-        setVoucherError(err?.response?.data?.message || 'Mã voucher không tồn tại, đã hết lượt hoặc hết hạn.')
+        setVoucherError(err?.response?.data?.message || 'Mã giảm giá không tồn tại, đã hết lượt hoặc hết hạn.')
         return
       }
     }
 
     if (!matchedVoucher) {
-      setVoucherError('Không tìm thấy thông tin voucher.')
+      setVoucherError('Không tìm thấy thông tin mã giảm giá.')
       return
     }
 
@@ -727,7 +727,7 @@ export const CheckoutView: React.FC = () => {
     const matchedVoucher = overrideVoucher || myVouchers.find((vc) => vc.voucherCode?.trim().toUpperCase() === upper)
 
     if (!matchedVoucher) {
-      setVoucherError('Voucher không tồn tại trong kho.')
+      setVoucherError('Mã giảm giá không tồn tại trong kho.')
       return
     }
 
@@ -738,7 +738,7 @@ export const CheckoutView: React.FC = () => {
     }
 
     if (!selectedVoucherCodes.includes(upper) && !getVoucherEligibility(matchedVoucher)) {
-      setVoucherError('Voucher không đủ điều kiện với đơn hàng hiện tại.')
+      setVoucherError('Mã giảm giá không đủ điều kiện với đơn hàng hiện tại.')
       return
     }
 
@@ -1610,7 +1610,7 @@ export const CheckoutView: React.FC = () => {
                         ) : null}
                         {shopPreview?.voucherDiscount && shopPreview.voucherDiscount > 0 ? (
                           <span className="text-red-600 font-bold ml-1 whitespace-nowrap">
-                            · Giảm voucher: -{shopPreview.voucherDiscount.toLocaleString('vi-VN')}&nbsp;đ
+                            · Giảm mã ưu đãi: -{shopPreview.voucherDiscount.toLocaleString('vi-VN')}&nbsp;đ
                           </span>
                         ) : null}
                       </div>
@@ -1648,7 +1648,7 @@ export const CheckoutView: React.FC = () => {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Ticket size={20} className="text-emerald-600" />
-                  <h3 className="font-bold text-sm text-ink">CapNong Voucher</h3>
+                  <h3 className="font-bold text-sm text-ink">Mã Giảm Giá CapNong</h3>
                 </div>
                 <button
                   type="button"
@@ -1673,7 +1673,7 @@ export const CheckoutView: React.FC = () => {
                     <div className="text-xs font-bold text-ink">
                       {selectedVoucherCodes.length > 0
                         ? `Đang áp dụng: ${selectedVoucherCodes.join(', ')}`
-                        : 'Mã Giảm Giá & Freeship'}
+                        : 'Mã Giảm Giá Đơn & Phí Ship'}
                     </div>
                     <div className="text-[10px] text-emerald-700 font-medium">
                       {myVouchers.length > 0
@@ -1793,7 +1793,7 @@ export const CheckoutView: React.FC = () => {
 
                 {discount > 0 && (
                   <div className="flex justify-between items-center text-red-600 gap-2">
-                    <span className="whitespace-nowrap">Giảm giá voucher:</span>
+                    <span className="whitespace-nowrap">Giảm giá từ mã:</span>
                     <span className="font-semibold whitespace-nowrap shrink-0">-{discount.toLocaleString('vi-VN')}&nbsp;đ</span>
                   </div>
                 )}
@@ -2236,8 +2236,8 @@ export const CheckoutView: React.FC = () => {
                   <Ticket size={18} />
                 </div>
                 <div>
-                  <h3 className="font-bold text-base text-ink">CapNong Voucher</h3>
-                  <p className="text-[11px] text-ink-muted">Chọn mã giảm giá & miễn phí vận chuyển</p>
+                  <h3 className="font-bold text-base text-ink">Mã Giảm Giá CapNong</h3>
+                  <p className="text-[11px] text-ink-muted">Chọn mã giảm giá đơn hàng & phí vận chuyển</p>
                 </div>
               </div>
               <button
@@ -2253,7 +2253,7 @@ export const CheckoutView: React.FC = () => {
             <div className="p-4 bg-stone-50 border-b border-line">
               <div className="flex gap-2">
                 <Input
-                  placeholder="Nhập mã CapNong Voucher..."
+                  placeholder="Nhập mã giảm giá CapNong..."
                   value={inputVoucherCode}
                   onChange={(e) => {
                     setInputVoucherCode(e.target.value.toUpperCase())
@@ -2287,9 +2287,9 @@ export const CheckoutView: React.FC = () => {
               {myVouchers.filter((v) => Boolean(v.isCollected)).length === 0 ? (
                 <div className="text-center py-12 text-ink-muted text-xs space-y-2.5">
                   <Ticket size={40} className="mx-auto text-gray-300" />
-                  <p className="font-bold text-stone-700 text-sm">Ví voucher của bạn đang trống</p>
+                  <p className="font-bold text-stone-700 text-sm">Ví mã giảm giá của bạn đang trống</p>
                   <p className="max-w-xs mx-auto text-gray-500">
-                    Bạn chưa có mã giảm giá nào trong ví. Hãy ghé thăm trang Cửa hàng để bấm "Lưu Voucher" trước khi quay lại áp dụng thanh toán.
+                    Bạn chưa có mã giảm giá nào trong ví. Hãy ghé thăm trang Cửa hàng để bấm "Lưu mã" trước khi quay lại áp dụng thanh toán.
                   </p>
                   {checkoutShops.length > 0 && (
                     <div className="pt-2">
@@ -2302,7 +2302,7 @@ export const CheckoutView: React.FC = () => {
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer shadow-xs transition-colors"
                       >
                         <Store size={14} />
-                        <span>Ghé gian hàng {checkoutShops[0].shopName || 'Shop'} nhận voucher</span>
+                        <span>Ghé gian hàng {checkoutShops[0].shopName || 'Cửa hàng'} nhận mã giảm giá</span>
                       </button>
                     </div>
                   )}
@@ -2340,7 +2340,7 @@ export const CheckoutView: React.FC = () => {
                             <div className="flex items-center justify-between">
                               <h4 className="text-xs font-black uppercase tracking-wider text-blue-800 flex items-center gap-1.5">
                                 <Truck size={14} className="text-blue-600" />
-                                Mã Miễn Phí Vận Chuyển
+                                Mã Giảm Phí Vận Chuyển
                               </h4>
                               <span className="text-[10px] text-ink-muted">Tối đa 1 mã</span>
                             </div>
@@ -2384,7 +2384,7 @@ export const CheckoutView: React.FC = () => {
                                           {vc.voucherCode}
                                         </span>
                                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">
-                                          Freeship
+                                          Giảm phí ship
                                         </span>
                                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-700">
                                           {isPlatform ? 'Toàn sàn' : 'Shop'}
@@ -2402,7 +2402,7 @@ export const CheckoutView: React.FC = () => {
                                       <p className="text-xs font-bold text-ink">
                                         {vc.voucherType === 'PERCENTAGE'
                                           ? `Giảm ${vc.discountValue}% phí vận chuyển`
-                                          : `Miễn phí vận chuyển ${Number(vc.discountValue).toLocaleString('vi-VN')}đ`}
+                                          : `Giảm ${Number(vc.discountValue).toLocaleString('vi-VN')}đ phí vận chuyển`}
                                         {vc.voucherType === 'PERCENTAGE' && vc.maxDiscount ? ` (Tối đa ${Number(vc.maxDiscount).toLocaleString('vi-VN')}đ)` : ''}
                                       </p>
                                       <p className="text-[11px] text-ink-muted mt-0.5">
@@ -2417,7 +2417,7 @@ export const CheckoutView: React.FC = () => {
                                       )}
                                       {!isCollected && isOutOfStock && (
                                         <p className="text-[10px] text-rose-600 mt-1 font-medium">
-                                          Mã voucher này đã được thu thập hết lượt
+                                          Mã giảm giá này đã được thu thập hết lượt
                                         </p>
                                       )}
                                       {vc.expiryDate && (
@@ -2525,7 +2525,7 @@ export const CheckoutView: React.FC = () => {
                                               : 'bg-amber-100 text-amber-800'
                                             }`}
                                         >
-                                          {isPlatform ? 'Toàn sàn' : 'Voucher Shop'}
+                                          {isPlatform ? 'Toàn sàn' : 'Mã Cửa hàng'}
                                         </span>
                                         {isCollected ? (
                                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-0.5">
@@ -2555,7 +2555,7 @@ export const CheckoutView: React.FC = () => {
                                       )}
                                       {!isCollected && isOutOfStock && (
                                         <p className="text-[10px] text-rose-600 mt-1 font-medium">
-                                          Mã voucher này đã được thu thập hết lượt
+                                          Mã giảm giá này đã được thu thập hết lượt
                                         </p>
                                       )}
                                       {vc.expiryDate && (

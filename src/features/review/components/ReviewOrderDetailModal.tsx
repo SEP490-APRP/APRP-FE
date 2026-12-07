@@ -318,7 +318,7 @@ export function ReviewOrderDetailModal({
 
                   {voucherDiscount > 0 && (
                     <div className="flex justify-between items-center text-rose-600 font-semibold">
-                      <span>Giảm giá voucher</span>
+                      <span>Giảm giá từ mã</span>
                       <span className="tabular-nums">-{voucherDiscount.toLocaleString('vi-VN')}&nbsp;đ</span>
                     </div>
                   )}

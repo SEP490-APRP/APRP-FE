@@ -729,7 +729,7 @@ export default function ProfilePage() {
                   className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-xs text-[#4e5845] hover:bg-[#f5f1e8] hover:text-[#1b2216] transition-colors"
                 >
                   <Ticket size={16} className="text-amber-600" />
-                  <span className="flex-1">Kho Voucher của tôi</span>
+                  <span className="flex-1">Kho Mã Giảm Giá của tôi</span>
                 </a>
               </nav>
             </div>
@@ -1313,7 +1313,7 @@ export default function ProfilePage() {
                       icon: '🌾',
                       range: '5 kg – 19.9 kg',
                       color: 'border-green-200 bg-green-50/50 text-green-900',
-                      perk: 'Tặng voucher giảm 15k, gắn huy hiệu Cứu Tinh nổi bật khi đánh giá sản phẩm.',
+                      perk: 'Tặng mã giảm giá 15k, gắn huy hiệu Cứu Tinh nổi bật khi đánh giá sản phẩm.',
                     },
                     {
                       tier: 'Hiệp Sĩ Nông Nghiệp',
@@ -1327,7 +1327,7 @@ export default function ProfilePage() {
                       icon: '🌟',
                       range: 'Từ 50 kg trở lên',
                       color: 'border-amber-200 bg-amber-50/50 text-amber-900',
-                      perk: 'Hạng danh dự cao nhất, voucher độc quyền 25k, nhận quà tri ân thường niên từ CapNong.',
+                      perk: 'Hạng danh dự cao nhất, mã giảm giá độc quyền 25k, nhận quà tri ân thường niên từ CapNong.',
                     },
                   ].map((item) => (
                     <div

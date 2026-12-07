@@ -475,7 +475,7 @@ export const BuyerOrderDetailModal: React.FC<BuyerOrderDetailModalProps> = ({
 
                 {order.voucherDiscountAmount !== undefined && order.voucherDiscountAmount > 0 && (
                   <div className="flex justify-between items-center text-red-600 font-bold">
-                    <span>Giảm giá Voucher:</span>
+                    <span>Giảm giá từ mã:</span>
                     <span>-{Number(order.voucherDiscountAmount).toLocaleString('vi-VN')} đ</span>
                   </div>
                 )}

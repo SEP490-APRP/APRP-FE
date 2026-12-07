@@ -217,10 +217,10 @@ export function getTransactionTitle(tx: WalletTransactionResponse): string {
     return 'Phí dịch vụ giao hàng'
   }
   if (tx.type === 'PLATFORM_VOUCHER_SUBSIDY') {
-    return 'Sàn bù voucher giảm giá'
+    return 'Sàn bù mã giảm giá đơn hàng'
   }
   if (tx.type === 'PLATFORM_FREESHIP_SUBSIDY') {
-    return 'Sàn bù voucher freeship'
+    return 'Sàn bù mã giảm phí vận chuyển'
   }
   if (tx.type === 'PLATFORM_REFUND_DEDUCT') {
     return 'Điều chỉnh phí sàn do hoàn tiền'

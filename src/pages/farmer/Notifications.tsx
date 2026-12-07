@@ -133,7 +133,7 @@ function parseNotificationAction(nt: NotificationItem) {
   if (text.includes('voucher') || text.includes('mã giảm giá')) {
     return {
       type: 'VOUCHERS' as const,
-      label: 'Xem voucher',
+      label: 'Xem mã giảm giá',
       targetTab: 'vouchers',
     }
   }
