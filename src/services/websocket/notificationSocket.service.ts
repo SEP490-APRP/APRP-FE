@@ -154,6 +154,18 @@ class NotificationSocketService {
         const notif: NotificationItem = raw
         console.log('[WS Notification] 🔔 Received real-time notification:', notif)
         void queryClient.invalidateQueries({ queryKey: ['shop-orders'] })
+        const nType = (notif.type ?? '').toUpperCase()
+        if (nType.startsWith('HUB_TRIP') || nType.startsWith('CAMPAIGN') || nType === 'SHIPPER_HUB_READY') {
+          void queryClient.invalidateQueries({ queryKey: ['admin-hubs'] })
+          void queryClient.invalidateQueries({ queryKey: ['hub-incoming-trips'] })
+          void queryClient.invalidateQueries({ queryKey: ['admin-campaigns'] })
+          void queryClient.invalidateQueries({ queryKey: ['admin-campaign'] })
+          void queryClient.invalidateQueries({ queryKey: ['admin-campaign-orders'] })
+          void queryClient.invalidateQueries({ queryKey: ['admin-campaign-regs'] })
+          void queryClient.invalidateQueries({ queryKey: ['admin-campaigns-delivery-list'] })
+          void queryClient.invalidateQueries({ queryKey: ['shipper-hub-trips'] })
+          void queryClient.invalidateQueries({ queryKey: ['shipper-preorders'] })
+        }
         this.listeners.forEach((listener) => listener(notif))
       } catch (err) {
         console.error('[WS Notification] Error parsing incoming notification:', err)

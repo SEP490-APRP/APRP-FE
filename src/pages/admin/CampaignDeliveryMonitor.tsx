@@ -24,6 +24,7 @@ import { CustomSelect } from '@/components/common/CustomSelect'
 const TRIP_STATUS: Record<string, { label: string; cls: string }> = {
   OPEN: { label: 'Chờ tài xế', cls: 'bg-amber-100 text-amber-800' },
   ACCEPTED: { label: 'Đã nhận chuyến', cls: 'bg-sky-100 text-sky-800' },
+  ARRIVED_AT_SITE: { label: 'Tại điểm tập kết', cls: 'bg-amber-100 text-amber-900' },
   IN_TRANSIT: { label: 'Đang chở ra hub', cls: 'bg-blue-100 text-blue-800' },
   DELIVERED: { label: 'Đã tới hub', cls: 'bg-emerald-100 text-emerald-800' },
 }

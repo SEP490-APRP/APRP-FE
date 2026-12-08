@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } 
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
+import { HubTripTrackingModal } from '@/components/map/HubTripTrackingModal'
 import Pagination from '@/components/ui/Pagination'
 import {
   AlertTriangle,
@@ -145,7 +146,15 @@ export default function AdminCampaigns() {
   // Vừa tạo xong chiến dịch: trang chi tiết mở kèm khung "bước tiếp theo" mời / thêm shop
   const [justCreated, setJustCreated] = useState<number | null>(null)
   const [creating, setCreating] = useState(false)
-  const [view, setView] = useState<'campaigns' | 'proposals'>('campaigns')
+  const [view, setView] = useState<'campaigns' | 'proposals'>(() =>
+    searchParams.get('view') === 'proposals' || window.location.pathname.includes('campaign-proposals') ? 'proposals' : 'campaigns',
+  )
+  useEffect(() => {
+    if (searchParams.get('view') === 'proposals' || window.location.pathname.includes('campaign-proposals')) {
+      setView('proposals')
+      setSelected(null)
+    }
+  }, [searchParams])
   const [approving, setApproving] = useState<ApprovePrefill | null>(null)
   // Số đề xuất mới từ shop: mở tab "Đề xuất từ shop" là tính đã xem, số biến mất
   const { count: newProposals, markSeen } = useNewProposalBadge(!isCampaignAdmin)
@@ -575,6 +584,16 @@ function CampaignDetail({
     scrollToTabs()
   }
 
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [trackingTripId, setTrackingTripId] = useState<number | null>(null)
+  useEffect(() => {
+    if (!isCampaignAdmin) return
+    const raw = searchParams.get('trackTripId')
+    if (raw && /^\d+$/.test(raw)) {
+      setTrackingTripId(Number(raw))
+    }
+  }, [isCampaignAdmin, searchParams])
+
   const refresh = () => {
     qc.invalidateQueries({ queryKey: keys.one(id) })
     qc.invalidateQueries({ queryKey: keys.regs(id) })
@@ -631,7 +650,7 @@ function CampaignDetail({
   const unplanned = deliveryOrders.filter((o) => plannable(o) && !(o.status === 'READY' && o.hubId != null)).length
   const activeTrips = (trips.data ?? []).filter((t) => t.status !== 'CANCELLED')
   const planDone = fulfilling && !trips.isPending && deliveryOrders.length > 0 && unplanned === 0 &&
-    activeTrips.every((t) => t.confirmed || t.status === 'IN_TRANSIT' || t.status === 'DELIVERED')
+    activeTrips.every((t) => t.confirmed || t.status === 'ARRIVED_AT_SITE' || t.status === 'IN_TRANSIT' || t.status === 'DELIVERED')
   // Đã gọi xe là gom hàng được; bước gọi xe chỉ tính xong khi mọi chuyến có tài xế nhận (không có đơn giao tận nơi thì không cần xe)
   const drivenTrips = activeTrips.filter((t) => t.driverId != null).length
   const trucksReady = !orders.isPending && !trips.isPending &&
@@ -1202,6 +1221,20 @@ function CampaignDetail({
           r={intakeFor}
           onClose={() => setIntakeFor(null)}
           onSaved={(r) => { setIntakeFor(null); setNotice({ ok: true, text: `Đã ghi nhận ${kg(r.acceptedWeightKg)} đạt chuẩn từ ${r.shopName}.` }); refresh() }}
+        />
+      )}
+      {isCampaignAdmin && trackingTripId !== null && (
+        <HubTripTrackingModal
+          tripId={trackingTripId}
+          mode="admin"
+          onClose={() => {
+            setTrackingTripId(null)
+            if (searchParams.has('trackTripId')) {
+              const next = new URLSearchParams(searchParams)
+              next.delete('trackTripId')
+              setSearchParams(next, { replace: true })
+            }
+          }}
         />
       )}
     </div>

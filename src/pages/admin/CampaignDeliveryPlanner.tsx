@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, BellRing, CheckCircle2, ChevronDown, Loader2, Lock, Map as MapIcon, PackageCheck, Phone, RotateCcw, Truck, UserCheck, Warehouse } from 'lucide-react'
 import {
@@ -38,6 +38,8 @@ import AfterWeighPanel from './AfterWeighPanel'
 import DeliveryForecast from './CampaignDeliveryForecast'
 import HubMapPanel from './HubMapPanel'
 import TruckFeeTable from './TruckFeeTable'
+import { HubTripTrackingModal } from '@/components/map/HubTripTrackingModal'
+import { ImagePreviewModal, type PreviewImageData } from '@/components/common/ImagePreviewModal'
 import { globalShowConfirm } from '@/components/common/Popup'
 
 const isoDay = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
@@ -97,7 +99,10 @@ export default function CampaignDeliveryPlanner({
   const rootRef = useRef<HTMLDivElement>(null)
   const qc = useQueryClient()
   const { user } = useAuth()
-  const canCreateHub = !(user?.role === 'admin' && user.managedCampaignId != null)
+  const isCampaignAdmin = user?.role === 'admin' && user.managedCampaignId != null
+  const canCreateHub = !isCampaignAdmin
+  const [trackingTripId, setTrackingTripId] = useState<number | null>(null)
+  const [previewPhoto, setPreviewPhoto] = useState<PreviewImageData | null>(null)
   const hubsQ = useQuery({ queryKey: ['admin-campaigns', 'hub-options'], queryFn: () => adminCampaignService.hubOptions(), staleTime: 60_000 })
   const boardQ = useQuery({ queryKey: ['admin-campaigns', 'dispatch', c.campaignId], queryFn: () => adminCampaignService.dispatchBoard(c.campaignId) })
   const hubs = useMemo(() => hubsQ.data ?? [], [hubsQ.data])
@@ -222,7 +227,6 @@ export default function CampaignDeliveryPlanner({
   const canConfirm = c.status === 'FULFILLING' && !confirmBlockedReason && !unassignedReason && readyVehicles.length > 0 && planOrders.length > 0
   // Chưa gom hàng: nút chính là "Gom hàng", mở khi đã phân công nhân sự phụ trách, đã gọi xe và tới ngày bắt đầu chiến dịch
   const beforeGathering = c.status === 'THRESHOLD_MET'
-  const isCampaignAdmin = user?.managedCampaignId != null
   const managersQ = useQuery({
     queryKey: HUB_MANAGERS_KEY,
     queryFn: () => adminHubService.listManagers(),
@@ -508,12 +512,25 @@ export default function CampaignDeliveryPlanner({
         )}
         {trip?.loadPhotoUrl && (
           <div className="flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2">
-            <a href={trip.loadPhotoUrl} target="_blank" rel="noreferrer" title="Bấm để xem ảnh lớn">
-              <img src={trip.loadPhotoUrl} alt={`Ảnh hàng lên xe ${v.tripNo}`} className="h-16 w-16 rounded-xl border border-gray-200 object-cover hover:opacity-80" />
-            </a>
+            <button
+              type="button"
+              onClick={() =>
+                setPreviewPhoto({
+                  url: trip.loadPhotoUrl!,
+                  title: `Ảnh hàng lên xe ${v.tripNo}`,
+                  subtitle: trip.startedAt
+                    ? `Lấy hàng lúc ${new Date(trip.startedAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}`
+                    : 'Ảnh tại điểm tập kết',
+                })
+              }
+              title="Bấm để xem ảnh lớn"
+              className="shrink-0 rounded-xl border border-gray-200 hover:border-[#326318]"
+            >
+              <img src={trip.loadPhotoUrl} alt={`Ảnh hàng lên xe ${v.tripNo}`} className="h-16 w-16 rounded-xl object-cover hover:opacity-80" />
+            </button>
             <span className="text-xs font-bold text-amber-900">
               Đã lấy hàng{trip.startedAt ? ` ${new Date(trip.startedAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}` : ''}
-              <span className="block font-semibold text-gray-600">Ảnh tại điểm tập kết</span>
+              <span className="block font-semibold text-gray-600">Ảnh tại điểm tập kết · Bấm để xem</span>
             </span>
           </div>
         )}
@@ -554,9 +571,20 @@ export default function CampaignDeliveryPlanner({
                 {sent?.arrivedAt && (
                   <span className="flex items-center gap-2 pl-7">
                     {sent.photoUrl && (
-                      <a href={sent.photoUrl} target="_blank" rel="noreferrer" title="Bấm để xem ảnh lớn">
-                        <img src={sent.photoUrl} alt={`Ảnh giao hàng tại ${s.hub.name}`} className="h-16 w-16 rounded-xl border border-gray-200 object-cover hover:opacity-80" />
-                      </a>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewPhoto({
+                            url: sent.photoUrl!,
+                            title: `Ảnh giao hàng tại ${s.hub.name}`,
+                            subtitle: `Xe ${v.tripNo} · Giao lúc ${new Date(sent.arrivedAt!).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}`,
+                          })
+                        }
+                        title="Bấm để xem ảnh lớn"
+                        className="shrink-0 rounded-xl border border-gray-200 hover:border-[#326318]"
+                      >
+                        <img src={sent.photoUrl} alt={`Ảnh giao hàng tại ${s.hub.name}`} className="h-16 w-16 rounded-xl object-cover hover:opacity-80" />
+                      </button>
                     )}
                     <span className="text-xs font-bold text-[#326318]">
                       Đã giao {new Date(sent.arrivedAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}
@@ -654,18 +682,29 @@ export default function CampaignDeliveryPlanner({
             )}
           </div>
         )}
-        {has && trip!.status === 'ACCEPTED' && trip!.confirmed && (trip!.boxTotal ?? 0) > 0 && (
+        {(has && (trip!.status === 'ARRIVED_AT_SITE' || trip!.status === 'ACCEPTED') && trip!.confirmed && (trip!.boxTotal ?? 0) > 0) && (
           <p className={`rounded-xl px-3 py-2 text-xs font-bold ${trip!.boxLoaded === trip!.boxTotal ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>
             Đã nhận {trip!.boxLoaded ?? 0}/{trip!.boxTotal} thùng lên xe
           </p>
         )}
-        {has && trip!.status === 'ACCEPTED' && trip!.shortageReportedAt && (
+        {has && (trip!.status === 'ARRIVED_AT_SITE' || trip!.status === 'ACCEPTED') && trip!.shortageReportedAt && (
           <div className="flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
             <div className="flex items-start gap-2">
               {trip!.shortagePhotoUrl && (
-                <a href={trip!.shortagePhotoUrl} target="_blank" rel="noreferrer" className="shrink-0">
-                  <img src={trip!.shortagePhotoUrl} alt="Ảnh thiếu hàng" className="h-12 w-12 rounded-lg border border-amber-300 object-cover" />
-                </a>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPreviewPhoto({
+                      url: trip!.shortagePhotoUrl!,
+                      title: `Ảnh báo thiếu hàng Xe ${v.tripNo}`,
+                      subtitle: trip!.shortageNote || `${trip!.boxLoaded ?? 0}/${trip!.boxTotal ?? 0} thùng`,
+                    })
+                  }
+                  title="Bấm xem ảnh thiếu hàng"
+                  className="shrink-0 rounded-lg border border-amber-300 hover:border-amber-600"
+                >
+                  <img src={trip!.shortagePhotoUrl} alt="Ảnh thiếu hàng" className="h-12 w-12 rounded-lg object-cover hover:opacity-80" />
+                </button>
               )}
               <div className="min-w-0 flex-1">
                 <p className="font-black text-amber-900">Tài xế báo thiếu hàng tại điểm tập kết ({trip!.boxLoaded ?? 0}/{trip!.boxTotal ?? 0} thùng)</p>
@@ -693,12 +732,28 @@ export default function CampaignDeliveryPlanner({
           </div>
         )}
         {has ? (
-          <div className="mt-auto flex items-center justify-between gap-2 rounded-xl bg-gray-50 px-3 py-2 text-sm">
-            <span className="min-w-0 truncate font-bold text-gray-900">{trip!.driverName ?? `Tài xế #${trip!.driverId}`}{trip!.vehicleNumber ? ` · ${trip!.vehicleNumber}` : ''}</span>
-            {trip!.driverPhone && (
-              <a href={`tel:${trip!.driverPhone}`} className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-[#326318]">
-                <Phone size={13} /> {trip!.driverPhone}
-              </a>
+          <div className="mt-auto flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-gray-50 px-3 py-2 text-sm">
+              <span className="min-w-0 truncate font-bold text-gray-900">{trip!.driverName ?? `Tài xế #${trip!.driverId}`}{trip!.vehicleNumber ? ` · ${trip!.vehicleNumber}` : ''}</span>
+              {trip!.driverPhone && (
+                <a href={`tel:${trip!.driverPhone}`} className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-[#326318]">
+                  <Phone size={13} /> {trip!.driverPhone}
+                </a>
+              )}
+            </div>
+            {isCampaignAdmin &&
+              (trip!.status === 'ARRIVED_AT_SITE' ||
+                trip!.status === 'IN_TRANSIT' ||
+                (trip!.status === 'ACCEPTED' &&
+                  trip!.confirmed &&
+                  (!trip!.pickupDate || trip!.pickupDate.slice(0, 10) <= isoDay(new Date())))) && (
+              <button
+                type="button"
+                onClick={() => setTrackingTripId(trip!.tripId)}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#326318] px-3 py-2 text-xs font-extrabold text-white hover:bg-[#254b12]"
+              >
+                <MapIcon size={14} /> Theo dõi vị trí xe trên bản đồ
+              </button>
             )}
           </div>
         ) : (
@@ -1110,7 +1165,26 @@ export default function CampaignDeliveryPlanner({
     </>
   )
 
-  if (mode === 'calls') return <div ref={rootRef} className="flex flex-col gap-4 pt-4">{planView}</div>
+  const trackingModal =
+    trackingTripId !== null ? (
+      <HubTripTrackingModal
+        tripId={trackingTripId}
+        mode="admin"
+        onClose={() => {
+          setTrackingTripId(null)
+        }}
+      />
+    ) : null
+
+  if (mode === 'calls') {
+    return (
+      <div ref={rootRef} className="flex flex-col gap-4 pt-4">
+        {planView}
+        {trackingModal}
+        <ImagePreviewModal image={previewPhoto} onClose={() => setPreviewPhoto(null)} />
+      </div>
+    )
+  }
 
   return (
     <div ref={rootRef} className="flex flex-col gap-4">
@@ -1138,6 +1212,8 @@ export default function CampaignDeliveryPlanner({
       ) : (
         planView
       )}
+      {trackingModal}
+      <ImagePreviewModal image={previewPhoto} onClose={() => setPreviewPhoto(null)} />
     </div>
   )
 }
@@ -1147,6 +1223,7 @@ const kmFrom = (site: LatLng | null, d: DispatchShipper) =>
 
 const TRIP_CHIP: Record<string, { text: string; cls: string }> = {
   ACCEPTED: { text: 'Đã nhận', cls: 'bg-emerald-100 text-emerald-800' },
+  ARRIVED_AT_SITE: { text: 'Tại điểm tập kết', cls: 'bg-amber-100 text-amber-800' },
   IN_TRANSIT: { text: 'Đang chở', cls: 'bg-blue-100 text-blue-800' },
   DELIVERED: { text: 'Đã tới hub', cls: 'bg-emerald-600 text-white' },
 }

@@ -8,7 +8,7 @@ import type {
   CampaignResponse,
   CampaignPage, PreOrderCreateRequest, PreOrderResponse,
   CampaignIntakeRequest, CampaignUpsertRequest, CampaignBannerRequest, ShippingQuote, DispatchBoard, DamageClaim,
-  CampaignShopRow, AdminFarmRegistrationRequest, AdminSupplementRequest, PackageTrace, HomeBannerConfig, CampaignHubOption, DeliveryHub, DeliveryHubRequest, HubManager, HubManagerCreateRequest, HubManagerUpdateRequest, HubTrip, HubTripSyncRequest, HubFeeConfig, ShipperCallResult, ShipperCapacity, ShortfallPreview } from './campaign.types'
+  CampaignShopRow, AdminFarmRegistrationRequest, AdminSupplementRequest, PackageTrace, HomeBannerConfig, CampaignHubOption, DeliveryHub, DeliveryHubRequest, HubManager, HubManagerCreateRequest, HubManagerUpdateRequest, HubTrip, HubTripSyncRequest, HubTripTrackingResponse, HubTripSummary, HubFeeConfig, ShipperCallResult, ShipperCapacity, ShortfallPreview } from './campaign.types'
 
 export type * from './campaign.types'
 
@@ -294,6 +294,10 @@ export const adminHubTripService = {
   async resolveShortageDepartPartial(tripId: number): Promise<HubTrip> {
     return unwrap(await axiosInstance.post(`/admin/campaigns/hub-trips/${tripId}/shortage/depart-partial`))
   },
+  /** Xem vị trí & lộ trình realtime của chuyến xe tải (Admin Chiến dịch / Admin Hub phụ trách) */
+  async tracking(tripId: number): Promise<HubTripTrackingResponse> {
+    return unwrap(await axiosInstance.get(`/admin/hub-trips/${tripId}/tracking`))
+  },
 }
 
 /** Tài xế nhận chuyến chở hàng ra hub: /shipper/hub-trips/* */
@@ -305,6 +309,9 @@ export const shipperHubTripService = {
   async mine(): Promise<HubTrip[]> {
     return unwrap(await axiosInstance.get('/shipper/hub-trips/my'))
   },
+  async tracking(id: number): Promise<HubTripTrackingResponse> {
+    return unwrap(await axiosInstance.get(`/shipper/hub-trips/${id}/tracking`))
+  },
   async accept(id: number): Promise<HubTrip> {
     return unwrap(await axiosInstance.put(`/shipper/hub-trips/${id}/accept`))
   },
@@ -312,9 +319,13 @@ export const shipperHubTripService = {
   async decline(id: number): Promise<HubTrip> {
     return unwrap(await axiosInstance.put(`/shipper/hub-trips/${id}/decline`))
   },
-  /** Trả chuyến để người khác nhận (chỉ khi chưa lấy hàng) */
+  /** Trả lịch chuyến (chỉ khi chưa chốt hoặc chưa tới ngày lấy hàng) */
   async release(id: number): Promise<HubTrip> {
     return unwrap(await axiosInstance.put(`/shipper/hub-trips/${id}/release`))
+  },
+  /** Xác nhận đã tới điểm tập kết (kiểm tra geofence 500m) */
+  async arriveSite(id: number, coords?: { latitude?: number; longitude?: number }): Promise<HubTrip> {
+    return unwrap(await axiosInstance.put(`/shipper/hub-trips/${id}/arrive-site`, coords ?? {}))
   },
   /** Đánh dấu các thùng của một đơn đã nhận lên xe */
   async loadBoxes(id: number, orderId: number, loaded: number[]): Promise<HubTrip> {
@@ -325,17 +336,21 @@ export const shipperHubTripService = {
     return unwrap(await axiosInstance.put(`/shipper/hub-trips/${id}/report-shortage`, { note, photoUrl }))
   },
   /** Đã lấy hàng tại điểm tập kết, bắt đầu chở ra hub */
-  async start(id: number, photoUrl: string): Promise<HubTrip> {
-    return unwrap(await axiosInstance.put(`/shipper/hub-trips/${id}/start`, { photoUrl }))
+  async start(id: number, photoUrl: string, coords?: { latitude?: number; longitude?: number }): Promise<HubTrip> {
+    return unwrap(await axiosInstance.put(`/shipper/hub-trips/${id}/start`, { photoUrl, ...coords }))
   },
   /** Đã giao hàng của một hub trên lộ trình */
-  async arriveStop(id: number, hubId: number, photoUrl: string): Promise<HubTrip> {
-    return unwrap(await axiosInstance.put(`/shipper/hub-trips/${id}/stops/${hubId}/arrive`, { photoUrl }))
+  async arriveStop(id: number, hubId: number, photoUrl: string, coords?: { latitude?: number; longitude?: number }): Promise<HubTrip> {
+    return unwrap(await axiosInstance.put(`/shipper/hub-trips/${id}/stops/${hubId}/arrive`, { photoUrl, ...coords }))
   },
 }
 
 /** Điểm trung chuyển (hub): /admin/hubs (chỉ ROLE_ADMIN) */
 export const adminHubService = {
+  /** Danh sách chuyến xe tải đang vận chuyển hoặc sắp tới Hub */
+  async incomingTrips(hubId: number): Promise<HubTripSummary[]> {
+    return unwrap(await axiosInstance.get(`/admin/hubs/${hubId}/incoming-trips`))
+  },
   /** Hub xác nhận đã nhận hàng; trả về số đơn vừa xác nhận */
   async receive(hubId: number, preOrderIds: number[]): Promise<number> {
     return unwrap(await axiosInstance.put(`/admin/hubs/${hubId}/orders/receive`, { preOrderIds }))

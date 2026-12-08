@@ -31,7 +31,8 @@ import { globalShowAlert, globalShowConfirm } from '@/components/common/Popup'
 import { ReviewModal } from '@/features/review'
 import { orderService, paymentService, campaignService, productService, reviewService } from '@/services'
 import type { PreOrderResponse, ReviewResponse } from '@/services'
-import { PreOrderCard, PRE_ORDER_TAB_STATUSES } from './PreOrderCard'
+import { PreOrderCard } from './PreOrderCard'
+import { matchesPreOrderTab } from '@/features/campaign/preOrderStatus'
 import type { OrderResponse, OrderStatus, OrderItem } from '@/types/order.types'
 import type { PaymentResponse, ResumePaymentOptionsResponse } from '@/types/payment.types'
 import { useAuth } from '@/stores'
@@ -46,7 +47,7 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: 'SHIPPING', label: 'Đang vận chuyển' },
   { key: 'COMPLETED', label: 'Đã hoàn thành' },
   { key: 'REFUND', label: 'Trả hàng / Hoàn tiền' },
-  { key: 'CANCELLED', label: 'Đã hủy ' },
+  { key: 'CANCELLED', label: 'Đã hủy' },
 ]
 
 type OrderDisplayItem =
@@ -66,7 +67,7 @@ export const BuyerOrdersView: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams()
 
   const currentTab = (searchParams.get('tab') as TabKey) || 'ALL'
-  const orderIdParam = searchParams.get('orderId')
+  const orderIdParam = searchParams.get('orderId') || searchParams.get('search')
   const [searchKeyword, setSearchKeyword] = useState(orderIdParam || '')
   const [orders, setOrders] = useState<OrderResponse[]>([])
   // Đơn đặt trước của chiến dịch giải cứu: hiển thị chung danh sách, gắn mác "Chiến dịch"
@@ -101,7 +102,6 @@ export const BuyerOrdersView: React.FC = () => {
   const [isResumeModalOpen, setIsResumeModalOpen] = useState(false)
   const [isLoadingResumeOptions, setIsLoadingResumeOptions] = useState(false)
   const [trackingModalOrder, setTrackingModalOrder] = useState<OrderResponse | null>(null)
-  const [trackingModalPreOrder, setTrackingModalPreOrder] = useState<PreOrderResponse | null>(null)
   const [orderTypeFilter, setOrderTypeFilter] = useState<'ALL' | 'NORMAL' | 'CAMPAIGN'>('ALL')
 
   // Review Modal State
@@ -213,8 +213,7 @@ export const BuyerOrdersView: React.FC = () => {
         reviewService.getMyReviews().catch(() => ({ code: 500, result: [] as ReviewResponse[] })),
       ])
       setOrders(res.content || [])
-      const preStatuses = PRE_ORDER_TAB_STATUSES[currentTab]
-      setPreOrders((pre?.content ?? []).filter((p) => !preStatuses || preStatuses.includes(p.status)))
+      setPreOrders((pre?.content ?? []).filter((p) => matchesPreOrderTab(p, currentTab)))
       const map: Record<number, ReviewResponse> = {}
       for (const rv of myReviewsRes?.result || []) {
         if (rv.orderDetailId) {
@@ -238,11 +237,17 @@ export const BuyerOrdersView: React.FC = () => {
   }, [user, currentTab])
 
   useEffect(() => {
-    const id = searchParams.get('orderId')
+    const id = searchParams.get('orderId') || searchParams.get('search')
     if (id) {
       setSearchKeyword(id)
     }
   }, [searchParams])
+
+  useEffect(() => {
+    if (currentTab !== 'ALL') {
+      setOrderTypeFilter('ALL')
+    }
+  }, [currentTab])
 
   useEffect(() => {
     const cancelTargetId = searchParams.get('orderId')
@@ -271,7 +276,11 @@ export const BuyerOrdersView: React.FC = () => {
     if (!searchKeyword.trim()) return preOrders
     const kw = searchKeyword.trim().toLowerCase()
     return preOrders.filter(
-      (p) => p.code.toLowerCase().includes(kw) || (p.campaignTitle || '').toLowerCase().includes(kw) || 'chiến dịch'.includes(kw),
+      (p) =>
+        String(p.preOrderId).includes(kw) ||
+        p.code.toLowerCase().includes(kw) ||
+        (p.campaignTitle || '').toLowerCase().includes(kw) ||
+        'chiến dịch'.includes(kw),
     )
   }, [preOrders, searchKeyword])
 
@@ -607,7 +616,7 @@ return (
         {currentTab === 'SHIPPING' && (
           <div className="text-xs font-semibold text-blue-700 bg-blue-50/70 border border-blue-200 px-3.5 py-1.5 rounded-xl flex items-center gap-1.5">
             <Truck size={14} className="text-blue-600" />
-            <span>Hỗ trợ theo dõi lộ trình thời gian thực cho cả đơn thường & đơn chiến dịch</span>
+            <span>Đơn thường hỗ trợ theo dõi lộ trình trực tiếp · Đơn chiến dịch hiển thị trạng thái chi tiết từng chặng</span>
           </div>
         )}
       </div>
@@ -687,7 +696,6 @@ return (
                 p={item.preOrder}
                 onCancel={handleCancelPreOrder}
                 cancelling={cancellingPreOrderId === item.preOrder.preOrderId}
-                onTrackMap={(p) => setTrackingModalPreOrder(p)}
                 onChanged={(msg) => {
                   globalShowAlert(msg, 'Thông báo', 'success')
                   fetchOrders()
@@ -992,20 +1000,6 @@ return (
         initialDestLat={trackingModalOrder.shippingLatitude ?? undefined}
         initialDestLng={trackingModalOrder.shippingLongitude ?? undefined}
         onClose={() => setTrackingModalOrder(null)}
-      />
-    )}
-
-    {/* Modal Theo Dõi Vị Trí Shipper Trên Google Maps (Đơn chiến dịch) */}
-    {trackingModalPreOrder && (
-      <GoogleMapTrackingModal
-        orderId={trackingModalPreOrder.preOrderId}
-        orderCode={`#${trackingModalPreOrder.code}`}
-        role="BUYER"
-        initialShopLat={trackingModalPreOrder.hubLatitude ?? undefined}
-        initialShopLng={trackingModalPreOrder.hubLongitude ?? undefined}
-        initialDestLat={trackingModalPreOrder.shippingLatitude ?? undefined}
-        initialDestLng={trackingModalPreOrder.shippingLongitude ?? undefined}
-        onClose={() => setTrackingModalPreOrder(null)}
       />
     )}
 

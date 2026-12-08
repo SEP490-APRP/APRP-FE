@@ -15,14 +15,23 @@ export interface CampaignAlertSummary {
   tags: string[]
 }
 
-const CAMPAIGN_TYPES = new Set(['HUB_TRIP', 'CAMPAIGN_ISSUE', 'CAMPAIGN_PROPOSAL'])
+const CAMPAIGN_TYPES = new Set(['HUB_TRIP', 'CAMPAIGN_ISSUE'])
+const TRIP_SCOPED_TYPES = new Set([
+  'HUB_TRIP_ARRIVED_SITE',
+  'HUB_TRIP_IN_TRANSIT',
+  'HUB_TRIP_NEXT_LEG',
+  'HUB_TRIP_ARRIVED_HUB',
+])
 
 function isCampaignAlert(n: NotificationItem): boolean {
   if (n.isRead || n.referenceId == null) return false
+  const upperType = (n.type ?? '').toUpperCase()
+  // Các thông báo gắn referenceId = tripId không gom theo campaignId
+  if (TRIP_SCOPED_TYPES.has(upperType)) return false
   const t = (n.title ?? '').toLowerCase()
   // "Hàng tới hub, chờ xác nhận" đã có badge riêng ở mục Điểm trung chuyển (Hub), không đếm trùng vào Chiến dịch
   if (t.includes('hàng tới hub')) return false
-  if (n.type && CAMPAIGN_TYPES.has(n.type.toUpperCase())) return true
+  if (upperType && CAMPAIGN_TYPES.has(upperType)) return true
   return (
     t.includes('chiến dịch') ||
     t.includes('điểm tập kết') ||
