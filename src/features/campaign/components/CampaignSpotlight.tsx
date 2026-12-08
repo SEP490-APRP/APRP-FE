@@ -138,19 +138,19 @@ export function CampaignSpotlight() {
 
   if (mode === 'popup') {
     return (
-      <div className="fixed inset-0 z-[60] flex items-center justify-center p-5">
+      <div className="fixed inset-0 z-[60] flex items-center justify-center p-6">
         <style>{BANNER_KEYFRAMES}</style>
         <button
           type="button"
           aria-label="Đóng quảng bá chiến dịch"
           onClick={closePopup}
-          className={`absolute inset-0 bg-[#0f160a]/60 backdrop-blur-[2px] transition-opacity duration-300 ${closing ? 'opacity-0' : 'opacity-100'}`}
+          className={`absolute inset-0 bg-[#0f160a]/65 backdrop-blur-[3px] transition-opacity duration-300 ${closing ? 'opacity-0' : 'opacity-100'}`}
         />
         <div
           role="dialog"
           aria-modal="true"
           aria-label={b.headline}
-          className={`relative w-full origin-bottom-right transition-all duration-[420ms] ease-in ${b.mode === 'IMAGE' ? 'max-w-[520px]' : 'max-w-[360px]'} ${
+          className={`relative w-full origin-bottom-right transition-all duration-[420ms] ease-in ${b.mode === 'IMAGE' ? 'max-w-[520px]' : 'max-w-[368px]'} ${
             closing ? 'translate-x-[38vw] translate-y-[34vh] scale-[0.12] opacity-0' : 'cs-pop'
           }`}
         >

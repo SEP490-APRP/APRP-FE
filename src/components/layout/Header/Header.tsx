@@ -931,40 +931,13 @@ export default function Header({
                     </ul>
                   </div>
 
-                  {/* Col 3: Phân Loại Bữa Ăn & Thực Đơn AI */}
+                  {/* Col 3: Thực Đơn AI */}
                   <div className="flex flex-col gap-2.5">
                     <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#8a4e1d] border-b border-[#ede8df] pb-2 flex items-center gap-1.5">
                       <ShieldCheck size={14} className="text-[#d97706]" />
-                      <span>Phân Loại Theo Bữa &amp; AI</span>
+                      <span>Thực Đơn AI Cá Nhân Hóa</span>
                     </h3>
                     <ul className="flex flex-col gap-1.5 text-xs text-[#444b3e]">
-                      <li>
-                        <Link
-                          to="/combo-tui-mu?mealType=BREAKFAST"
-                          onClick={closeDropdown}
-                          className="text-left text-[#384133] hover:text-[#8a4e1d] hover:translate-x-1 font-medium transition-all block py-0.5"
-                        >
-                          Combo Bữa Sáng Tiện Lợi
-                        </Link>
-                      </li>
-                      <li>
-                        <Link
-                          to="/combo-tui-mu?mealType=LUNCH"
-                          onClick={closeDropdown}
-                          className="text-left text-[#384133] hover:text-[#8a4e1d] hover:translate-x-1 font-medium transition-all block py-0.5"
-                        >
-                          Combo Cơm Trưa Gia Đình
-                        </Link>
-                      </li>
-                      <li>
-                        <Link
-                          to="/combo-tui-mu?mealType=DINNER"
-                          onClick={closeDropdown}
-                          className="text-left text-[#384133] hover:text-[#8a4e1d] hover:translate-x-1 font-medium transition-all block py-0.5"
-                        >
-                          Combo Bữa Tối Thanh Nhiệt
-                        </Link>
-                      </li>
                       <li>
                         <Link
                           to="/ke-hoach-an-uong"

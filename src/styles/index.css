@@ -1210,10 +1210,23 @@
   margin: 10px 0;
   line-height: 1.8;
 }
-.footer-grid a:not(:first-child),
+.footer-grid a:not(:first-child):not(.footer-contact-link),
 .footer-grid button {
   display: block;
   margin: 8px 0;
+  text-align: left;
+  color: #e5e2da;
+}
+.footer-grid .footer-contact-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+  line-height: 1.6;
+  color: #e5e2da;
+}
+.footer-grid a.footer-contact-link {
+  display: inline-flex;
   text-align: left;
   color: #e5e2da;
 }
