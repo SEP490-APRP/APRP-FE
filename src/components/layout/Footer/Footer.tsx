@@ -2,7 +2,15 @@ import { Phone, MapPin, Mail } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import logoIcon from '@/assets/logo-icon.png'
 
-export default function Footer({ onInfo }: { onInfo: (s: string) => void }) {
+export default function Footer({ onInfo: _onInfo }: { onInfo?: (s: string) => void }) {
+  const handleProcessClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    const el = document.getElementById('quy-trinh')
+    if (el) {
+      e.preventDefault()
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
+
   return (
     <footer className="site-footer">
       <div className="page-container footer-grid">
@@ -24,32 +32,31 @@ export default function Footer({ onInfo }: { onInfo: (s: string) => void }) {
           <h3>Dành cho người mua</h3>
           <Link to="/nong-san-tuoi">Khám phá nông sản tươi</Link>
           <Link to="/combo-tui-mu">Combo &amp; Túi mù</Link>
-          <a href="#quy-trinh">Quy trình giải cứu 4 bước</a>
+          <Link to="/quy-trinh" onClick={handleProcessClick}>
+            Quy trình giải cứu 4 bước
+          </Link>
           <Link to="/ke-hoach-an-uong">Kế hoạch ăn uống AI</Link>
-          <Link to="/bao-mat-thong-tin">Chính sách bảo mật &amp; đổi trả</Link>
+          <Link to="/bao-mat-thong-tin">Chính sách bảo mật</Link>
         </div>
         <div>
           <h3>Hỗ trợ &amp; Hợp tác</h3>
           <Link to="/cau-chuyen-nong-dan">Chuyện nhà vườn Việt Nam</Link>
           <Link to="/chien-dich">Chiến dịch cứu trợ mùa vụ</Link>
-          <a
-            href="mailto:hotro@capnong.vn"
-            className="flex items-center gap-1.5 hover:underline"
-          >
-            <Mail size={15} />
-            <span>hotro@capnong.vn</span>
-          </a>
         </div>
         <div>
           <h3>Liên hệ CapNong</h3>
-          <p className="flex gap-2">
-            <MapPin size={17} />
-            TP. Hồ Chí Minh &amp; Đà Lạt
+          <p className="footer-contact-item">
+            <MapPin size={16} className="shrink-0" aria-hidden="true" />
+            <span>TP. Hồ Chí Minh &amp; Đà Lạt</span>
           </p>
-          <p className="flex gap-2">
-            <Phone size={17} />
-            8:00 – 21:00 mỗi ngày
+          <p className="footer-contact-item">
+            <Phone size={16} className="shrink-0" aria-hidden="true" />
+            <span>8:00 – 21:00 mỗi ngày</span>
           </p>
+          <a href="mailto:nongsanxaumavn@gmail.com" className="footer-contact-item footer-contact-link">
+            <Mail size={16} className="shrink-0" aria-hidden="true" />
+            <span>nongsanxaumavn@gmail.com</span>
+          </a>
         </div>
       </div>
       <div className="page-container footer-bottom">

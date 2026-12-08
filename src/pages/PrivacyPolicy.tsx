@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react'
+import React, { useState } from 'react'
 import {
   ShieldCheck,
   Lock,
@@ -520,13 +520,13 @@ export default function PrivacyPolicy({ onNavigateHome }: PrivacyPolicyProps) {
                     <Mail size={18} className="text-[#326318] shrink-0 mt-0.5" />
                     <div>
                       <div className="font-extrabold text-xs text-[#1c2216]">
-                        Email chuyên trách bảo mật
+                        Email hỗ trợ &amp; bảo mật
                       </div>
                       <a
-                        href="mailto:privacy@capnong.vn"
+                        href="mailto:nongsanxaumavn@gmail.com"
                         className="text-xs font-bold text-[#326318] hover:underline mt-0.5 block"
                       >
-                        privacy@capnong.vn
+                        nongsanxaumavn@gmail.com
                       </a>
                       <div className="text-[10px] text-[#788472] mt-0.5">
                         Phản hồi trong vòng 24 giờ làm việc

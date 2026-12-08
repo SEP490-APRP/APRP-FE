@@ -1,6 +1,11 @@
+import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '@/stores'
 
 export default function RescueProcess({ onInfo: _onInfo }: { onInfo?: (title: string) => void }) {
+  const { user } = useAuth()
+  const isBuyer = user?.role === 'buyer'
+
   return (
     <section id="quy-trinh" aria-labelledby="quy-trinh-title">
       <div className="rescue-container max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
@@ -29,8 +34,9 @@ export default function RescueProcess({ onInfo: _onInfo }: { onInfo?: (title: st
             <div className="rescue-info">
               <h3>Chọn nông sản</h3>
               <p>Khám phá rau củ xấu mã nhưng vẫn tươi ngon, an toàn.</p>
-              <Link className="rescue-btn" to="/nong-san-tuoi">
-                Khám phá ngay
+              <Link className="rescue-btn rescue-btn--primary" to="/nong-san-tuoi">
+                <span>Khám phá ngay</span>
+                <ArrowRight size={14} className="rescue-btn-icon" aria-hidden="true" />
               </Link>
             </div>
           </li>
@@ -51,6 +57,10 @@ export default function RescueProcess({ onInfo: _onInfo }: { onInfo?: (title: st
             <div className="rescue-info">
               <h3>Đặt hàng</h3>
               <p>Thanh toán linh hoạt, tiền được bảo chứng đến khi bạn hài lòng.</p>
+              <Link className="rescue-btn" to="/chien-dich">
+                <span>Đặt giải cứu</span>
+                <ArrowRight size={14} className="rescue-btn-icon" aria-hidden="true" />
+              </Link>
             </div>
           </li>
 
@@ -70,7 +80,8 @@ export default function RescueProcess({ onInfo: _onInfo }: { onInfo?: (title: st
               <h3>Đóng gói</h3>
               <p>Nhà vườn đóng gói bằng vật liệu tái chế, giữ trọn độ tươi.</p>
               <Link className="rescue-btn" to="/cau-chuyen-nong-dan">
-                Xem nhà vườn
+                <span>Xem nhà vườn</span>
+                <ArrowRight size={14} className="rescue-btn-icon" aria-hidden="true" />
               </Link>
             </div>
           </li>
@@ -94,6 +105,10 @@ export default function RescueProcess({ onInfo: _onInfo }: { onInfo?: (title: st
             <div className="rescue-info">
               <h3>Giao tận nơi</h3>
               <p>Shipper xanh giao nhanh trong 2–4 giờ, đổi trả rõ ràng.</p>
+              <Link className="rescue-btn" to={isBuyer ? '/orders' : '/bao-mat-thong-tin'}>
+                <span>{isBuyer ? 'Theo dõi đơn' : 'Xem cam kết'}</span>
+                <ArrowRight size={14} className="rescue-btn-icon" aria-hidden="true" />
+              </Link>
             </div>
           </li>
         </ol>

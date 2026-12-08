@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
+  ArrowDown,
   BookOpen,
   CalendarClock,
   ChevronLeft,
   ChevronRight,
   Gift,
+  ListChecks,
   Pause,
   Play,
-  PlayCircle,
   ShoppingBasket,
   Sparkles,
 } from 'lucide-react'
@@ -292,8 +293,19 @@ type Cta = { href: string; label: string; icon: typeof ShoppingBasket }
 
 function CtaLink({ cta, className }: { cta: Cta; className: string }) {
   if (cta.href.startsWith('#')) {
+    const targetId = cta.href.slice(1)
     return (
-      <a className={className} href={cta.href}>
+      <a
+        className={className}
+        href={cta.href}
+        onClick={(e) => {
+          const el = document.getElementById(targetId)
+          if (el) {
+            e.preventDefault()
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          }
+        }}
+      >
         <cta.icon size={20} aria-hidden />
         <span>{cta.label}</span>
       </a>
@@ -344,7 +356,7 @@ function RescueSlide({ active }: { active: boolean }) {
       </Lead>
       <Ctas
         primary={{ href: '/nong-san-tuoi', label: 'Mua ngay hôm nay', icon: ShoppingBasket }}
-        ghost={{ href: '#cong-nghe-ai', label: 'Xem cách hoạt động', icon: PlayCircle }}
+        ghost={{ href: '#quy-trinh', label: 'Quy trình giải cứu', icon: ListChecks }}
       />
       <Stats
         items={[
@@ -504,7 +516,7 @@ function AiSlide({ active }: { active: boolean }) {
       </Lead>
       <Ctas
         primary={{ href: '/ke-hoach-an-uong', label: 'Tạo thực đơn miễn phí', icon: Sparkles }}
-        ghost={{ href: '#cong-nghe-ai', label: 'Xem cách hoạt động', icon: PlayCircle }}
+        ghost={{ href: '#cong-nghe-ai', label: 'Khám phá CapNong AI', icon: ArrowDown }}
       />
       <Stats
         items={[

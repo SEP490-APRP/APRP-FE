@@ -1,4 +1,4 @@
-import { PlayCircle, ShoppingBasket } from 'lucide-react'
+import { ListChecks, ShoppingBasket } from 'lucide-react'
 import heroFarmerImg from '@/assets/hero-farmer.jpg'
 
 export default function Hero() {
@@ -59,10 +59,17 @@ export default function Hero() {
             </a>
             <a
               className="inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3 sm:py-3.5 rounded-full bg-white/15 hover:bg-white/25 text-surface-bright border border-white/25 backdrop-blur-md font-bold text-sm sm:text-base transition-all min-h-[46px]"
-              href="#cong-nghe-ai"
+              href="#quy-trinh"
+              onClick={(e) => {
+                const el = document.getElementById('quy-trinh')
+                if (el) {
+                  e.preventDefault()
+                  el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                }
+              }}
             >
-              <PlayCircle size={20} aria-hidden />
-              <span>Xem cách hoạt động</span>
+              <ListChecks size={20} aria-hidden />
+              <span>Quy trình giải cứu</span>
             </a>
           </div>
 
