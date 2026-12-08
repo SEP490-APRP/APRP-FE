@@ -89,6 +89,7 @@ const BACKEND_ERROR_CODE_MAP: Record<number, string> = {
   18081: 'Thao tác này chỉ dành cho Admin tổng của hệ thống',
   18082: 'Hãy khoá tài khoản hoặc chờ chiến dịch kết thúc / hub ngưng hoạt động trước khi xoá',
   18083: 'Tài khoản này đang gắn dữ liệu nghiệp vụ khác nên không thể xoá hẳn; hãy dùng chức năng Khoá tài khoản',
+  18087: 'Cần phân công Hub hoặc Chiến dịch trước khi mở khoá tài khoản nhân sự',
 }
 
 /**

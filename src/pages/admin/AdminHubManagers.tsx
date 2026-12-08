@@ -105,7 +105,7 @@ export default function AdminHubManagers() {
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
   const [modal, setModal] = useState<
     | { mode: 'create'; presetScope?: SubAdminScopeType; presetHubId?: number }
-    | { mode: 'edit'; manager: HubManager }
+    | { mode: 'edit'; manager: HubManager; activateOnSave?: boolean }
     | null
   >(null)
 
@@ -207,6 +207,10 @@ export default function AdminHubManagers() {
 
   const handleToggleLock = async (m: HubManager) => {
     const locking = m.status === 'ACTIVE'
+    if (!locking && m.hubId == null && m.campaignId == null) {
+      setModal({ mode: 'edit', manager: m, activateOnSave: true })
+      return
+    }
     const isCamp = scopeOf(m) === 'CAMPAIGN'
     const scopeLabel = isCamp
       ? `chiến dịch ${m.campaignTitle || m.campaignCode || ''}`
@@ -616,7 +620,12 @@ export default function AdminHubManagers() {
                             onClick: () => setModal({ mode: 'edit', manager: m }),
                           },
                           {
-                            label: m.status === 'ACTIVE' ? 'Khoá tài khoản' : 'Mở khoá tài khoản',
+                            label:
+                              m.status === 'ACTIVE'
+                                ? 'Khoá tài khoản'
+                                : m.hubId == null && m.campaignId == null
+                                  ? 'Phân công & Mở khoá'
+                                  : 'Mở khoá tài khoản',
                             icon: m.status === 'ACTIVE' ? <Lock size={14} /> : <Unlock size={14} />,
                             tone: m.status === 'ACTIVE' ? 'danger' : 'success',
                             dividerBefore: true,
@@ -653,7 +662,7 @@ export default function AdminHubManagers() {
           campaigns={campaigns}
           assignableCampaigns={assignableCampaigns}
           onClose={() => setModal(null)}
-          onSaved={(saved, created) => {
+          onSaved={(saved, created, activated) => {
             setModal(null)
             const isCamp = scopeOf(saved) === 'CAMPAIGN'
             const targetName = isCamp
@@ -663,7 +672,9 @@ export default function AdminHubManagers() {
               ok: true,
               text: created
                 ? `Đã tạo tài khoản ${isCamp ? 'Quản lý Chiến dịch' : 'Quản lý Hub'} ${saved.fullName} (${saved.email}) phụ trách ${targetName}.`
-                : `Đã cập nhật phân công nhân sự ${saved.fullName} → ${targetName}.`,
+                : activated
+                  ? `Đã phân công & mở khoá tài khoản ${saved.fullName} (${saved.email}) → ${targetName}.`
+                  : `Đã cập nhật phân công nhân sự ${saved.fullName} → ${targetName}.`,
             })
             qc.invalidateQueries({ queryKey: HUB_MANAGERS_KEY })
           }}
@@ -684,15 +695,16 @@ function HubManagerFormModal({
 }: {
   modal:
     | { mode: 'create'; presetScope?: SubAdminScopeType; presetHubId?: number }
-    | { mode: 'edit'; manager: HubManager }
+    | { mode: 'edit'; manager: HubManager; activateOnSave?: boolean }
   hubs: DeliveryHub[]
   activeHubs: DeliveryHub[]
   campaigns: CampaignResponse[]
   assignableCampaigns: CampaignResponse[]
   onClose: () => void
-  onSaved: (m: HubManager, created: boolean) => void
+  onSaved: (m: HubManager, created: boolean, activated: boolean) => void
 }) {
   const isEdit = modal.mode === 'edit'
+  const activateOnSave = modal.mode === 'edit' && Boolean(modal.activateOnSave)
   const existing = isEdit ? modal.manager : null
   const initialScope: SubAdminScopeType =
     modal.mode === 'edit'
@@ -766,6 +778,7 @@ function HubManagerFormModal({
             phoneNumber: phoneNumber.trim(),
             scopeType,
             ...(scopeType === 'HUB' ? { hubId } : { campaignId }),
+            ...(activateOnSave ? { status: 'ACTIVE' as const } : {}),
           })
         : adminHubService.createManager({
             email: email.trim(),
@@ -775,7 +788,7 @@ function HubManagerFormModal({
             scopeType,
             ...(scopeType === 'HUB' ? { hubId } : { campaignId }),
           }),
-    onSuccess: (res) => onSaved(res, !isEdit),
+    onSuccess: (res) => onSaved(res, !isEdit, activateOnSave),
     onError: (e) => setErrorText(getErrorMessage(e, 'Không lưu được thông tin nhân sự.')),
   })
 
@@ -798,19 +811,31 @@ function HubManagerFormModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={isEdit ? 'Chỉnh sửa nhân sự vận hành' : 'Thêm nhân sự vận hành'}
+        aria-label={
+          activateOnSave
+            ? 'Phân công & Mở khoá nhân sự'
+            : isEdit
+              ? 'Chỉnh sửa nhân sự vận hành'
+              : 'Thêm nhân sự vận hành'
+        }
         className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-6 py-4">
           <div>
             <h3 className="text-lg font-bold text-gray-900">
-              {isEdit ? 'Chỉnh sửa nhân sự vận hành' : 'Thêm nhân sự vận hành'}
+              {activateOnSave
+                ? 'Phân công & Mở khoá nhân sự'
+                : isEdit
+                  ? 'Chỉnh sửa nhân sự vận hành'
+                  : 'Thêm nhân sự vận hành'}
             </h3>
             <p className="text-xs text-gray-500">
-              {isEdit
-                ? 'Cập nhật thông tin liên hệ hoặc điều chuyển sang Hub / Chiến dịch khác (có hiệu lực ngay).'
-                : 'Tài khoản được kích hoạt ngay và chỉ có quyền vận hành đúng phạm vi được phân công.'}
+              {activateOnSave
+                ? 'Nhân sự này chưa được gắn Hub/Chiến dịch. Hãy chọn phạm vi phụ trách để mở khoá tài khoản.'
+                : isEdit
+                  ? 'Cập nhật thông tin liên hệ hoặc điều chuyển sang Hub / Chiến dịch khác (có hiệu lực ngay).'
+                  : 'Tài khoản được kích hoạt ngay và chỉ có quyền vận hành đúng phạm vi được phân công.'}
             </p>
           </div>
           <button
@@ -984,7 +1009,7 @@ function HubManagerFormModal({
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#326318] px-5 py-2 text-sm font-bold text-white hover:bg-[#254d12] disabled:opacity-50"
             >
               {save.isPending && <Loader2 size={15} className="animate-spin" />}
-              {isEdit ? 'Lưu thay đổi' : 'Tạo tài khoản'}
+              {activateOnSave ? 'Phân công & Mở khoá' : isEdit ? 'Lưu thay đổi' : 'Tạo tài khoản'}
             </button>
           </div>
         </form>
