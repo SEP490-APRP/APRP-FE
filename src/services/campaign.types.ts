@@ -320,10 +320,13 @@ export interface PreOrderResponse {
   sourceHarvestDate?: string | null
   packedAt?: string | null
   readyAt?: string | null
+  tripStartedAt?: string | null
+  hubArrivedAt?: string | null
   pickedUpAt?: string | null
   pickupRemindedAt?: string | null
   pickupRemindCount?: number | null
   deliveredAt?: string | null
+  cancelledAt?: string | null
   podImageUrl?: string | null
   shippingLatitude?: number | null
   shippingLongitude?: number | null
@@ -465,7 +468,7 @@ export interface ShipperCallResult {
   minVehicleKg: number
 }
 
-export type HubTripStatus = 'OPEN' | 'ACCEPTED' | 'IN_TRANSIT' | 'DELIVERED' | 'CANCELLED'
+export type HubTripStatus = 'OPEN' | 'ACCEPTED' | 'ARRIVED_AT_SITE' | 'IN_TRANSIT' | 'DELIVERED' | 'CANCELLED'
 
 /** Một điểm dừng trên lộ trình xe: hub, số kg, số đơn */
 export interface HubTripStop {
@@ -486,6 +489,9 @@ export interface HubTripStop {
   depositShare?: number | null
   penaltyDeducted?: number | null
   depositReleasedAt?: string | null
+  hubPhone?: string | null
+  hubManagerName?: string | null
+  hubManagerPhone?: string | null
 }
 
 /** Xem trước khi chốt phần thiếu: đơn nào bị bớt thùng hoặc huỷ (newCrates = 0) */
@@ -586,8 +592,95 @@ export interface HubTrip {
   collectionSiteLatitude?: number | null
   collectionSiteLongitude?: number | null
   acceptedAt?: string | null
+  arrivedAtSiteAt?: string | null
   startedAt?: string | null
   deliveredAt?: string | null
+}
+
+export interface HubTripTrackingStop {
+  stopIndex: number
+  hubId?: number | null
+  hubName?: string | null
+  hubAddress?: string | null
+  hubLatitude?: number | null
+  hubLongitude?: number | null
+  kg?: number | null
+  orderCount?: number | null
+  arrivedAt?: string | null
+  confirmed?: boolean | null
+  photoUrl?: string | null
+  ownHub: boolean
+  masked: boolean
+}
+
+export interface HubTripTrackingResponse {
+  tripId: number
+  campaignId: number
+  campaignTitle: string
+  tripNo: number
+  status: HubTripStatus
+  pickupDate?: string | null
+  acceptedAt?: string | null
+  arrivedAtSiteAt?: string | null
+  startedAt?: string | null
+  deliveredAt?: string | null
+  loadPhotoUrl?: string | null
+  driverName?: string | null
+  driverPhone?: string | null
+  vehicleNumber?: string | null
+  totalKg: number
+  boxTotal: number
+  boxLoaded: number
+  collectionSiteName?: string | null
+  collectionSiteAddress?: string | null
+  collectionSiteLatitude?: number | null
+  collectionSiteLongitude?: number | null
+  viewerScope: 'CAMPAIGN_ADMIN' | 'HUB_ADMIN' | 'SHIPPER'
+  viewerHubId?: number | null
+  wsTopic: string
+  trackingActive: boolean
+  activeStopIndex: number
+  latitude?: number | null
+  longitude?: number | null
+  gpsOff?: boolean | null
+  locationUpdatedAt?: string | null
+  distanceKm?: number | null
+  estimatedMinutes?: number | null
+  stops: HubTripTrackingStop[]
+}
+
+export interface HubTripLocationEvent {
+  tripId: number
+  tripStatus?: HubTripStatus | null
+  activeStopIndex?: number | null
+  trackingActive?: boolean | null
+  latitude?: number | null
+  longitude?: number | null
+  isFake?: boolean | null
+  gpsOff?: boolean | null
+  updatedAt?: string | null
+  distanceKm?: number | null
+  estimatedMinutes?: number | null
+}
+
+export interface HubTripSummary {
+  tripId: number
+  campaignId: number
+  campaignTitle: string
+  tripNo: number
+  status: HubTripStatus
+  pickupDate?: string | null
+  startedAt?: string | null
+  driverName?: string | null
+  driverPhone?: string | null
+  vehicleNumber?: string | null
+  stopKg: number
+  stopOrderCount: number
+  stopIndex: number
+  totalStops: number
+  stopArrived: boolean
+  stopConfirmed: boolean
+  trackingActive: boolean
 }
 
 /** Admin đồng bộ kế hoạch xe của chiến dịch */

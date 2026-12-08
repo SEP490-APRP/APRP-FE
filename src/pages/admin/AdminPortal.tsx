@@ -156,6 +156,7 @@ function tabFromUrl(pathname: string, hash: string): AdminTabId {
   const pathSegment = pathname.startsWith('/admin/') ? pathname.split('/')[2] : ''
   const hashSegment = hash.split('/')[2] ?? ''
   const segment = pathSegment || hashSegment
+  if (segment === 'campaign-proposals') return 'campaigns'
   return isTabId(segment) ? segment : 'overview'
 }
 
@@ -227,6 +228,7 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
 
   useEffect(() => {
     if (totalAlerts > prevTotalAlertsRef.current) {
+      prevTotalAlertsRef.current = totalAlerts
       setIsBellRinging(true)
       const timer = setTimeout(() => {
         setIsBellRinging(false)
@@ -542,7 +544,7 @@ export default function AdminPortal({ user, onLogout, onNavigateStore }: AdminPo
                 isOpen={notifOpen}
                 onClose={() => setNotifOpen(false)}
                 messagesHref="/admin/messages"
-                viewAllHref="/admin/notifications"
+                viewAllHref={isSubAdmin ? null : '/admin/notifications'}
               />
             </div>
 

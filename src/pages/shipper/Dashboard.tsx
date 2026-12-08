@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 import { notificationService, NotificationItem } from '../../services';
+import { useNotificationStore } from '@/stores/useNotificationStore';
 import {
   shipperService,
   shipperErrorMessage,
@@ -64,6 +65,8 @@ const ShipperDashboard: React.FC<ShipperDashboardProps> = ({ onLogout, onNavigat
     const param = searchParams.get('tab');
     if (param === 'delivering' || param === 'dang-giao') {
       setActiveTab('Đơn đang giao');
+    } else if (param === 'campaign' || param === 'chien-dich') {
+      setActiveTab('Đơn chiến dịch');
     } else if (param === 'profile' || param === 'ho-so' || param === 'cod' || param === 'wallet') {
       setActiveTab('Hồ sơ cá nhân');
     } else if (param === 'new' || param === 'don-moi') {
@@ -242,6 +245,13 @@ const ShipperDashboard: React.FC<ShipperDashboardProps> = ({ onLogout, onNavigat
       }
     });
   }, []);
+
+  const storeNotifications = useNotificationStore((s) => s.notifications);
+  useEffect(() => {
+    if (storeNotifications.length > 0) {
+      setNotifications(storeNotifications);
+    }
+  }, [storeNotifications]);
 
   useEffect(() => {
     const fetch = async () => {
@@ -1239,12 +1249,38 @@ const ShipperDashboard: React.FC<ShipperDashboardProps> = ({ onLogout, onNavigat
                   <Bell className="size-10 text-gray-200" />
                   <p className="text-xs font-black text-gray-400 uppercase">Không có thông báo</p>
                 </div>
-              ) : notifications.map((n) => (
-                <div key={n.id} className={`p-6 rounded-[32px] border flex gap-5 ${!n.isRead ? 'bg-primary/5 border-primary/10' : 'bg-white border-gray-100'}`}>
-                  <div className={`size-12 rounded-2xl flex items-center justify-center shrink-0 ${!n.isRead ? 'bg-primary text-white' : 'bg-gray-100 text-gray-400'}`}><Info className="size-6" /></div>
-                  <div><h4 className="font-black text-gray-900">{n.title}</h4><p className="text-sm text-gray-500 mt-1">{n.message}</p></div>
-                </div>
-              ))}
+              ) : notifications.map((n) => {
+                const text = `${n.title ?? ''} ${n.message ?? ''}`.toLowerCase();
+                const t = (n.type ?? '').toUpperCase();
+                const isCampaign =
+                  t.startsWith('HUB_TRIP') ||
+                  t.startsWith('CAMPAIGN_') ||
+                  t === 'SHIPPER_HUB_READY' ||
+                  text.includes('điểm tập kết') ||
+                  text.includes('chuyến xe') ||
+                  text.includes('chiến dịch');
+                return (
+                  <button
+                    key={n.id}
+                    type="button"
+                    onClick={() => {
+                      if (!n.isRead) void notificationService.markAsRead(n.id).catch(() => {});
+                      setNotifications((prev) => prev.map((x) => (x.id === n.id ? { ...x, isRead: true } : x)));
+                      setIsNotificationsOpen(false);
+                      if (isCampaign) {
+                        setActiveTab('Đơn chiến dịch');
+                        const next = new URLSearchParams(searchParams);
+                        next.set('tab', 'campaign');
+                        setSearchParams(next, { replace: true });
+                      }
+                    }}
+                    className={`w-full text-left p-6 rounded-[32px] border flex gap-5 transition hover:border-primary/40 ${!n.isRead ? 'bg-primary/5 border-primary/10' : 'bg-white border-gray-100'}`}
+                  >
+                    <div className={`size-12 rounded-2xl flex items-center justify-center shrink-0 ${!n.isRead ? 'bg-primary text-white' : 'bg-gray-100 text-gray-400'}`}><Info className="size-6" /></div>
+                    <div><h4 className="font-black text-gray-900">{n.title}</h4><p className="text-sm text-gray-500 mt-1">{n.message}</p></div>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

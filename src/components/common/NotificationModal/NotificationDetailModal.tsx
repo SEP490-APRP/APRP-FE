@@ -117,19 +117,40 @@ export const NotificationDetailModal: React.FC = () => {
   const textContent = `${noti.title ?? ''} ${noti.message ?? ''} ${noti.evidence ?? ''}`.toLowerCase()
   const rawTitleAndMsg = `${noti.title ?? ''} ${noti.message ?? ''}`
   const type = (noti.type ?? '').toUpperCase()
+  const isHubAdmin = userRole === 'admin' && user?.managedHubId != null
+  const isCampaignAdmin = userRole === 'admin' && user?.managedCampaignId != null
+  const isSystemAdmin = userRole === 'admin' && !isHubAdmin && !isCampaignAdmin
+
+  const isHubTripTrackingNoti =
+    type === 'HUB_TRIP_IN_TRANSIT' || type === 'HUB_TRIP_NEXT_LEG' || type === 'HUB_TRIP_ARRIVED_SITE'
+  const isHubTripArrivedHubNoti = type === 'HUB_TRIP_ARRIVED_HUB'
+  const isCampaignNoti =
+    isHubTripTrackingNoti ||
+    isHubTripArrivedHubNoti ||
+    type === 'HUB_TRIP_ARRIVED_SITE' ||
+    type === 'HUB_TRIP' ||
+    type.startsWith('CAMPAIGN_') ||
+    type === 'SHIPPER_HUB_READY' ||
+    textContent.includes('điểm tập kết') ||
+    textContent.includes('chuyến xe') ||
+    textContent.includes('chiến dịch') ||
+    textContent.includes('đơn đặt trước') ||
+    textContent.includes('tại hub') ||
+    textContent.includes('hàng không hợp lệ')
 
   const isProductRelated =
-    type.includes('PRODUCT') ||
-    (!type.includes('ORDER') &&
-      !type.includes('RETURN') &&
-      !type.includes('DISPUTE') &&
-      !type.includes('DISPATCH') &&
-      !textContent.includes('đơn hàng') &&
-      !textContent.includes('đơn hoàn') &&
-      (textContent.includes('nông sản') ||
-        textContent.includes('sản phẩm') ||
-        textContent.includes('phê duyệt') ||
-        textContent.includes('từ chối duyệt')))
+    !isCampaignNoti &&
+    (type.includes('PRODUCT') ||
+      (!type.includes('ORDER') &&
+        !type.includes('RETURN') &&
+        !type.includes('DISPUTE') &&
+        !type.includes('DISPATCH') &&
+        !textContent.includes('đơn hàng') &&
+        !textContent.includes('đơn hoàn') &&
+        (textContent.includes('nông sản') ||
+          textContent.includes('sản phẩm') ||
+          textContent.includes('phê duyệt') ||
+          textContent.includes('từ chối duyệt'))))
 
   const productNameMatch = isProductRelated ? rawTitleAndMsg.match(/["'“]([^"'“”]+)["'”]/) : null
   const targetProductName = productNameMatch?.[1]?.trim() || null
@@ -139,6 +160,7 @@ export const NotificationDetailModal: React.FC = () => {
     : null
 
   const isDisputeRelated =
+    !isCampaignNoti &&
     !isProductRelated &&
     (type.includes('RETURN') ||
       type.includes('DISPUTE') ||
@@ -149,6 +171,7 @@ export const NotificationDetailModal: React.FC = () => {
       textContent.includes('hoàn tiền'))
 
   const isOrderTypeOrText =
+    !isCampaignNoti &&
     !isProductRelated &&
     (type.includes('ORDER') ||
       type.includes('DISPATCH') ||
@@ -156,29 +179,53 @@ export const NotificationDetailModal: React.FC = () => {
       textContent.includes('đơn #'))
 
   let targetOrderId: number | null =
-    isDisputeRelated || isOrderTypeOrText ? (noti.referenceId ?? null) : null
-  if (!targetOrderId && (isDisputeRelated || isOrderTypeOrText)) {
+    !isCampaignNoti && (isDisputeRelated || isOrderTypeOrText) ? (noti.referenceId ?? null) : null
+  if (!isCampaignNoti && !targetOrderId && (isDisputeRelated || isOrderTypeOrText)) {
     const match = textContent.match(/đơn(?:\s*hàng|\s*hoàn(?:\s*trả)?)?.*?#?(\d+)/i)
     if (match && match[1]) {
       targetOrderId = parseInt(match[1], 10)
     }
   }
 
-  const isOrderRelated = isOrderTypeOrText || (Boolean(targetOrderId) && !isDisputeRelated)
+  const isOrderRelated = !isCampaignNoti && (isOrderTypeOrText || (Boolean(targetOrderId) && !isDisputeRelated))
   const isWalletRelated =
-    textContent.includes('ví tiền') ||
-    textContent.includes('rút tiền') ||
-    textContent.includes('nạp tiền') ||
-    textContent.includes('ký quỹ')
-  const isVoucherRelated = textContent.includes('voucher') || textContent.includes('khuyến mãi')
+    !isCampaignNoti &&
+    (textContent.includes('ví tiền') ||
+      textContent.includes('rút tiền') ||
+      textContent.includes('nạp tiền') ||
+      textContent.includes('ký quỹ'))
+  const isVoucherRelated = !isCampaignNoti && (textContent.includes('voucher') || textContent.includes('khuyến mãi'))
 
   const hasSmartAction =
-    isDisputeRelated || isProductRelated || isOrderRelated || isWalletRelated || isVoucherRelated
+    isCampaignNoti || isDisputeRelated || isProductRelated || isOrderRelated || isWalletRelated || isVoucherRelated
 
   let smartActionTitle = 'Xem chi tiết'
   let SmartActionIcon = Bell
 
-  if (isDisputeRelated) {
+  if (isCampaignNoti) {
+    SmartActionIcon = Truck
+    if (isHubTripTrackingNoti && noti.referenceId != null) {
+      if (isHubAdmin || isCampaignAdmin) {
+        smartActionTitle = 'Theo dõi xe trên bản đồ'
+      } else if (isSystemAdmin) {
+        smartActionTitle = 'Xem tiến độ chiến dịch'
+      } else {
+        smartActionTitle = 'Xem đơn chiến dịch'
+      }
+    } else if (isHubTripArrivedHubNoti) {
+      smartActionTitle = isHubAdmin ? 'Kiểm nhận hàng tại Hub' : 'Xem tiến độ chiến dịch'
+    } else if ((type === 'CAMPAIGN_PROPOSAL' || textContent.includes('đề xuất chiến dịch')) && isSystemAdmin) {
+      smartActionTitle = 'Xem đề xuất chiến dịch'
+    } else if (userRole === 'shipper') {
+      smartActionTitle = 'Mở mục Đơn chiến dịch'
+    } else if (userRole === 'shop') {
+      smartActionTitle = 'Mở chiến dịch của tôi'
+    } else if (userRole === 'admin') {
+      smartActionTitle = isHubAdmin ? 'Mở Điểm trung chuyển' : 'Xem chiến dịch phụ trách'
+    } else {
+      smartActionTitle = 'Xem đơn đặt trước của tôi'
+    }
+  } else if (isDisputeRelated) {
     SmartActionIcon = AlertTriangle
     if (userRole === 'shop') {
       smartActionTitle = 'Đến mục Khiếu nại & Trợ giúp'
@@ -231,11 +278,43 @@ export const NotificationDetailModal: React.FC = () => {
 
   const handlePrimaryAction = () => {
     closeDetail()
-    if (isDisputeRelated) {
+    if (isCampaignNoti) {
+      if (userRole === 'shipper') {
+        navigate('/shipper?tab=campaign')
+      } else if (userRole === 'shop') {
+        navigate('/shop?tab=campaigns')
+      } else if (userRole === 'admin') {
+        if (isHubAdmin) {
+          if (isHubTripTrackingNoti && noti.referenceId != null) {
+            navigate(`/admin/hubs?trackTripId=${noti.referenceId}`)
+          } else if (isHubTripArrivedHubNoti) {
+            navigate('/admin/hubs?state=unconfirmed')
+          } else if (textContent.includes('không hợp lệ') || textContent.includes('thiếu / hư')) {
+            navigate('/admin/hubs?state=issue')
+          } else {
+            navigate('/admin/hubs')
+          }
+        } else if (isCampaignAdmin) {
+          if (isHubTripTrackingNoti && noti.referenceId != null) {
+            navigate(`/admin/campaigns?trackTripId=${noti.referenceId}`)
+          } else {
+            navigate('/admin/campaigns')
+          }
+        } else if (type === 'CAMPAIGN_PROPOSAL' || textContent.includes('đề xuất chiến dịch')) {
+          navigate('/admin/campaigns?view=proposals')
+        } else if ((type === 'HUB_TRIP' || type === 'CAMPAIGN_ISSUE') && noti.referenceId != null) {
+          navigate(`/admin/campaigns?id=${noti.referenceId}`)
+        } else {
+          navigate('/admin/campaigns')
+        }
+      } else {
+        navigate('/orders?tab=CAMPAIGN')
+      }
+    } else if (isDisputeRelated) {
       if (userRole === 'shop') {
         navigate(targetOrderId ? `/shop?tab=disputes&search=${targetOrderId}` : '/shop?tab=disputes')
       } else if (userRole === 'admin') {
-        navigate(targetOrderId ? `/admin/disputes?search=${targetOrderId}` : '/admin/disputes')
+        navigate(isHubAdmin ? '/admin/hubs' : isCampaignAdmin ? '/admin/campaigns' : targetOrderId ? `/admin/disputes?search=${targetOrderId}` : '/admin/disputes')
       } else {
         navigate(targetOrderId ? `/orders?search=${targetOrderId}` : '/orders')
       }
@@ -244,7 +323,7 @@ export const NotificationDetailModal: React.FC = () => {
         const searchVal = targetProductName || (targetProductId ? String(targetProductId) : '')
         navigate(searchVal ? `/shop?tab=products&search=${encodeURIComponent(searchVal)}` : '/shop?tab=products')
       } else if (userRole === 'admin') {
-        navigate('/admin/products')
+        navigate(isHubAdmin ? '/admin/hubs' : isCampaignAdmin ? '/admin/campaigns' : '/admin/products')
       } else {
         navigate(targetProductId ? `/san-pham/${targetProductId}` : '/nong-san-tuoi')
       }
@@ -252,7 +331,11 @@ export const NotificationDetailModal: React.FC = () => {
       if (userRole === 'shop') {
         navigate(`/shop?tab=orders&search=${targetOrderId}`)
       } else if (userRole === 'admin') {
-        setAdminOrderId(targetOrderId)
+        if (!isHubAdmin && !isCampaignAdmin) {
+          setAdminOrderId(targetOrderId)
+        } else {
+          navigate(isHubAdmin ? '/admin/hubs' : '/admin/campaigns')
+        }
       } else if (userRole === 'shipper') {
         navigate('/shipper')
       } else {
@@ -262,7 +345,7 @@ export const NotificationDetailModal: React.FC = () => {
       if (userRole === 'shop') {
         navigate('/shop?tab=orders')
       } else if (userRole === 'admin') {
-        navigate('/admin/shippers')
+        navigate(isHubAdmin ? '/admin/hubs' : isCampaignAdmin ? '/admin/campaigns' : '/admin/shippers')
       } else if (userRole === 'shipper') {
         navigate('/shipper')
       } else {
@@ -272,7 +355,7 @@ export const NotificationDetailModal: React.FC = () => {
       if (userRole === 'shop') {
         navigate('/shop?tab=wallet')
       } else if (userRole === 'admin') {
-        navigate('/admin/wallet')
+        navigate(isHubAdmin ? '/admin/hubs' : isCampaignAdmin ? '/admin/campaigns' : '/admin/wallet')
       } else {
         navigate('/my-wallet')
       }
@@ -280,7 +363,7 @@ export const NotificationDetailModal: React.FC = () => {
       if (userRole === 'shop') {
         navigate('/shop?tab=vouchers')
       } else if (userRole === 'admin') {
-        navigate('/admin/vouchers')
+        navigate(isHubAdmin ? '/admin/hubs' : isCampaignAdmin ? '/admin/campaigns' : '/admin/vouchers')
       } else {
         navigate('/my-vouchers')
       }

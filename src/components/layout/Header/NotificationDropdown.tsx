@@ -20,7 +20,7 @@ interface NotificationDropdownProps {
   isOpen: boolean
   onClose: () => void
   messagesHref?: string
-  viewAllHref?: string
+  viewAllHref?: string | null
 }
 
 function formatRelativeTime(dateStr?: string): string {
@@ -55,9 +55,11 @@ function getNotifVisual(item: NotificationItem) {
     type.includes('ORDER') ||
     type.includes('SHIPPER') ||
     type.includes('DISPATCH') ||
+    type.includes('HUB_TRIP') ||
     text.includes('đơn hàng') ||
     text.includes('vận chuyển') ||
-    text.includes('giao hàng')
+    text.includes('giao hàng') ||
+    text.includes('chuyến xe')
   ) {
     return { icon: Truck, bg: 'bg-emerald-50 text-emerald-700' }
   }
@@ -327,17 +329,19 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
       {/* Footer */}
       <div className="py-2 px-3 border-t border-[#f0ebd9] bg-[#faf7ef] flex items-center justify-between text-[10.5px]">
         <span className="text-[9.5px] text-[#8a9184]">Tự động cập nhật thời gian thực</span>
-        <button
-          type="button"
-          onClick={() => {
-            onClose()
-            navigate(viewAllHref)
-          }}
-          className="font-bold text-[#326318] hover:text-[#214310] flex items-center gap-1 cursor-pointer transition-colors text-[10.5px]"
-        >
-          <span>Xem tất cả</span>
-          <ChevronRight size={11} />
-        </button>
+        {viewAllHref && (
+          <button
+            type="button"
+            onClick={() => {
+              onClose()
+              navigate(viewAllHref)
+            }}
+            className="font-bold text-[#326318] hover:text-[#214310] flex items-center gap-1 cursor-pointer transition-colors text-[10.5px]"
+          >
+            <span>Xem tất cả</span>
+            <ChevronRight size={11} />
+          </button>
+        )}
       </div>
     </div>
   )

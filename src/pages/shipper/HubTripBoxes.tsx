@@ -119,11 +119,13 @@ export default function HubTripBoxesDialog({
               <label className="text-xs font-bold text-gray-700">Ghi chú tình trạng thiếu hàng *</label>
               <textarea
                 rows={3}
+                maxLength={500}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="VD: Kho tập kết báo chỉ còn 222/232 thùng, thiếu 10 thùng của đơn..."
                 className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#326318]"
               />
+              <span className="text-right text-[11px] text-gray-400">{note.length}/500</span>
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden"

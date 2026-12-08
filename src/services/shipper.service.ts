@@ -240,7 +240,17 @@ export function shipperErrorMessage(err: unknown, fallback: string): string {
     case 7002:
       return 'Đơn này vừa đổi trạng thái. Tải lại danh sách nhé.'
     case 7004:
-      return 'Bạn đang có đơn chưa giao xong. Hoàn tất đơn đó rồi nhận thêm nhé.'
+      return (typeof data.message === 'string' && data.message.trim()) ||
+        'Bạn đang có nhiệm vụ giao hàng khác chưa hoàn tất. Hoàn tất rồi nhận thêm nhé.'
+    case 7011: {
+      const r = (data.result ?? {}) as { currentDistanceMeters?: number; allowedRadiusMeters?: number; destinationAddress?: string }
+      if (r.currentDistanceMeters != null) {
+        return `Bạn đang cách ${r.destinationAddress ? `${r.destinationAddress} ` : 'điểm yêu cầu '}khoảng ${r.currentDistanceMeters}m (cho phép tối đa ${r.allowedRadiusMeters ?? 500}m).`
+      }
+      return 'Bạn đang ở ngoài bán kính cho phép (500m).'
+    }
+    case 7012:
+      return 'Không xác định được vị trí GPS. Hãy bật quyền vị trí trên trình duyệt hoặc mở Bản đồ & GPS để dùng Demo Fake GPS.'
     case 7005:
       return 'Đơn này đã được tài xế khác nhận.'
     case 7006:

@@ -66,7 +66,8 @@ export default function AdminHubs() {
             active: true,
           }),
     onSuccess: (h) => {
-      setNotice({ ok: true, text: h.active ? `Đã mở lại hub ${h.name}.` : `Đã ngưng dùng hub ${h.name}. Đơn mới sẽ không được gán vào hub này.` })
+      const label = /^hub\b/i.test(h.name) ? h.name : `hub ${h.name}`
+      setNotice({ ok: true, text: h.active ? `Đã mở lại ${label}.` : `Đã ngưng dùng ${label}. Đơn mới sẽ không được gán vào hub này.` })
       qc.invalidateQueries({ queryKey: KEY })
     },
     onError: (e) => setNotice({ ok: false, text: getErrorMessage(e, 'Không cập nhật được hub.') }),
@@ -662,7 +663,7 @@ function HubDialog({ hub, onClose, onSaved }: { hub: DeliveryHub | null; onClose
     <div className="fixed inset-0 z-[1000] flex items-end justify-center bg-black/45 sm:items-center sm:p-6" onClick={onClose}>
       <div role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()} className="flex max-h-[96dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl sm:rounded-3xl sm:pb-0">
         <header className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
-          <h3 className="text-lg font-black text-gray-900">{hub ? `Sửa hub ${hub.name}` : 'Thêm điểm trung chuyển'}</h3>
+          <h3 className="text-lg font-black text-gray-900">{hub ? `Sửa ${/^hub\b/i.test(hub.name) ? hub.name : `hub ${hub.name}`}` : 'Thêm điểm trung chuyển'}</h3>
           <button type="button" aria-label="Đóng" onClick={onClose} className="rounded-full p-2 text-gray-500 hover:bg-gray-100"><X size={18} /></button>
         </header>
         <form

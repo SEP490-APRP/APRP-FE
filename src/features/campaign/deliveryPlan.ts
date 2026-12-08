@@ -386,8 +386,8 @@ export function composeFleet(
   const emptied: HubTrip[] = []
   const saved: FleetVehicle[] = []
   for (const t of kept) {
-    // Xe chưa lấy hàng thì tính theo đơn hiện tại (đơn bị bớt thùng / huỷ do thiếu hàng); đã lấy hàng thì giữ như lúc lưu
-    const moved = t.status === 'IN_TRANSIT' || t.status === 'DELIVERED'
+    // Xe chưa tới điểm tập kết / chưa lấy hàng thì tính theo đơn hiện tại; đã tới hoặc đã lấy hàng thì giữ như lúc lưu
+    const moved = t.status === 'ARRIVED_AT_SITE' || t.status === 'IN_TRANSIT' || t.status === 'DELIVERED'
     const stops: VehicleStop[] = []
     for (const s of t.stops) {
       const own = (s.orderIds ?? []).map((id) => byId.get(id)).filter((o): o is PreOrderResponse => !!o)

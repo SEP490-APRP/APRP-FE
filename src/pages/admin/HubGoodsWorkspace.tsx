@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { QRCodeSVG } from 'qrcode.react'
 import {
@@ -22,6 +23,8 @@ import { formatKg, formatVnd, readyLabel } from '@/features/campaign/utils'
 import { hubStateOf, matchesOrder, type HubState } from '@/features/campaign/hubGoods'
 import { globalShowConfirm } from '@/components/common/Popup'
 import { CustomSelect } from '@/components/common/CustomSelect'
+import { HubTripTrackingModal } from '@/components/map/HubTripTrackingModal'
+import { useAuth } from '@/stores'
 import { getErrorMessage } from '@/utils'
 
 const STATES: { id: HubState; label: string; shortLabel: string; chip: string; dot: string }[] = [
@@ -56,12 +59,38 @@ export default function HubGoodsWorkspace({
   onClose,
 }: HubGoodsWorkspaceProps) {
   const qc = useQueryClient()
+  const { user } = useAuth()
+  const isHubAdmin = user?.role === 'admin' && user.managedHubId != null
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [trackingTripId, setTrackingTripId] = useState<number | null>(null)
+
   const orders = useQuery({
     queryKey: ['admin-hubs', 'orders', hub.hubId],
     queryFn: () => adminHubService.orders(hub.hubId),
     refetchInterval: 30_000,
   })
+  const incomingTripsQ = useQuery({
+    queryKey: ['hub-incoming-trips', hub.hubId],
+    queryFn: () => adminHubService.incomingTrips(hub.hubId),
+    enabled: isHubAdmin,
+    refetchInterval: 30_000,
+  })
+
   const [picked, setPicked] = useState<HubState | null>(initialState ?? null)
+
+  useEffect(() => {
+    const raw = searchParams.get('trackTripId')
+    if (isHubAdmin && raw && /^\d+$/.test(raw)) {
+      setTrackingTripId(Number(raw))
+    }
+    const st = searchParams.get('state')
+    if (st === 'unconfirmed' || st === 'issue' || st === 'delivering' || st === 'delivered' || st === 'failed') {
+      setPicked(st)
+      const next = new URLSearchParams(searchParams)
+      next.delete('state')
+      setSearchParams(next, { replace: true })
+    }
+  }, [isHubAdmin, searchParams])
   const [search, setSearch] = useState('')
   const [zoom, setZoom] = useState<PreOrderResponse | null>(null)
   /** Đơn đang mở ô báo thiếu / hư */
@@ -93,7 +122,10 @@ export default function HubGoodsWorkspace({
   }, [zoom])
 
   const [qrDamage, setQrDamage] = useState<{ code: string; issue: number; issueKg: number; unitPrice: number; amount: number; note: string } | null>(null)
-  const refresh = () => qc.invalidateQueries({ queryKey: ['admin-hubs'] })
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ['admin-hubs'] })
+    void qc.invalidateQueries({ queryKey: ['hub-incoming-trips'] })
+  }
   const fail = (e: unknown, text: string) => {
     refresh()
     setMessage({ ok: false, text: getErrorMessage(e, text) })
@@ -234,6 +266,51 @@ export default function HubGoodsWorkspace({
             </button>
           )}
         </header>
+      )}
+
+      {/* Dải xe tải đang vận chuyển tới Hub (chỉ dành cho Quản lý Hub được phân công) */}
+      {isHubAdmin && (incomingTripsQ.data?.length ?? 0) > 0 && (
+        <div className="border-b border-[#cfe6c4] bg-[#f1f8ec] px-3 py-2.5 sm:px-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-extrabold text-[#326318]">
+              <Truck size={16} />
+              <span>Xe tải đang vận chuyển tới {hub.name} ({incomingTripsQ.data!.length})</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {incomingTripsQ.data!.map((t) => (
+                <div
+                  key={t.tripId}
+                  className="flex items-center gap-2 rounded-xl border border-[#cfe6c4] bg-white px-3 py-1.5 text-xs shadow-2xs"
+                >
+                  <span className="font-extrabold text-[#1c2216]">Xe {t.tripNo}</span>
+                  <span className="text-[#5f6b57] hidden sm:inline">
+                    · {formatKg(t.stopKg)} · {t.stopOrderCount} đơn
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      t.stopArrived
+                        ? 'bg-amber-100 text-amber-800'
+                        : t.status === 'IN_TRANSIT'
+                          ? 'bg-blue-100 text-blue-800'
+                          : 'bg-emerald-100 text-emerald-800'
+                    }`}
+                  >
+                    {t.stopArrived ? 'Đã tới · Chờ nhận' : t.status === 'IN_TRANSIT' ? 'Đang tới Hub' : t.status === 'ARRIVED_AT_SITE' ? 'Đang bốc hàng' : 'Đang tới điểm tập kết'}
+                  </span>
+                  {t.trackingActive && (
+                    <button
+                      type="button"
+                      onClick={() => setTrackingTripId(t.tripId)}
+                      className="rounded-lg bg-[#326318] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#254b12]"
+                    >
+                      Theo dõi bản đồ
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Khu vực bộ lọc trạng thái + ô quét QR */}
@@ -548,7 +625,10 @@ export default function HubGoodsWorkspace({
 
                   {st === 'issue' && o.hubIssueNote && (
                     <p className="flex items-start gap-1.5 rounded-xl bg-red-50 px-3 py-2 text-xs font-bold text-red-700">
-                      <AlertTriangle size={14} className="mt-0.5 shrink-0" /> Thiếu / hư {o.hubIssueCrates} thùng: {o.hubIssueNote}
+                      <AlertTriangle size={14} className="mt-0.5 shrink-0" />{' '}
+                      {(o.hubIssueCrates ?? 0) > 0
+                        ? `Thiếu / hư ${o.hubIssueCrates} thùng: ${o.hubIssueNote}`
+                        : `Sự cố tại hub: ${o.hubIssueNote}`}
                     </p>
                   )}
 
@@ -603,52 +683,56 @@ export default function HubGoodsWorkspace({
                       </form>
                     ) : o.hubIssueNote ? (
                       <div className="flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50/60 p-3">
-                        {(() => {
-                          const issue = o.hubIssueCrates ?? 0
-                          const intact = Math.max(0, o.crateQuantity - issue)
-                          const issueKg = issue * o.crateKg
-                          const driverDeduction = Math.round(issueKg * Number(o.unitPrice ?? 0))
-                          return (
-                            <>
-                              {intact > 0 ? (
-                                <button
-                                  type="button"
-                                  disabled={confirmIssue.isPending || receive.isPending}
-                                  onClick={async () => {
-                                    const agreed = await globalShowConfirm(
-                                      `Xác nhận nhận thực tế ${intact} thùng?`,
-                                      `Đơn ${o.code} (${o.recipientName}) bị thiếu/hư ${issue} thùng. Bạn chốt nhận ${intact} thùng nguyên vẹn để shipper đi giao. Tiền cọc tương ứng của ${issue} thùng sẽ được hoàn vào ví người mua và gửi yêu cầu thanh toán bồi thường ${formatVnd(driverDeduction)} qua QR cho tài xế chở ra hub.`,
-                                      {
-                                        confirmText: `Nhận ${intact} thùng (trừ ${issue} thùng)`,
-                                        warning: true,
-                                        details: [
-                                          `Thực nhận: ${intact} thùng (${intact * o.crateKg} kg)`,
-                                          `Thiếu / hư: ${issue} thùng (${issueKg} kg)`,
-                                          `Bồi thường tài xế chở ra hub: ${formatVnd(driverDeduction)} (${issueKg} kg × ${formatVnd(o.unitPrice ?? 0)}/kg)`,
-                                          `Lý do: ${o.hubIssueNote}`,
-                                        ],
-                                      },
-                                    )
-                                    if (agreed) confirmIssue.mutate(o)
-                                  }}
-                                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-amber-700 px-3 py-2 text-xs font-extrabold text-white hover:bg-amber-800 disabled:opacity-50"
-                                >
-                                  {confirmIssue.isPending ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
-                                  <span>
-                                    Nhận thực tế {intact} thùng (trừ {issue} thùng)
-                                  </span>
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  disabled={confirmIssue.isPending || receive.isPending}
-                                  onClick={async () => {
-                                    const agreed = await globalShowConfirm(
-                                      `Huỷ đơn do hư hỏng toàn bộ?`,
-                                      `Đơn ${o.code} (${o.recipientName}) bị hư hỏng / thiếu toàn bộ ${o.crateQuantity} thùng. Đơn sẽ bị huỷ, hoàn 100% cọc cho người mua và gửi yêu cầu thanh toán bồi thường ${formatVnd(driverDeduction)} qua QR cho tài xế chở ra hub.`,
-                                      {
-                                        confirmText: 'Huỷ đơn & hoàn cọc',
-                                        warning: true,
+                        {!(o.hubIssueCrates && o.hubIssueCrates > 0) ? (
+                          <p className="text-xs font-semibold text-amber-900">
+                            Đơn đang có báo sự cố chưa rõ số thùng hư. Vui lòng bấm <b>Sửa</b> để nhập số thùng hư thực tế trước khi chốt nhận phần nguyên vẹn.
+                          </p>
+                        ) : (() => {
+                            const issue = o.hubIssueCrates
+                            const intact = Math.max(0, o.crateQuantity - issue)
+                            const issueKg = issue * o.crateKg
+                            const driverDeduction = Math.round(issueKg * Number(o.unitPrice ?? 0))
+                            return (
+                              <>
+                                {intact > 0 ? (
+                                  <button
+                                    type="button"
+                                    disabled={confirmIssue.isPending || receive.isPending}
+                                    onClick={async () => {
+                                      const agreed = await globalShowConfirm(
+                                        `Xác nhận nhận thực tế ${intact} thùng?`,
+                                        `Đơn ${o.code} (${o.recipientName}) bị thiếu/hư ${issue} thùng. Bạn chốt nhận ${intact} thùng nguyên vẹn để shipper đi giao. Tiền cọc tương ứng của ${issue} thùng sẽ được hoàn vào ví người mua và hệ thống khấu trừ bồi thường ${formatVnd(driverDeduction)} từ tài xế chở ra hub.`,
+                                        {
+                                          confirmText: `Nhận ${intact} thùng (trừ ${issue} thùng)`,
+                                          warning: true,
+                                          details: [
+                                            `Thực nhận: ${intact} thùng (${intact * o.crateKg} kg)`,
+                                            `Thiếu / hư: ${issue} thùng (${issueKg} kg)`,
+                                            `Bồi thường tài xế chở ra hub: ${formatVnd(driverDeduction)} (${issueKg} kg × ${formatVnd(o.unitPrice ?? 0)}/kg)`,
+                                            `Lý do: ${o.hubIssueNote}`,
+                                          ],
+                                        },
+                                      )
+                                      if (agreed) confirmIssue.mutate(o)
+                                    }}
+                                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-amber-700 px-3 py-2 text-xs font-extrabold text-white hover:bg-amber-800 disabled:opacity-50"
+                                  >
+                                    {confirmIssue.isPending ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+                                    <span>
+                                      Nhận thực tế {intact} thùng (trừ {issue} thùng)
+                                    </span>
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={confirmIssue.isPending || receive.isPending}
+                                    onClick={async () => {
+                                      const agreed = await globalShowConfirm(
+                                        `Huỷ đơn do hư hỏng toàn bộ?`,
+                                        `Đơn ${o.code} (${o.recipientName}) bị hư hỏng / thiếu toàn bộ ${o.crateQuantity} thùng. Đơn sẽ bị huỷ, hoàn 100% cọc cho người mua và hệ thống khấu trừ bồi thường ${formatVnd(driverDeduction)} từ tài xế chở ra hub.`,
+                                        {
+                                          confirmText: 'Huỷ đơn & hoàn cọc',
+                                          warning: true,
                                         details: [
                                           `Thiếu / hư: ${o.crateQuantity} thùng (${issueKg} kg)`,
                                           `Bồi thường tài xế chở ra hub: ${formatVnd(driverDeduction)} (${issueKg} kg × ${formatVnd(o.unitPrice ?? 0)}/kg)`,
@@ -682,46 +766,45 @@ export default function HubGoodsWorkspace({
                                   Xem mã QR thu tiền tài xế ({formatVnd(driverDeduction)})
                                 </button>
                               )}
-
-                              <div className="flex flex-wrap items-center gap-2 border-t border-amber-200 pt-2">
-                                <button
-                                  type="button"
-                                  disabled={receive.isPending || confirmIssue.isPending}
-                                  onClick={async () => {
-                                    const agreed = await globalShowConfirm(
-                                      `Tài xế đã bù đủ ${o.crateQuantity} thùng?`,
-                                      `Xác nhận tài xế đã bổ sung đủ ${o.crateQuantity} thùng nguyên vẹn. Sự cố thiếu/hư sẽ được xóa và đơn được nhận đủ.`,
-                                      { confirmText: `Đã bù đủ ${o.crateQuantity} thùng` },
-                                    )
-                                    if (agreed) receive.mutate([o])
-                                  }}
-                                  className="inline-flex min-h-[38px] flex-1 items-center justify-center rounded-lg border border-[#326318]/30 bg-white px-2.5 text-xs font-bold text-[#326318] hover:bg-[#eef6e7] disabled:opacity-50"
-                                >
-                                  ✓ Đã bù đủ {o.crateQuantity} thùng
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setReporting(o.preOrderId)
-                                    setIssueCrates(o.hubIssueCrates ?? 1)
-                                    setIssueNote(o.hubIssueNote ?? '')
-                                  }}
-                                  className="inline-flex min-h-[38px] items-center justify-center rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 hover:bg-gray-50"
-                                >
-                                  Sửa
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={clearIssue.isPending}
-                                  onClick={() => clearIssue.mutate(o)}
-                                  className="inline-flex min-h-[38px] items-center justify-center rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
-                                >
-                                  Huỷ báo
-                                </button>
-                              </div>
                             </>
                           )
                         })()}
+                        <div className="flex flex-wrap items-center gap-2 border-t border-amber-200 pt-2">
+                          <button
+                            type="button"
+                            disabled={receive.isPending || confirmIssue.isPending}
+                            onClick={async () => {
+                              const agreed = await globalShowConfirm(
+                                `Tài xế đã bù đủ ${o.crateQuantity} thùng?`,
+                                `Xác nhận tài xế đã bổ sung đủ ${o.crateQuantity} thùng nguyên vẹn. Sự cố thiếu/hư sẽ được xóa và đơn được nhận đủ.`,
+                                { confirmText: `Đã bù đủ ${o.crateQuantity} thùng` },
+                              )
+                              if (agreed) receive.mutate([o])
+                            }}
+                            className="inline-flex min-h-[38px] flex-1 items-center justify-center rounded-lg border border-[#326318]/30 bg-white px-2.5 text-xs font-bold text-[#326318] hover:bg-[#eef6e7] disabled:opacity-50"
+                          >
+                            ✓ Đã bù đủ {o.crateQuantity} thùng
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReporting(o.preOrderId)
+                              setIssueCrates(o.hubIssueCrates ?? 1)
+                              setIssueNote(o.hubIssueNote ?? '')
+                            }}
+                            className="inline-flex min-h-[38px] items-center justify-center rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                          >
+                            Sửa
+                          </button>
+                          <button
+                            type="button"
+                            disabled={clearIssue.isPending}
+                            onClick={() => clearIssue.mutate(o)}
+                            className="inline-flex min-h-[38px] items-center justify-center rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                          >
+                            Huỷ báo
+                          </button>
+                        </div>
                       </div>
                     ) : (
                       <div className="flex gap-2">
@@ -862,6 +945,24 @@ export default function HubGoodsWorkspace({
           </div>,
           document.body,
         )}
+      {trackingTripId !== null && (
+        <HubTripTrackingModal
+          tripId={trackingTripId}
+          mode="admin"
+          onClose={() => {
+            setTrackingTripId(null)
+            if (searchParams.has('trackTripId')) {
+              const next = new URLSearchParams(searchParams)
+              next.delete('trackTripId')
+              setSearchParams(next, { replace: true })
+            }
+          }}
+          onGoToReceive={() => {
+            setPicked('unconfirmed')
+            setSearch('')
+          }}
+        />
+      )}
     </div>
   )
 }

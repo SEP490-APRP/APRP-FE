@@ -24,7 +24,7 @@ const ORDER_STATUS: Record<PreOrderResponse['status'], string> = {
   SHIPPING: 'Đang giao', DELIVERED: 'Đã giao', CANCELLED: 'Đã huỷ', FAILED: 'Giao thất bại',
 }
 const orderStatus = (o: PreOrderResponse) => (o.status === 'READY' ? adminReadyLabel(o) : ORDER_STATUS[o.status] ?? o.status)
-const TRIP_STATUS: Record<string, string> = { OPEN: 'Chưa có tài xế', ACCEPTED: 'Đã nhận', IN_TRANSIT: 'Đang chở', DELIVERED: 'Đã tới hub', CANCELLED: 'Đã huỷ' }
+const TRIP_STATUS: Record<string, string> = { OPEN: 'Chưa có tài xế', ACCEPTED: 'Đã nhận', ARRIVED_AT_SITE: 'Tại điểm tập kết', IN_TRANSIT: 'Đang chở', DELIVERED: 'Đã tới hub', CANCELLED: 'Đã huỷ' }
 
 export const reportFileName = (c: CampaignResponse) => `BaoCao_${c.code.replace(/[^\w-]+/g, '_')}_${new Date().toLocaleDateString('sv-SE')}`
 

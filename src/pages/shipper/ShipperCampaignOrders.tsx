@@ -2,15 +2,15 @@ import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Camera, CheckCircle2, Clock, Loader2, MapPin, Navigation, Package, Phone, Truck, XCircle } from 'lucide-react'
 import { shipperPreOrderService, uploadService, type PreOrderResponse, type PriorityLevel } from '@/services'
-import { getErrorMessage } from '@/utils'
+import { shipperErrorMessage } from '@/services/shipper.service'
 import { formatCrateBreakdown } from '@/features/campaign/crates'
+import { formatHubName } from '@/features/campaign/preOrderStatus'
 import { hubConfirmText } from '@/features/campaign/utils'
 import { routeOrder, type Point } from '@/features/campaign/hubRun'
 import HubRunPicker from './HubRunPicker'
 import HubPickupDialog from './HubPickupDialog'
-import { globalShowConfirm } from '@/components/common/Popup'
+import { globalShowAlert, globalShowConfirm } from '@/components/common/Popup'
 import HubTripsSection from './HubTripsSection'
-import { GoogleMapTrackingModal } from '@/components/map/GoogleMapTrackingModal'
 
 const PRIORITY: Record<PriorityLevel, { label: string; cls: string }> = {
   URGENT: { label: 'Gấp', cls: 'bg-red-100 text-red-700' },
@@ -29,7 +29,11 @@ export default function ShipperCampaignOrders() {
   const mine = useQuery({ queryKey: ['shipper-preorders', 'mine'], queryFn: shipperPreOrderService.mine, refetchInterval: 30_000 })
   const [error, setError] = useState<string | null>(null)
   const refresh = () => qc.invalidateQueries({ queryKey: ['shipper-preorders'] })
-  const onError = (e: unknown) => setError(getErrorMessage(e, 'Thao tác thất bại.'))
+  const onError = (e: unknown) => {
+    const msg = shipperErrorMessage(e, 'Thao tác thất bại.')
+    setError(msg)
+    globalShowAlert(msg, 'Không thể thực hiện', 'error')
+  }
 
   const release = useMutation({
     mutationFn: (id: number) => shipperPreOrderService.release(id),
@@ -50,7 +54,6 @@ export default function ShipperCampaignOrders() {
   const [pickupHub, setPickupHub] = useState<number | null>(null)
   const pickupOrders = assignedWaiting.filter((o) => (o.hubId ?? 0) === pickupHub && (o.hubId == null || !!o.hubReceivedAt))
   const done = (mine.data ?? []).filter((o) => o.status === 'DELIVERED' || o.status === 'FAILED').slice(0, 10)
-  const [trackingModalOrder, setTrackingModalOrder] = useState<PreOrderResponse | null>(null)
   const [rejectDialogOrder, setRejectDialogOrder] = useState<PreOrderResponse | null>(null)
 
   return (
@@ -76,7 +79,6 @@ export default function ShipperCampaignOrders() {
             o={o}
             onDone={refresh}
             onError={onError}
-            onOpenMap={() => setTrackingModalOrder(o)}
           />
         )}
       />
@@ -148,20 +150,6 @@ export default function ShipperCampaignOrders() {
             ))}
           </ul>
         </div>
-      )}
-
-      {trackingModalOrder && (
-        <GoogleMapTrackingModal
-          orderId={trackingModalOrder.preOrderId}
-          orderCode={`#${trackingModalOrder.code}`}
-          role="SHIPPER"
-          initialShopLat={trackingModalOrder.hubLatitude ?? undefined}
-          initialShopLng={trackingModalOrder.hubLongitude ?? undefined}
-          initialDestLat={trackingModalOrder.shippingLatitude ?? undefined}
-          initialDestLng={trackingModalOrder.shippingLongitude ?? undefined}
-          onClose={() => setTrackingModalOrder(null)}
-          onOrderUpdated={refresh}
-        />
       )}
 
       {rejectDialogOrder && (
@@ -240,7 +228,7 @@ function OrderCard({ o, action }: { o: PreOrderResponse; action: React.ReactNode
       {o.hubName && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
           <span className="min-w-0">
-            <b>Lấy hàng tại hub {o.hubName}</b>
+            <b>Lấy hàng tại {formatHubName(o.hubName)}</b>
             {o.hubAddress ? ` · ${o.hubAddress}` : ''}
             {o.hubOpenHours ? ` · ${o.hubOpenHours}` : ''}
             {o.hubPhone ? ` · ${o.hubPhone}` : ''}
@@ -310,12 +298,10 @@ function DeliveringActions({
   o,
   onDone,
   onError,
-  onOpenMap,
 }: {
   o: PreOrderResponse
   onDone: () => void
   onError: (e: unknown) => void
-  onOpenMap?: () => void
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [photo, setPhoto] = useState<string | null>(null)
@@ -353,15 +339,6 @@ function DeliveringActions({
   }
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {onOpenMap && (
-        <button
-          type="button"
-          onClick={onOpenMap}
-          className="inline-flex items-center gap-1 rounded-xl bg-blue-600 px-3 py-2 text-xs font-black text-white hover:bg-blue-700 shadow-sm"
-        >
-          <Navigation size={13} /> Lộ trình & GPS
-        </button>
-      )}
       <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
       <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1 rounded-xl border border-gray-200 px-3 py-2 text-xs font-bold text-gray-700">
         {uploading ? <Loader2 size={13} className="animate-spin" /> : <Camera size={13} />} {photo ? 'Đã chụp' : 'Ảnh giao hàng'}
