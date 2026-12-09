@@ -220,6 +220,14 @@ export default function AuthPage({
       profileUser?.roleName,
     ])
 
+    if (mappedRole === 'shipper') {
+      localStorage.removeItem(STORAGE_KEYS.TOKEN)
+      localStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN)
+      localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN)
+      setError('Tài khoản Tài xế (Shipper) không hỗ trợ đăng nhập trên web. Vui lòng tải ứng dụng CapNong trên điện thoại để đăng nhập.')
+      return
+    }
+
     // 3. Xây dựng SessionUser chuẩn dựa trên Role trích xuất từ JWT
     const sessionUser = profileUser
       ? authService.buildSessionUser(profileUser, mappedRole)

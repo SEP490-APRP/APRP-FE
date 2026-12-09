@@ -1,7 +1,10 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { useLocation, useNavigate, useParams, Navigate } from 'react-router-dom'
+import { Smartphone, Home, LogIn } from 'lucide-react'
 import { useStorefront } from '@/app/layouts/StorefrontLayout'
 import RequireRole from './RequireRole'
+import { LinkButton } from '@/components/ui/Button'
+import { EmptyState } from '@/components/ui/StateViews'
 import type { AuthUser } from '@/types/auth.types'
 import { useAuth } from '@/stores'
 import { authService } from '@/services'
@@ -405,16 +408,33 @@ export function ProfileRoute() {
 }
 
 export function ShipperRoute() {
+  const { user, logout } = useAuth()
+
+  useEffect(() => {
+    if (user?.role?.toLowerCase() === 'shipper') {
+      logout()
+    }
+  }, [user, logout])
+
   return (
-    <RequireRole
-      roles={['shipper']}
-      audience="tài khoản Tài xế (Shipper)"
-      loginHref="/dang-nhap?role=shipper"
-    >
-      <Suspense fallback={<PageLoading />}>
-        <ShipperDashboard {...usePortalProps()} />
-      </Suspense>
-    </RequireRole>
+    <main className="flex min-h-dvh items-center justify-center bg-[#fbf9f4] p-4">
+      <EmptyState
+        className="w-full max-w-md rounded-3xl border border-[#e5e2da] bg-white p-8 text-center shadow-sm"
+        icon={<Smartphone size={36} className="mx-auto text-[#2d6f78]" />}
+        title="Vui lòng tải ứng dụng để sử dụng"
+        description="Cổng Tài xế (Shipper) không hỗ trợ truy cập trên trình duyệt web. Vui lòng tải ứng dụng CapNong trên điện thoại để đăng nhập và nhận đơn giao hàng."
+        action={
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+            <LinkButton href="/" variant="secondary" leftIcon={<Home size={15} />}>
+              Về trang chủ
+            </LinkButton>
+            <LinkButton href="/dang-nhap" variant="outline" leftIcon={<LogIn size={15} />}>
+              Đăng nhập tài khoản khác
+            </LinkButton>
+          </div>
+        }
+      />
+    </main>
   )
 }
 
