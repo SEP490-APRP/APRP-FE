@@ -121,7 +121,15 @@ export default function HubGoodsWorkspace({
     return () => window.removeEventListener('keydown', onKey, true)
   }, [zoom])
 
-  const [qrDamage, setQrDamage] = useState<{ code: string; issue: number; issueKg: number; unitPrice: number; amount: number; note: string } | null>(null)
+  const [qrDamage, setQrDamage] = useState<{
+    order: PreOrderResponse
+    code: string
+    issue: number
+    issueKg: number
+    unitPrice: number
+    amount: number
+    note: string
+  } | null>(null)
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['admin-hubs'] })
     void qc.invalidateQueries({ queryKey: ['hub-incoming-trips'] })
@@ -152,16 +160,19 @@ export default function HubGoodsWorkspace({
     onError: (e) => fail(e, 'Không gửi được báo thiếu / hư.'),
   })
   const confirmIssue = useMutation({
-    mutationFn: (o: PreOrderResponse) => adminHubService.confirmIssue(hub.hubId, o.preOrderId),
-    onSuccess: (_r, o) => {
+    mutationFn: ({ o, settlementMethod }: { o: PreOrderResponse; settlementMethod: 'WALLET' | 'QR_TRANSFER' }) =>
+      adminHubService.confirmIssue(hub.hubId, o.preOrderId, settlementMethod),
+    onSuccess: (_r, { o, settlementMethod }) => {
+      setQrDamage(null)
       refresh()
       const intact = Math.max(0, o.crateQuantity - (o.hubIssueCrates ?? 0))
+      const via = settlementMethod === 'QR_TRANSFER' ? ' (đã thu tiền tài xế qua QR)' : ' (đã trừ ví tài xế)'
       setMessage({
         ok: true,
         text:
           intact === 0
-            ? `Đã huỷ đơn ${o.code} do hư hỏng toàn bộ và hoàn 100% tiền cọc cho khách.`
-            : `Đã chốt nhận ${intact} thùng cho đơn ${o.code} (trừ ${o.hubIssueCrates} thùng hư/thiếu) và hoàn cọc dư cho khách.`,
+            ? `Đã huỷ đơn ${o.code} do hư hỏng toàn bộ${via} và hoàn 100% tiền cọc cho khách.`
+            : `Đã chốt nhận ${intact} thùng cho đơn ${o.code} (trừ ${o.hubIssueCrates} thùng hư/thiếu)${via} và hoàn cọc dư cho khách.`,
       })
     },
     onError: (e) => fail(e, 'Không chốt nhận được đơn có sự cố.'),
@@ -713,13 +724,13 @@ export default function HubGoodsWorkspace({
                                           ],
                                         },
                                       )
-                                      if (agreed) confirmIssue.mutate(o)
+                                      if (agreed) confirmIssue.mutate({ o, settlementMethod: 'WALLET' })
                                     }}
                                     className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-amber-700 px-3 py-2 text-xs font-extrabold text-white hover:bg-amber-800 disabled:opacity-50"
                                   >
                                     {confirmIssue.isPending ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
                                     <span>
-                                      Nhận thực tế {intact} thùng (trừ {issue} thùng)
+                                      Trừ ví tài xế &amp; nhận {intact} thùng
                                     </span>
                                   </button>
                                 ) : (
@@ -731,7 +742,7 @@ export default function HubGoodsWorkspace({
                                         `Huỷ đơn do hư hỏng toàn bộ?`,
                                         `Đơn ${o.code} (${o.recipientName}) bị hư hỏng / thiếu toàn bộ ${o.crateQuantity} thùng. Đơn sẽ bị huỷ, hoàn 100% cọc cho người mua và hệ thống khấu trừ bồi thường ${formatVnd(driverDeduction)} từ tài xế chở ra hub.`,
                                         {
-                                          confirmText: 'Huỷ đơn & hoàn cọc',
+                                          confirmText: 'Trừ ví tài xế & hoàn cọc',
                                           warning: true,
                                         details: [
                                           `Thiếu / hư: ${o.crateQuantity} thùng (${issueKg} kg)`,
@@ -740,19 +751,21 @@ export default function HubGoodsWorkspace({
                                         ],
                                       },
                                     )
-                                    if (agreed) confirmIssue.mutate(o)
+                                    if (agreed) confirmIssue.mutate({ o, settlementMethod: 'WALLET' })
                                   }}
                                   className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-red-600 px-3 py-2 text-xs font-extrabold text-white hover:bg-red-700 disabled:opacity-50"
                                 >
                                   {confirmIssue.isPending ? <Loader2 size={14} className="animate-spin" /> : <X size={14} />}
-                                  <span>Huỷ đơn do hỏng toàn bộ {o.crateQuantity} thùng</span>
+                                  <span>Trừ ví tài xế &amp; huỷ đơn hỏng toàn bộ</span>
                                 </button>
                               )}
                               {driverDeduction > 0 && (
                                 <button
                                   type="button"
+                                  disabled={confirmIssue.isPending || receive.isPending}
                                   onClick={() =>
                                     setQrDamage({
+                                      order: o,
                                       code: o.code,
                                       issue,
                                       issueKg,
@@ -761,9 +774,9 @@ export default function HubGoodsWorkspace({
                                       note: o.hubIssueNote ?? '',
                                     })
                                   }
-                                  className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-amber-400 bg-white px-3 py-2 text-xs font-extrabold text-amber-900 hover:bg-amber-100"
+                                  className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-amber-400 bg-white px-3 py-2 text-xs font-extrabold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
                                 >
-                                  Xem mã QR thu tiền tài xế ({formatVnd(driverDeduction)})
+                                  Thu qua mã QR vào ví Admin ({formatVnd(driverDeduction)})
                                 </button>
                               )}
                             </>
@@ -933,14 +946,29 @@ export default function HubGoodsWorkspace({
                 />
                 <p className="mt-3 text-lg font-black text-amber-900">{formatVnd(qrDamage.amount)}</p>
                 <p className="text-[11px] font-semibold text-gray-600">Nội dung: BOI THUONG {qrDamage.code} {qrDamage.issueKg}KG</p>
+                <p className="mt-1 text-center text-[11px] text-gray-500">
+                  Sau khi tài xế quét QR chuyển trực tiếp vào ví Admin, bấm xác nhận bên dưới để hoàn cọc cho người mua.
+                </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setQrDamage(null)}
-                className="w-full rounded-xl bg-[#326318] py-2.5 text-sm font-bold text-white hover:bg-[#254d12]"
-              >
-                Đóng
-              </button>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={confirmIssue.isPending}
+                  onClick={() => setQrDamage(null)}
+                  className="flex-1 rounded-xl border border-gray-300 bg-white py-2.5 text-sm font-bold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                >
+                  Đóng
+                </button>
+                <button
+                  type="button"
+                  disabled={confirmIssue.isPending}
+                  onClick={() => confirmIssue.mutate({ o: qrDamage.order, settlementMethod: 'QR_TRANSFER' })}
+                  className="flex-[2] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#326318] py-2.5 px-3 text-sm font-bold text-white hover:bg-[#254d12] disabled:opacity-50"
+                >
+                  {confirmIssue.isPending ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
+                  <span>Đã nhận QR &amp; hoàn cọc</span>
+                </button>
+              </div>
             </div>
           </div>,
           document.body,
