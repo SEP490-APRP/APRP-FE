@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { walletApi, walletService } from '@/services'
-import type { OverviewPeriod, WithdrawCreateRequest } from '@/services/wallet.types'
+import type { BankAccountCreateRequest, OverviewPeriod, WithdrawCreateRequest } from '@/services/wallet.types'
 
 export const walletKeys = {
   all: ['wallet'] as const,
@@ -13,6 +13,7 @@ export const walletKeys = {
   overview: (period: string) => [...walletKeys.all, 'platform', 'overview', period] as const,
   myWithdrawals: () => [...walletKeys.all, 'me', 'withdrawals'] as const,
   myTopups: () => [...walletKeys.all, 'me', 'topups'] as const,
+  bankAccounts: () => [...walletKeys.all, 'bank-accounts'] as const,
 }
 
 /** Lịch sử nạp ví của tôi */
@@ -101,11 +102,13 @@ export function useConfirmWithdraw() {
       requestId,
       note,
       files,
+      proofImageUrls,
     }: {
       requestId: number
       note?: string
       files?: File[]
-    }) => walletService.confirmWithdrawSuccess(requestId, note, files),
+      proofImageUrls?: string[]
+    }) => walletService.confirmWithdrawSuccess(requestId, note, files, proofImageUrls),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: walletKeys.all }),
   })
 }
@@ -127,6 +130,50 @@ export function usePlatformOverview(period: OverviewPeriod) {
 /** Lệnh rút tiền của người đang đăng nhập */
 export function useMyWithdrawals(enabled = true) {
   return useQuery({ queryKey: walletKeys.myWithdrawals(), queryFn: walletApi.getMyWithdrawals, enabled })
+}
+
+/** Danh sách tài khoản ngân hàng đã lưu của người đang đăng nhập */
+export function useMyBankAccounts(enabled = true) {
+  return useQuery({ queryKey: walletKeys.bankAccounts(), queryFn: walletApi.getMyBankAccounts, enabled })
+}
+
+/** Thêm tài khoản ngân hàng mới (giữ nguyên các tài khoản cũ) */
+export function useAddBankAccount() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: BankAccountCreateRequest) => walletApi.addBankAccount(body),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: walletKeys.bankAccounts() })
+      void queryClient.invalidateQueries({ queryKey: ['shop', 'profile'] })
+      void queryClient.invalidateQueries({ queryKey: ['users', 'me'] })
+    },
+  })
+}
+
+/** Đặt tài khoản ngân hàng mặc định */
+export function useSetDefaultBankAccount() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => walletApi.setDefaultBankAccount(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: walletKeys.bankAccounts() })
+      void queryClient.invalidateQueries({ queryKey: ['shop', 'profile'] })
+      void queryClient.invalidateQueries({ queryKey: ['users', 'me'] })
+    },
+  })
+}
+
+/** Xoá tài khoản ngân hàng đã lưu */
+export function useDeleteBankAccount() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => walletApi.deleteBankAccount(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: walletKeys.bankAccounts() })
+      void queryClient.invalidateQueries({ queryKey: ['shop', 'profile'] })
+      void queryClient.invalidateQueries({ queryKey: ['users', 'me'] })
+    },
+  })
 }
 
 /** Gửi lệnh rút tiền; xong thì tải lại ví, lịch sử và danh sách lệnh rút */

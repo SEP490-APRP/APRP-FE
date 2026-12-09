@@ -1,4 +1,5 @@
-import { Building2, Clock, CheckCircle2, AlertCircle, ChevronDown, ChevronUp } from 'lucide-react'
+import { Building2, Clock, CheckCircle2, AlertCircle, ChevronDown, ChevronUp, X } from 'lucide-react'
+import { createPortal } from 'react-dom'
 import { formatBackendDate, formatVnd, WITHDRAW_STATUS_LABEL } from '@/services/wallet.service'
 import type { WithdrawStatus } from '@/services/wallet.types'
 import { useMyWithdrawals } from '../hooks/useWalletQueries'
@@ -27,9 +28,10 @@ const STATUS_CONFIG: Record<WithdrawStatus, { className: string; iconBg: string;
 /** Các lệnh rút tiền gần đây của người đang đăng nhập (dạng thu gọn, bấm để xổ chi tiết) */
 export function MyWithdrawalList({ limit = 10 }: { limit?: number }) {
   const { data, isLoading } = useMyWithdrawals()
-  const all = data ?? []
+  const all = useMemo(() => data ?? [], [data])
   const [showDetail, setShowDetail] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL')
+  const [zoomBillUrl, setZoomBillUrl] = useState<string | null>(null)
 
   const counts = useMemo(() => {
     let pending = 0
@@ -171,11 +173,25 @@ export function MyWithdrawalList({ limit = 10 }: { limit?: number }) {
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-sm font-black text-[#1c2216]">{formatVnd(w.amount)}</span>
+                      <span
+                        className={`text-sm font-black ${
+                          w.status === 'COMPLETED' ? 'text-[#137333]' : 'text-[#1c2216]'
+                        }`}
+                      >
+                        {w.status === 'COMPLETED'
+                          ? formatVnd(w.receiveAmount ?? w.amount, true)
+                          : formatVnd(w.amount)}
+                      </span>
                       <span className="text-[10px] font-semibold text-[#8e9888]">#{w.id}</span>
                     </div>
-                    <div className="mt-0.5 text-[11px] font-medium text-[#5e6957] leading-snug break-words">
-                      {w.bankName} {maskedAccount} · {formatBackendDate(w.createdAt)}
+                    <div
+                      className={`mt-0.5 text-[11px] font-medium leading-snug break-words ${
+                        w.status === 'COMPLETED' ? 'text-[#2b5619]' : 'text-[#5e6957]'
+                      }`}
+                    >
+                      {w.status === 'COMPLETED'
+                        ? `Cộng vào ${w.bankName} ${maskedAccount} · ${formatBackendDate(w.processedAt ?? w.createdAt)}`
+                        : `${w.bankName} ${maskedAccount} · ${formatBackendDate(w.createdAt)}`}
                     </div>
                   </div>
                 </div>
@@ -206,7 +222,11 @@ export function MyWithdrawalList({ limit = 10 }: { limit?: number }) {
                     </div>
                     <div className="flex justify-between">
                       <span>Thực nhận về ngân hàng</span>
-                      <strong className="text-[#2b5619]">{formatVnd(w.receiveAmount ?? w.amount)}</strong>
+                      <strong className="text-[#2b5619]">
+                        {w.status === 'COMPLETED'
+                          ? formatVnd(w.receiveAmount ?? w.amount, true)
+                          : formatVnd(w.receiveAmount ?? w.amount)}
+                      </strong>
                     </div>
                   </div>
 
@@ -238,6 +258,39 @@ export function MyWithdrawalList({ limit = 10 }: { limit?: number }) {
                     </div>
                   )}
 
+                  {(() => {
+                    const bills = w.proofImageUrls?.length
+                      ? w.proofImageUrls
+                      : w.proofImageUrl
+                        ? [w.proofImageUrl]
+                        : []
+                    if (bills.length === 0) return null
+                    return (
+                      <div className="space-y-1.5 pt-1">
+                        <div className="font-bold text-[#2d3429]">
+                          Bill đã chuyển khoản ({bills.length})
+                        </div>
+                        <div className="grid grid-cols-3 gap-2">
+                          {bills.map((url) => (
+                            <button
+                              key={url}
+                              type="button"
+                              onClick={() => setZoomBillUrl(url)}
+                              className="group relative aspect-square rounded-xl overflow-hidden border border-[#d6e0ce] bg-white cursor-pointer"
+                              title="Bấm để xem ảnh bill chuyển khoản"
+                            >
+                              <img
+                                src={url}
+                                alt="Bill chuyển khoản"
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  })()}
+
                   {w.processedAt && (
                     <div className="border-t border-[#e8ece3] pt-1.5 text-[10px] text-[#788472]">
                       Xử lý lúc: {formatBackendDate(w.processedAt)}
@@ -249,6 +302,31 @@ export function MyWithdrawalList({ limit = 10 }: { limit?: number }) {
           )
         })}
       </ul>
+
+      {zoomBillUrl &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/80"
+            onClick={() => setZoomBillUrl(null)}
+          >
+            <button
+              type="button"
+              onClick={() => setZoomBillUrl(null)}
+              aria-label="Đóng ảnh bill"
+              className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
+            >
+              <X size={20} />
+            </button>
+            <img
+              src={zoomBillUrl}
+              alt="Bill chuyển khoản phóng to"
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-full max-h-[90vh] rounded-2xl object-contain shadow-2xl"
+            />
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }

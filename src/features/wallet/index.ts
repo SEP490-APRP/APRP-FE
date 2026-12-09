@@ -1,7 +1,10 @@
 export {
+  useAddBankAccount,
   useAdminWalletOverview,
   useConfirmTopup,
   useCreateTopup,
+  useDeleteBankAccount,
+  useMyBankAccounts,
   useMyTopups,
   useConfirmWithdraw,
   useCreateWithdrawQr,
@@ -14,6 +17,7 @@ export {
   useRefundsDue,
   useRejectWithdraw,
   useRequestWithdraw,
+  useSetDefaultBankAccount,
   useSettleOrder,
   walletKeys,
 } from './hooks/useWalletQueries'

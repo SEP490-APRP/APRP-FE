@@ -17,6 +17,8 @@ export interface WithdrawRequestResponse {
   processedAt?: string
   note?: string
   adminNote?: string
+  proofImageUrl?: string | null
+  proofImageUrls?: string[]
 }
 
 export interface WalletResponse {
@@ -257,6 +259,8 @@ export interface WithdrawResponse {
   note?: string | null
   adminNote?: string | null
   adminName?: string | null
+  proofImageUrl?: string | null
+  proofImageUrls?: string[]
   createdAt: BackendDateTime
   processedAt?: BackendDateTime
 }
@@ -267,4 +271,20 @@ export interface WithdrawCreateRequest {
   bankAccountHolder: string
   amount: number
   note?: string
+}
+
+export interface BankAccountResponse {
+  id: number
+  bankName: string
+  bankAccountNumber: string
+  bankAccountHolder: string
+  isDefault: boolean
+  createdAt?: BackendDateTime
+}
+
+export interface BankAccountCreateRequest {
+  bankName: string
+  bankAccountNumber: string
+  bankAccountHolder: string
+  setAsDefault?: boolean
 }

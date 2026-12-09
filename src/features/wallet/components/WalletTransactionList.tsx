@@ -288,15 +288,18 @@ export function WalletTransactionList({
 }: WalletTransactionListProps) {
   const [selectedEntry, setSelectedEntry] = useState<WebLedgerEntry | null>(null)
   const [filterCategory, setFilterCategory] = useState<'ALL' | TransactionCategory>('ALL')
+  const [zoomBillUrl, setZoomBillUrl] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!selectedEntry) return
+    if (!selectedEntry && !zoomBillUrl) return
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSelectedEntry(null)
+      if (e.key !== 'Escape') return
+      if (zoomBillUrl) setZoomBillUrl(null)
+      else setSelectedEntry(null)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [selectedEntry])
+  }, [selectedEntry, zoomBillUrl])
 
   // Hợp nhất sổ cái BE với mốc kế toán duyệt lệnh rút theo đúng dòng thời gian
   const entries = useMemo<WebLedgerEntry[]>(() => {
@@ -547,10 +550,11 @@ export function WalletTransactionList({
                     <div className="flex items-center gap-2 pl-3 shrink-0">
                       <div className="text-right">
                         <div className="text-sm sm:text-base font-bold whitespace-nowrap text-[#137333]">
-                          {formatVnd(w.amount)}
+                          {formatVnd(w.receiveAmount ?? w.amount, true)}
                         </div>
-                        <div className="text-[10px] text-gray-400 font-medium mt-0.5">
-                          Không đổi số dư
+                        <div className="text-[10px] text-[#137333] font-semibold mt-0.5">
+                          Cộng vào {w.bankName}
+                          {w.bankAccountNumber ? ` •••• ${w.bankAccountNumber.slice(-4)}` : ''}
                         </div>
                       </div>
                       <ChevronDown size={16} className="text-gray-400" />
@@ -765,10 +769,14 @@ export function WalletTransactionList({
                     <div className="w-11 h-11 mx-auto rounded-full flex items-center justify-center shadow-2xs mb-1.5 bg-[#e6f4ea] text-[#137333]">
                       <CheckCircle2 size={20} />
                     </div>
-                    <p className="text-xs text-gray-400 font-medium">Số tiền lệnh rút</p>
+                    <p className="text-xs text-gray-400 font-medium">Số tiền đã chuyển về ngân hàng</p>
                     <div className="text-3xl font-extrabold text-[#137333]">
-                      {formatVnd(w.amount)}
+                      {formatVnd(w.receiveAmount ?? w.amount, true)}
                     </div>
+                    <p className="text-xs font-bold text-[#137333]">
+                      Cộng vào {w.bankName}
+                      {last4 ? ` · •••• ${last4}` : ''}
+                    </p>
                     <p className="text-sm font-bold text-gray-900">Đã duyệt chuyển khoản</p>
                     <div className="pt-1">
                       <span className="inline-block px-3 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800">
@@ -834,6 +842,38 @@ export function WalletTransactionList({
                         Phản hồi kế toán: {w.adminNote}
                       </div>
                     )}
+                    {(() => {
+                      const bills = w.proofImageUrls?.length
+                        ? w.proofImageUrls
+                        : w.proofImageUrl
+                          ? [w.proofImageUrl]
+                          : []
+                      if (bills.length === 0) return null
+                      return (
+                        <div className="pt-2 space-y-1.5">
+                          <span className="block text-xs font-bold text-gray-900">
+                            Bill đã chuyển khoản ({bills.length})
+                          </span>
+                          <div className="grid grid-cols-3 gap-2">
+                            {bills.map((url) => (
+                              <button
+                                key={url}
+                                type="button"
+                                onClick={() => setZoomBillUrl(url)}
+                                className="group relative aspect-square rounded-xl overflow-hidden border border-gray-200 bg-gray-50 cursor-pointer"
+                                title="Bấm để xem rõ ảnh bill chuyển khoản"
+                              >
+                                <img
+                                  src={url}
+                                  alt="Bill chuyển khoản"
+                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                                />
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )
+                    })()}
                   </div>
 
                   <div className="pt-3 border-t border-gray-100 space-y-1.5">
@@ -1241,6 +1281,31 @@ export function WalletTransactionList({
           </div>
         )
       })(), document.body)}
+
+      {zoomBillUrl &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/80"
+            onClick={() => setZoomBillUrl(null)}
+          >
+            <button
+              type="button"
+              onClick={() => setZoomBillUrl(null)}
+              aria-label="Đóng ảnh bill"
+              className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
+            >
+              <X size={20} />
+            </button>
+            <img
+              src={zoomBillUrl}
+              alt="Bill chuyển khoản phóng to"
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-full max-h-[90vh] rounded-2xl object-contain shadow-2xl"
+            />
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }

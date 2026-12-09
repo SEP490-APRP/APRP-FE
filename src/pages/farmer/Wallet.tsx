@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import {
   Building2,
-  History,
   TrendingUp,
   RefreshCw,
   ArrowUpRight,
@@ -10,10 +9,25 @@ import {
   ChevronLeft,
   ChevronRight,
   AlertCircle,
+  Plus,
+  Trash2,
+  Star,
+  X,
+  Loader2,
 } from 'lucide-react'
-import { MyWithdrawalList, useMyWallet, useMyWalletTransactions, useMyWithdrawals, WalletTransactionList } from '@/features/wallet'
+import {
+  MyWithdrawalList,
+  useAddBankAccount,
+  useDeleteBankAccount,
+  useMyBankAccounts,
+  useMyWallet,
+  useMyWalletTransactions,
+  useMyWithdrawals,
+  useSetDefaultBankAccount,
+  WalletTransactionList,
+} from '@/features/wallet'
 import { ShopPageHeader, useShopProfile } from '@/features/shop'
-import { formatVnd } from '@/services/wallet.service'
+import { VN_BANKS, formatVnd } from '@/services/wallet.service'
 
 interface WalletProps {
   onOpenWithdraw: () => void
@@ -22,11 +36,29 @@ interface WalletProps {
 
 const PAGE_SIZE = 10
 
+function maskBankNumber(raw?: string | null): string {
+  const clean = (raw ?? '').replace(/\s+/g, '')
+  if (!clean) return '—'
+  if (clean.length <= 4) return clean
+  return `•••• ${clean.slice(-4)}`
+}
+
 export default function Wallet({ onOpenWithdraw }: WalletProps) {
   const [page, setPage] = useState(0)
+  const [addingBank, setAddingBank] = useState(false)
+  const [newBankName, setNewBankName] = useState('')
+  const [newBankNumber, setNewBankNumber] = useState('')
+  const [newBankHolder, setNewBankHolder] = useState('')
+  const [newBankError, setNewBankError] = useState<string | null>(null)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
+
   const walletQuery = useMyWallet()
   const txQuery = useMyWalletTransactions(page, PAGE_SIZE)
   const withdrawalsQuery = useMyWithdrawals()
+  const bankAccountsQuery = useMyBankAccounts()
+  const addBankMutation = useAddBankAccount()
+  const setDefaultBankMutation = useSetDefaultBankAccount()
+  const deleteBankMutation = useDeleteBankAccount()
   const { data: profile } = useShopProfile()
 
   const wallet = walletQuery.data
@@ -35,14 +67,62 @@ export default function Wallet({ onOpenWithdraw }: WalletProps) {
     .filter((item) => item.status === 'PENDING')
     .reduce((sum, item) => sum + Number(item.amount || 0), 0)
   const txPage = txQuery.data
-  const bankName = profile?.bankName
-  const bankNumber = profile?.bankAccountNumber || profile?.bankAccount
-  const bankHolder = profile?.bankAccountHolder || profile?.bankAccountName
+
+  const fallbackProfileBank =
+    profile?.bankAccountNumber || profile?.bankAccount
+      ? [
+          {
+            id: 0,
+            bankName: profile?.bankName || 'Ngân hàng',
+            bankAccountNumber: (profile?.bankAccountNumber || profile?.bankAccount || '').replace(/\s+/g, ''),
+            bankAccountHolder: (profile?.bankAccountHolder || profile?.bankAccountName || '—').toUpperCase(),
+            isDefault: true,
+          },
+        ]
+      : []
+  const bankAccounts =
+    bankAccountsQuery.data && bankAccountsQuery.data.length > 0
+      ? bankAccountsQuery.data
+      : fallbackProfileBank
 
   const refresh = () => {
     void walletQuery.refetch()
     void txQuery.refetch()
     void withdrawalsQuery.refetch()
+    void bankAccountsQuery.refetch()
+  }
+
+  const handleSaveInlineBank = async () => {
+    const cleanBank = newBankName.trim()
+    const cleanNum = newBankNumber.replace(/\D/g, '')
+    const cleanHolder = newBankHolder.trim().toUpperCase()
+    if (!cleanBank) {
+      setNewBankError('Vui lòng chọn tên ngân hàng')
+      return
+    }
+    if (!/^\d{6,20}$/.test(cleanNum)) {
+      setNewBankError('Số tài khoản gồm 6–20 chữ số')
+      return
+    }
+    if (cleanHolder.length < 2) {
+      setNewBankError('Vui lòng nhập tên chủ tài khoản')
+      return
+    }
+    setNewBankError(null)
+    try {
+      await addBankMutation.mutateAsync({
+        bankName: cleanBank,
+        bankAccountNumber: cleanNum,
+        bankAccountHolder: cleanHolder,
+        setAsDefault: bankAccounts.length === 0,
+      })
+      setAddingBank(false)
+      setNewBankName('')
+      setNewBankNumber('')
+      setNewBankHolder('')
+    } catch {
+      setNewBankError('Không thể thêm tài khoản. Vui lòng thử lại.')
+    }
   }
 
   return (
@@ -138,44 +218,150 @@ export default function Wallet({ onOpenWithdraw }: WalletProps) {
           </div>
         </div>
 
-        {/* Card 3: Tài khoản thụ hưởng */}
-        <div className="bg-white rounded-3xl p-6 border border-[#e8ece3] shadow-sm flex flex-col justify-between space-y-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#626e5a]">TÀI KHOẢN NHẬN TIỀN</span>
-            <div className="w-9 h-9 rounded-2xl bg-sky-50 text-sky-700 flex items-center justify-center shrink-0">
-              <Building2 size={18} />
+        {/* Card 3: Tài khoản thụ hưởng (hỗ trợ nhiều tài khoản) */}
+        <div className="bg-white rounded-3xl p-6 border border-[#e8ece3] shadow-sm flex flex-col justify-between space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#626e5a]">TÀI KHOẢN NHẬN TIỀN</span>
+              {bankAccounts.length > 0 && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#eaf5e1] text-[#2b5619]">
+                  {bankAccounts.length}
+                </span>
+              )}
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                setAddingBank((prev) => !prev)
+                setNewBankError(null)
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-sky-50 text-sky-700 hover:bg-sky-100 cursor-pointer transition-colors shrink-0"
+            >
+              {addingBank ? <X size={13} /> : <Plus size={13} />}
+              <span>{addingBank ? 'Đóng' : 'Thêm TK'}</span>
+            </button>
           </div>
 
-          <div>
-            {bankNumber ? (
-              <div className="min-w-0">
-                <div className="text-base font-black text-[#1c2216] break-words">{bankName || 'Ngân hàng'}</div>
-                <div className="text-sm font-extrabold text-[#2b5619] tracking-wider mt-0.5 break-all">
-                  Số tài khoản: {bankNumber}
+          {addingBank ? (
+            <div className="space-y-2 bg-[#f8faf5] rounded-2xl p-3 border border-[#e3e8dd]">
+              <select
+                value={newBankName}
+                onChange={(e) => setNewBankName(e.target.value)}
+                className="w-full rounded-xl border border-[#d6dcce] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1c2216] outline-none focus:ring-2 focus:ring-[#2b5619]/30"
+              >
+                <option value="">-- Chọn ngân hàng --</option>
+                {VN_BANKS.map((b) => (
+                  <option key={b.code} value={b.name}>
+                    {b.name} ({b.code})
+                  </option>
+                ))}
+              </select>
+              <input
+                inputMode="numeric"
+                value={newBankNumber}
+                onChange={(e) => setNewBankNumber(e.target.value.replace(/\D/g, '').slice(0, 20))}
+                placeholder="Số tài khoản (6–20 chữ số)"
+                className="w-full rounded-xl border border-[#d6dcce] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1c2216] outline-none focus:ring-2 focus:ring-[#2b5619]/30"
+              />
+              <input
+                value={newBankHolder}
+                onChange={(e) => setNewBankHolder(e.target.value.toUpperCase())}
+                placeholder="Tên chủ tài khoản (VD: NHA VUON 1)"
+                className="w-full rounded-xl border border-[#d6dcce] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1c2216] outline-none focus:ring-2 focus:ring-[#2b5619]/30"
+              />
+              {newBankError && <p className="text-[11px] font-bold text-[#c5221f]">{newBankError}</p>}
+              <button
+                type="button"
+                disabled={addBankMutation.isPending}
+                onClick={handleSaveInlineBank}
+                className="w-full py-1.5 rounded-xl bg-[#2b5619] hover:bg-[#1f3f12] disabled:opacity-60 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                {addBankMutation.isPending && <Loader2 size={13} className="animate-spin" />}
+                Lưu tài khoản mới
+              </button>
+            </div>
+          ) : bankAccounts.length > 0 ? (
+            <div className="max-h-36 overflow-y-auto space-y-2 pr-1">
+              {bankAccounts.map((acc) => (
+                <div
+                  key={acc.id || `${acc.bankName}-${acc.bankAccountNumber}`}
+                  className={`rounded-2xl border px-3 py-2 flex items-center justify-between gap-2 ${
+                    acc.isDefault
+                      ? 'border-[#cfe2bf] bg-[#f6faf2]'
+                      : 'border-[#eaeee6] bg-[#fafbf9]'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-xs font-black text-[#1c2216]">{acc.bankName}</span>
+                      {acc.isDefault && (
+                        <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-[#eaf5e1] text-[#2b5619]">
+                          Mặc định
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] font-bold text-[#2b5619] tracking-wide">
+                      {maskBankNumber(acc.bankAccountNumber)} · <span className="text-[#525e4c] font-medium">{acc.bankAccountHolder}</span>
+                    </div>
+                  </div>
+                  {acc.id > 0 && (
+                    <div className="flex items-center gap-1 shrink-0">
+                      {!acc.isDefault && (
+                        <button
+                          type="button"
+                          title="Đặt làm mặc định"
+                          disabled={setDefaultBankMutation.isPending}
+                          onClick={() => setDefaultBankMutation.mutate(acc.id)}
+                          className="p-1.5 rounded-lg text-[#626e5a] hover:bg-[#eaf5e1] hover:text-[#2b5619] cursor-pointer transition-colors"
+                        >
+                          <Star size={13} />
+                        </button>
+                      )}
+                      {confirmDeleteId === acc.id ? (
+                        <button
+                          type="button"
+                          disabled={deleteBankMutation.isPending}
+                          onClick={() => {
+                            deleteBankMutation.mutate(acc.id, {
+                              onSettled: () => setConfirmDeleteId(null),
+                            })
+                          }}
+                          className="px-2 py-0.5 rounded-lg bg-[#fdeeed] text-[#c5221f] text-[10px] font-black cursor-pointer"
+                        >
+                          Xoá?
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          title="Xoá tài khoản"
+                          onClick={() => setConfirmDeleteId(acc.id)}
+                          className="p-1.5 rounded-lg text-[#8c9684] hover:bg-[#fdeeed] hover:text-[#c5221f] cursor-pointer transition-colors"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
-                <div className="text-xs text-[#525e4c] font-medium mt-0.5 break-words">
-                  Chủ tài khoản: {bankHolder || '—'}
-                </div>
-              </div>
-            ) : (
-              <div>
-                <div className="text-sm font-bold text-[#7e8779]">Chưa cập nhật tài khoản</div>
-                <div className="text-xs text-[#9aa495] mt-1">Cập nhật hồ sơ shop để liên kết tài khoản nhận tiền</div>
-              </div>
-            )}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div>
+              <div className="text-sm font-bold text-[#7e8779]">Chưa cập nhật tài khoản</div>
+              <div className="text-xs text-[#9aa495] mt-1">Bấm &ldquo;+ Thêm TK&rdquo; để liên kết tài khoản nhận tiền</div>
+            </div>
+          )}
 
           <div className="pt-2 border-t border-[#f1f4ed]">
-            {bankNumber ? (
+            {bankAccounts.length > 0 ? (
               <div className="text-[11px] text-[#2b5619] font-bold flex items-center gap-1">
                 <CheckCircle2 size={13} className="text-[#2b5619]" />
-                <span>Đã liên kết với hồ sơ gian hàng</span>
+                <span>Đã liên kết {bankAccounts.length} tài khoản ngân hàng</span>
               </div>
             ) : (
               <div className="text-[11px] text-amber-700 font-bold flex items-center gap-1">
                 <AlertCircle size={13} />
-                <span>Cần cập nhật để rút tiền</span>
+                <span>Cần thêm tài khoản để rút tiền</span>
               </div>
             )}
           </div>
