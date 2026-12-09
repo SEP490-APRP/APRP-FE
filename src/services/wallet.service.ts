@@ -1,7 +1,10 @@
 import type { ApiResponse } from '@/types'
 import axiosInstance from '@/services/api/axiosInstance'
+import { uploadService } from './upload.service'
 import type {
   BackendDateTime,
+  BankAccountCreateRequest,
+  BankAccountResponse,
   MyWalletResponse,
   OrderSettlementResponse,
   OverviewPeriod,
@@ -31,6 +34,16 @@ async function postResult<T>(url: string, body?: unknown): Promise<T> {
   return (res as unknown as { data: ApiResponse<T> }).data.result as T
 }
 
+async function putResult<T>(url: string, body?: unknown): Promise<T> {
+  const res = await axiosInstance.put<ApiResponse<T>>(url, body)
+  return (res as unknown as { data: ApiResponse<T> }).data.result as T
+}
+
+async function deleteResult<T>(url: string): Promise<T> {
+  const res = await axiosInstance.delete<ApiResponse<T>>(url)
+  return (res as unknown as { data: ApiResponse<T> }).data.result as T
+}
+
 /** Ví và bảng chia tiền thật từ backend (WalletController) */
 export const walletApi = {
   /** Ví của người đang đăng nhập: Shop, Shipper, hoặc ví sàn nếu là Admin */
@@ -52,11 +65,18 @@ export const walletApi = {
   /** Shop / Shipper / Buyer gửi lệnh rút tiền; số dư bị trừ ngay, chờ Admin chuyển khoản */
   requestWithdraw: (body: WithdrawCreateRequest) => postResult<WithdrawResponse>('/wallets/withdrawals', body),
   getMyWithdrawals: () => getResult<WithdrawResponse[]>('/wallets/withdrawals/me'),
+  /** Danh sách tài khoản ngân hàng đã lưu của người dùng */
+  getMyBankAccounts: () => getResult<BankAccountResponse[]>('/wallets/bank-accounts'),
+  addBankAccount: (body: BankAccountCreateRequest) =>
+    postResult<BankAccountResponse>('/wallets/bank-accounts', body),
+  setDefaultBankAccount: (id: number) =>
+    putResult<BankAccountResponse>(`/wallets/bank-accounts/${id}/default`),
+  deleteBankAccount: (id: number) => deleteResult<void>(`/wallets/bank-accounts/${id}`),
   /** Admin: danh sách lệnh rút (lọc theo trạng thái nếu có) */
   getWithdrawals: (status?: WithdrawStatus) =>
     getResult<WithdrawResponse[]>('/wallets/withdrawals', status ? { status } : undefined),
-  approveWithdraw: (id: number, note?: string) =>
-    postResult<WithdrawResponse>(`/wallets/withdrawals/${id}/approve`, { note }),
+  approveWithdraw: (id: number, note?: string, proofImageUrls?: string[]) =>
+    postResult<WithdrawResponse>(`/wallets/withdrawals/${id}/approve`, { note, proofImageUrls }),
   rejectWithdraw: (id: number, note?: string) =>
     postResult<WithdrawResponse>(`/wallets/withdrawals/${id}/reject`, { note }),
   /** Shipper / Shop tạo link PayOS nạp tiền vào ví */
@@ -91,6 +111,10 @@ export const VN_BANKS: { code: string; name: string }[] = [
   { code: 'MSB', name: 'MSB' },
   { code: 'OCB', name: 'OCB' },
   { code: 'SEAB', name: 'SeABank' },
+  { code: 'LPB', name: 'LPBank' },
+  { code: 'EIB', name: 'Eximbank' },
+  { code: 'NAB', name: 'Nam A Bank' },
+  { code: 'PVCB', name: 'PVcomBank' },
 ]
 
 function bankCodeOf(bankName: string): string {
@@ -141,6 +165,8 @@ function toLegacyWithdraw(w: WithdrawResponse): WithdrawRequestResponse {
     processedAt: parseBackendDate(w.processedAt)?.toISOString(),
     note: w.note ?? undefined,
     adminNote: w.adminNote ?? undefined,
+    proofImageUrl: w.proofImageUrl ?? w.proofImageUrls?.[0] ?? null,
+    proofImageUrls: w.proofImageUrls ?? (w.proofImageUrl ? [w.proofImageUrl] : []),
   }
 }
 
@@ -234,14 +260,23 @@ export const walletService = {
     }
   },
 
-  /** Admin đã chuyển khoản xong: chốt lệnh rút (COMPLETED) */
+  /** Admin đã chuyển khoản xong: tải ảnh bill (nếu có File) rồi chốt lệnh rút (COMPLETED) */
   async confirmTransfer(
     requestId: number,
     noteOrFiles?: string | File[],
-    _files?: File[],
+    files?: File[],
+    proofImageUrls?: string[],
   ): Promise<ApiResponse<boolean>> {
     const note = typeof noteOrFiles === 'string' ? noteOrFiles : undefined
-    await walletApi.approveWithdraw(requestId, note)
+    const fileList = Array.isArray(noteOrFiles) ? noteOrFiles : (files ?? [])
+    const uploadedUrls: string[] = [...(proofImageUrls ?? [])]
+    for (const file of fileList) {
+      const res = await uploadService.uploadImage(file, 'withdrawals')
+      if (res.result?.url) {
+        uploadedUrls.push(res.result.url)
+      }
+    }
+    await walletApi.approveWithdraw(requestId, note, uploadedUrls)
     return { code: 1000, result: true, message: 'Đã xác nhận chuyển khoản thành công' }
   },
 
@@ -249,8 +284,9 @@ export const walletService = {
     requestId: number,
     noteOrFiles?: string | File[],
     files?: File[],
+    proofImageUrls?: string[],
   ): Promise<ApiResponse<boolean>> {
-    return this.confirmTransfer(requestId, noteOrFiles, files)
+    return this.confirmTransfer(requestId, noteOrFiles, files, proofImageUrls)
   },
 
   /** Ảnh VietQR tới tài khoản ngân hàng người rút, để Admin quét chuyển khoản */
