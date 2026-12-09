@@ -16,6 +16,8 @@ import {
   Eye,
   LayoutDashboard,
   FileSpreadsheet,
+  ImagePlus,
+  Trash2,
 } from 'lucide-react'
 import type { OverviewPeriod, WithdrawRequestResponse } from '@/services'
 import {
@@ -112,6 +114,10 @@ const AdminWallet: React.FC = () => {
   const [isConfirmTransferModalOpen, setIsConfirmTransferModalOpen] = useState(false)
   const [confirmTransferReq, setConfirmTransferReq] = useState<WithdrawRequestResponse | null>(null)
   const [confirmTransferNote, setConfirmTransferNote] = useState('')
+  const [confirmProofFiles, setConfirmProofFiles] = useState<File[]>([])
+  const [confirmProofPreviews, setConfirmProofPreviews] = useState<string[]>([])
+  const [confirmProofError, setConfirmProofError] = useState<string | null>(null)
+  const [zoomBillUrl, setZoomBillUrl] = useState<string | null>(null)
 
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false)
   const [rejectReq, setRejectReq] = useState<WithdrawRequestResponse | null>(null)
@@ -153,16 +159,33 @@ const AdminWallet: React.FC = () => {
     setWithdrawPage(0)
   }, [activeWithdrawTab, historyFilter, roleFilter, searchQuery, withdrawPageSize])
 
+  const clearConfirmProofs = (urls: string[]) => {
+    for (const u of urls) {
+      URL.revokeObjectURL(u)
+    }
+    setConfirmProofFiles([])
+    setConfirmProofPreviews([])
+    setConfirmProofError(null)
+  }
+
   // Đóng modal khi nhấn ESC
   useEffect(() => {
-    const hasModal = isQrModalOpen || isConfirmTransferModalOpen || isRejectModalOpen || Boolean(detailReq)
+    const hasModal =
+      Boolean(zoomBillUrl) ||
+      isQrModalOpen ||
+      isConfirmTransferModalOpen ||
+      isRejectModalOpen ||
+      Boolean(detailReq)
     if (!hasModal) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
-      if (isConfirmTransferModalOpen && !isProcessing) {
+      if (zoomBillUrl) {
+        setZoomBillUrl(null)
+      } else if (isConfirmTransferModalOpen && !isProcessing) {
         setIsConfirmTransferModalOpen(false)
         setConfirmTransferReq(null)
         setConfirmTransferNote('')
+        clearConfirmProofs(confirmProofPreviews)
       } else if (isRejectModalOpen && !isProcessing) {
         setIsRejectModalOpen(false)
         setRejectReq(null)
@@ -177,7 +200,7 @@ const AdminWallet: React.FC = () => {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isQrModalOpen, isConfirmTransferModalOpen, isRejectModalOpen, detailReq, isProcessing])
+  }, [zoomBillUrl, isQrModalOpen, isConfirmTransferModalOpen, isRejectModalOpen, detailReq, isProcessing, confirmProofPreviews])
 
   // PayOS chuyển hướng về kèm ?withdrawId=...: đồng bộ kết quả giải ngân một lần khi mở trang.
   useEffect(() => {
@@ -237,6 +260,7 @@ const AdminWallet: React.FC = () => {
 
   const handleConfirmTransferClick = (req: WithdrawRequestResponse | null) => {
     if (!req) return
+    clearConfirmProofs(confirmProofPreviews)
     setConfirmTransferReq(req)
     setConfirmTransferNote(
       `Đã chuyển khoản đủ ${(req.receiveAmount ?? req.amount).toLocaleString('vi-VN')}đ qua ${req.bankName}`,
@@ -244,13 +268,57 @@ const AdminWallet: React.FC = () => {
     setIsConfirmTransferModalOpen(true)
   }
 
+  const handleSelectProofFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = Array.from(e.target.files ?? [])
+    e.target.value = ''
+    if (picked.length === 0) return
+
+    const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp'])
+    const maxBytes = 5 * 1024 * 1024
+    const validFiles: File[] = []
+    for (const f of picked) {
+      if (!allowedTypes.has(f.type)) {
+        setConfirmProofError('Chỉ hỗ trợ ảnh định dạng JPG, PNG hoặc WEBP.')
+        return
+      }
+      if (f.size > maxBytes) {
+        setConfirmProofError('Mỗi ảnh bill không được vượt quá 5MB.')
+        return
+      }
+      validFiles.push(f)
+    }
+
+    const remaining = Math.max(0, 3 - confirmProofFiles.length)
+    const toAdd = validFiles.slice(0, remaining)
+    if (toAdd.length === 0) {
+      setConfirmProofError('Tối đa 3 ảnh bill chuyển khoản.')
+      return
+    }
+    const newUrls = toAdd.map((f) => URL.createObjectURL(f))
+    setConfirmProofFiles((prev) => [...prev, ...toAdd])
+    setConfirmProofPreviews((prev) => [...prev, ...newUrls])
+    setConfirmProofError(null)
+  }
+
+  const handleRemoveProofFile = (idx: number) => {
+    const url = confirmProofPreviews[idx]
+    if (url) URL.revokeObjectURL(url)
+    setConfirmProofFiles((prev) => prev.filter((_, i) => i !== idx))
+    setConfirmProofPreviews((prev) => prev.filter((_, i) => i !== idx))
+  }
+
   const handleConfirmTransferSubmit = async () => {
     if (!confirmTransferReq) return
+    if (confirmProofFiles.length === 0) {
+      setConfirmProofError('Vui lòng tải lên ảnh bill đã chuyển khoản trước khi xác nhận.')
+      return
+    }
 
     try {
       await confirmWithdraw.mutateAsync({
         requestId: confirmTransferReq.id,
         note: confirmTransferNote.trim() || undefined,
+        files: confirmProofFiles,
       })
       globalShowAlert(
         `Đã xác nhận chuyển khoản thành công cho lệnh rút #${confirmTransferReq.id}`,
@@ -260,6 +328,7 @@ const AdminWallet: React.FC = () => {
       setIsConfirmTransferModalOpen(false)
       setConfirmTransferReq(null)
       setConfirmTransferNote('')
+      clearConfirmProofs(confirmProofPreviews)
       setIsQrModalOpen(false)
       setQrUrl(null)
       setQrRequest(null)
@@ -1114,6 +1183,38 @@ const AdminWallet: React.FC = () => {
                           {detailReq.adminNote}
                         </div>
                       )}
+                      {(() => {
+                        const bills = detailReq.proofImageUrls?.length
+                          ? detailReq.proofImageUrls
+                          : detailReq.proofImageUrl
+                            ? [detailReq.proofImageUrl]
+                            : []
+                        if (bills.length === 0) return null
+                        return (
+                          <div className="pt-2 space-y-1.5">
+                            <span className="block text-xs font-bold text-gray-700">
+                              Bill đã chuyển khoản ({bills.length})
+                            </span>
+                            <div className="grid grid-cols-3 gap-2">
+                              {bills.map((url) => (
+                                <button
+                                  key={url}
+                                  type="button"
+                                  onClick={() => setZoomBillUrl(url)}
+                                  className="group relative aspect-square rounded-xl overflow-hidden border border-gray-200 bg-gray-50 cursor-pointer"
+                                  title="Bấm để phóng to ảnh bill"
+                                >
+                                  <img
+                                    src={url}
+                                    alt="Bill chuyển khoản"
+                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                                  />
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )
+                      })()}
                     </div>
 
                     {detailReq.status === 'PENDING' && (
@@ -1295,6 +1396,7 @@ const AdminWallet: React.FC = () => {
               setIsConfirmTransferModalOpen(false)
               setConfirmTransferReq(null)
               setConfirmTransferNote('')
+              clearConfirmProofs(confirmProofPreviews)
             }}
           >
             <div
@@ -1318,6 +1420,7 @@ const AdminWallet: React.FC = () => {
                     setIsConfirmTransferModalOpen(false)
                     setConfirmTransferReq(null)
                     setConfirmTransferNote('')
+                    clearConfirmProofs(confirmProofPreviews)
                   }}
                   className="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-100 cursor-pointer"
                 >
@@ -1326,6 +1429,66 @@ const AdminWallet: React.FC = () => {
               </div>
 
               <div className="overflow-y-auto scrollbar-modal px-6 py-4 space-y-4">
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-bold text-gray-700">
+                      Bill hình ảnh đã chuyển khoản <span className="text-red-500">*</span>
+                    </label>
+                    <span className="text-[11px] text-gray-400">{confirmProofFiles.length}/3 ảnh</span>
+                  </div>
+
+                  {confirmProofPreviews.length > 0 && (
+                    <div className="grid grid-cols-3 gap-2.5 mb-2.5">
+                      {confirmProofPreviews.map((previewUrl, idx) => (
+                        <div
+                          key={previewUrl}
+                          className="relative group aspect-square rounded-2xl overflow-hidden border border-gray-200 bg-gray-50"
+                        >
+                          <img
+                            src={previewUrl}
+                            alt={`Bill chuyển khoản ${idx + 1}`}
+                            onClick={() => setZoomBillUrl(previewUrl)}
+                            className="w-full h-full object-cover cursor-zoom-in"
+                          />
+                          <button
+                            type="button"
+                            disabled={isProcessing}
+                            onClick={() => handleRemoveProofFile(idx)}
+                            aria-label="Xoá ảnh bill"
+                            className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/65 text-white flex items-center justify-center hover:bg-red-600 transition-colors cursor-pointer"
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {confirmProofFiles.length < 3 && (
+                    <label className="flex flex-col items-center justify-center gap-1.5 px-4 py-4 rounded-2xl border-2 border-dashed border-[#cfe2c4] bg-[#f7fbf4] hover:bg-[#eef6e8] transition-colors cursor-pointer">
+                      <ImagePlus size={20} className="text-[#326318]" />
+                      <span className="text-xs font-bold text-[#254b12]">
+                        Tải lên ảnh bill chuyển khoản
+                      </span>
+                      <span className="text-[11px] text-gray-500">
+                        JPG, PNG hoặc WEBP (tối đa 5MB/ảnh, hiển thị cho chủ ví đối soát)
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        multiple
+                        disabled={isProcessing}
+                        onChange={handleSelectProofFiles}
+                        className="hidden"
+                      />
+                    </label>
+                  )}
+
+                  {confirmProofError && (
+                    <p className="mt-1.5 text-[11px] font-bold text-red-600">{confirmProofError}</p>
+                  )}
+                </div>
+
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1.5">
                     Phản hồi kế toán / Mã giao dịch (hiển thị cho chủ ví)
@@ -1342,11 +1505,11 @@ const AdminWallet: React.FC = () => {
                 <div className="flex gap-3">
                   <button
                     type="button"
-                    disabled={isProcessing}
+                    disabled={isProcessing || confirmProofFiles.length === 0}
                     onClick={handleConfirmTransferSubmit}
                     className="flex-1 py-3 bg-[#326318] text-white rounded-2xl text-xs font-extrabold hover:bg-[#254b12] transition-colors cursor-pointer disabled:opacity-50"
                   >
-                    {isProcessing ? 'Đang xác nhận...' : 'XÁC NHẬN ĐÃ CHUYỂN'}
+                    {isProcessing ? 'Đang tải bill & xác nhận...' : 'XÁC NHẬN ĐÃ CHUYỂN'}
                   </button>
                   <button
                     type="button"
@@ -1354,6 +1517,7 @@ const AdminWallet: React.FC = () => {
                       setIsConfirmTransferModalOpen(false)
                       setConfirmTransferReq(null)
                       setConfirmTransferNote('')
+                      clearConfirmProofs(confirmProofPreviews)
                     }}
                     disabled={isProcessing}
                     className="px-5 py-3 bg-gray-100 text-gray-600 text-xs font-bold rounded-2xl hover:bg-gray-200 transition-colors cursor-pointer disabled:opacity-50"
@@ -1469,6 +1633,32 @@ const AdminWallet: React.FC = () => {
                 </div>
               </div>
             </div>
+          </div>,
+          document.body,
+        )}
+
+      {/* LIGHTBOX XEM ẢNH BILL CHUYỂN KHOẢN */}
+      {zoomBillUrl &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-black/80"
+            onClick={() => setZoomBillUrl(null)}
+          >
+            <button
+              type="button"
+              onClick={() => setZoomBillUrl(null)}
+              aria-label="Đóng ảnh bill"
+              className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
+            >
+              <X size={20} />
+            </button>
+            <img
+              src={zoomBillUrl}
+              alt="Bill chuyển khoản phóng to"
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-full max-h-[90vh] rounded-2xl object-contain shadow-2xl"
+            />
           </div>,
           document.body,
         )}
