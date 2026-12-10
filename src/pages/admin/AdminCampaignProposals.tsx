@@ -75,17 +75,24 @@ export function buildPrefill(list: CampaignProposal[]): ApprovePrefill {
   // Ưu tiên ngày kết thúc shop đề xuất (sớm nhất trong các đơn gộp), không có thì lấy ngày thu hoạch
   const proposedClose = list.map((p) => isoDay(p.proposedCloseDate)).filter(Boolean).sort()[0]
   const openDate = list.map((p) => isoDay(p.proposedOpenDate)).filter(Boolean).sort()[0] ?? undefined
-  // Chốt đơn đặt trước 1 ngày trước ngày mở chiến dịch shop đề xuất (đủ người đặt mới mở)
-  const dayBefore = (iso: string) => {
+  const addDaysIso = (iso: string, delta: number) => {
     const [y, m, d] = iso.split('-').map(Number)
-    const t = new Date(Date.UTC(y, m - 1, d - 1))
+    const t = new Date(Date.UTC(y, m - 1, d + delta))
     return Number.isNaN(t.getTime()) ? undefined : t.toISOString().slice(0, 10)
   }
-  const cutoffDay = openDate ? dayBefore(openDate) : latestHarvest
-  const cutoff = cutoffDay ? `${cutoffDay}T18:00` : undefined
-  // Chốt góp hàng nhà vườn: 1 ngày trước hạn chốt đơn đặt trước
-  const farmCutoffDay = cutoffDay ? dayBefore(cutoffDay) : undefined
+  const localToday = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+  // Cố định: Hạn chót góp hàng nhà vườn = trước ngày mở điểm tập kết 4 ngày; Hạn chốt đơn đặt trước = trước 2 ngày
+  const rawFarmDay = openDate ? addDaysIso(openDate, -4) : latestHarvest
+  const minFarmDay = addDaysIso(localToday, 1) ?? localToday
+  const farmCutoffDay = rawFarmDay ? (rawFarmDay < minFarmDay ? minFarmDay : rawFarmDay) : undefined
+  const rawCutoffDay = openDate ? addDaysIso(openDate, -2) : (farmCutoffDay ? addDaysIso(farmCutoffDay, 2) : undefined)
+  const minCutoffDay = farmCutoffDay ? (addDaysIso(farmCutoffDay, 1) ?? farmCutoffDay) : undefined
+  const maxCutoffDay = openDate ? addDaysIso(openDate, -1) : undefined
+  let cutoffDay = rawCutoffDay
+  if (cutoffDay && minCutoffDay && cutoffDay < minCutoffDay) cutoffDay = minCutoffDay
+  if (cutoffDay && maxCutoffDay && cutoffDay > maxCutoffDay) cutoffDay = maxCutoffDay
   const farmCutoff = farmCutoffDay ? `${farmCutoffDay}T18:00` : undefined
+  const cutoff = cutoffDay ? `${cutoffDay}T18:00` : undefined
   const story = list
     .map((p) => `<p><strong>${escapeHtml(p.initiatorShopName)}</strong> (${p.acceptedShopCount} shop · ~${Math.round(Number(p.totalEstimatedKg))} kg): ${escapeHtml(p.story ?? '')}</p>`)
     .join('')
