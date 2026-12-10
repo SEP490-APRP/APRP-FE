@@ -1915,9 +1915,33 @@ function IntakeDialog({ c, r, onClose, onSaved }: { c: CampaignResponse; r: Farm
 function CreateDialog({ onClose, onCreated, prefill, editing }: { onClose: () => void; onCreated: (id: number) => void; prefill?: ApprovePrefill; editing?: CampaignResponse }) {
   const inDays = (n: number) => new Date(Date.now() + n * 86400000)
   const local = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString()
+  const addDaysYmd = (ymd: string, delta: number) => {
+    const [y, m, d] = ymd.split('-').map(Number)
+    const t = new Date(Date.UTC(y, m - 1, d + delta))
+    return Number.isNaN(t.getTime()) ? ymd : t.toISOString().slice(0, 10)
+  }
+  const calcFixedCutoffs = (startYmd: string) => {
+    const todayYmd = local(new Date()).slice(0, 10)
+    const minFarmYmd = addDaysYmd(todayYmd, 1)
+    const rawFarmYmd = addDaysYmd(startYmd, -4)
+    const farmYmd = rawFarmYmd < minFarmYmd ? minFarmYmd : rawFarmYmd
+    const rawCutoffYmd = addDaysYmd(startYmd, -2)
+    const minCutoffYmd = addDaysYmd(farmYmd, 1)
+    const maxCutoffYmd = addDaysYmd(startYmd, -1)
+    let cutYmd = rawCutoffYmd < minCutoffYmd ? minCutoffYmd : rawCutoffYmd
+    if (cutYmd > maxCutoffYmd) cutYmd = maxCutoffYmd
+    return { farmCutoff: `${farmYmd}T18:00`, cutoff: `${cutYmd}T18:00` }
+  }
+  const defaultStart = local(inDays(8)).slice(0, 10)
+  const defaultCutoffs = calcFixedCutoffs(defaultStart)
   const [f, setF] = useState(() => ({
     title: '', product: '', description: '', season: '', target: '', price: '', deposit: '30',
-    publish: local(new Date(Math.ceil(Date.now() / 3600000) * 3600000 + 3600000)).slice(0, 16), farmCutoff: local(inDays(5)).slice(0, 16), cutoff: local(inDays(7)).slice(0, 16), start: local(inDays(8)).slice(0, 10), end: local(inDays(14)).slice(0, 10), site: '',
+    publish: local(new Date(Math.ceil(Date.now() / 3600000) * 3600000 + 3600000)).slice(0, 16),
+    farmCutoff: defaultCutoffs.farmCutoff,
+    cutoff: defaultCutoffs.cutoff,
+    start: defaultStart,
+    end: local(inDays(14)).slice(0, 10),
+    site: '',
     ...prefill?.fields,
     ...(editing ? fieldsOf(editing) : {}),
   }))
@@ -1947,7 +1971,14 @@ function CreateDialog({ onClose, onCreated, prefill, editing }: { onClose: () =>
   const [publishNow, setPublishNow] = useState(true)
   const [formError, setFormError] = useState<string | null>(null)
   useEscape(onClose)
-  const set = (k: keyof typeof f) => (v: string) => setF((p) => ({ ...p, [k]: v }))
+  const set = (k: keyof typeof f) => (v: string) => {
+    if (k === 'start' && !editing && v) {
+      const fixed = calcFixedCutoffs(v)
+      setF((p) => ({ ...p, start: v, farmCutoff: fixed.farmCutoff, cutoff: fixed.cutoff }))
+      return
+    }
+    setF((p) => ({ ...p, [k]: v }))
+  }
   const cutoffDay = f.cutoff ? f.cutoff.slice(0, 10) : ''
   const create = useMutation({
     mutationFn: async () => {
@@ -2035,6 +2066,19 @@ function CreateDialog({ onClose, onCreated, prefill, editing }: { onClose: () =>
           if (f.farmCutoff && f.cutoff && f.farmCutoff >= f.cutoff) {
             setFormError('Hạn chốt đơn đặt trước phải sau hạn chốt góp hàng của nhà vườn.')
             return
+          }
+          if (!editing && f.start) {
+            const todayYmd = local(new Date()).slice(0, 10)
+            const maxFarmYmd = addDaysYmd(f.start, -4)
+            const maxCutoffYmd = addDaysYmd(f.start, -2)
+            if (maxFarmYmd > todayYmd && f.farmCutoff && f.farmCutoff.slice(0, 10) > maxFarmYmd) {
+              setFormError(`Hạn chốt góp hàng nhà vườn phải trước ngày mở điểm tập kết ít nhất 4 ngày (tối đa ${fmtYmd(maxFarmYmd)}).`)
+              return
+            }
+            if (maxCutoffYmd > todayYmd && f.cutoff && f.cutoff.slice(0, 10) > maxCutoffYmd) {
+              setFormError(`Hạn chốt đơn đặt trước phải trước ngày mở điểm tập kết ít nhất 2 ngày (tối đa ${fmtYmd(maxCutoffYmd)}).`)
+              return
+            }
           }
           // Thứ tự: chốt đơn đặt trước -> bắt đầu (ngày sau đó) -> kết thúc
           if (f.start && f.cutoff && f.start <= f.cutoff.slice(0, 10)) {
@@ -2129,13 +2173,39 @@ function CreateDialog({ onClose, onCreated, prefill, editing }: { onClose: () =>
           ) : (
             <TextField id="cd-publish" label="Ngày giờ đăng bài kêu gọi nhà vườn" type="datetime-local" value={f.publish} onChange={set('publish')} required />
           )}
-          <TextField id="cd-farm-cutoff" label="Hạn chốt góp hàng (nhà vườn)" type="datetime-local" value={f.farmCutoff} onChange={set('farmCutoff')} required
-            min={f.publish || undefined}
-            error={f.farmCutoff && f.publish && f.farmCutoff <= f.publish ? 'Phải sau ngày giờ đăng bài' : undefined} />
-          <p className="mt-1 text-xs font-extrabold uppercase tracking-wide text-[#4a7c2f] sm:col-span-2">Phía người mua đặt trước</p>
-          <TextField id="cd-cutoff" label="Hạn chốt đơn đặt trước" type="datetime-local" value={f.cutoff} onChange={set('cutoff')} required wide
-            min={f.farmCutoff || undefined}
-            error={f.cutoff && f.farmCutoff && f.cutoff <= f.farmCutoff ? 'Phải sau hạn chốt góp hàng của nhà vườn' : undefined} />
+          {(() => {
+            const todayYmd = local(new Date()).slice(0, 10)
+            const maxFarmYmd = f.start ? addDaysYmd(f.start, -4) : ''
+            const maxCutoffYmd = f.start ? addDaysYmd(f.start, -2) : ''
+            const enforceFarmMax = !editing && Boolean(maxFarmYmd && maxFarmYmd > todayYmd)
+            const enforceCutoffMax = !editing && Boolean(maxCutoffYmd && maxCutoffYmd > todayYmd)
+            const farmError = f.farmCutoff && f.publish && f.farmCutoff <= f.publish
+              ? 'Phải sau ngày giờ đăng bài'
+              : enforceFarmMax && f.farmCutoff && f.farmCutoff.slice(0, 10) > maxFarmYmd
+                ? `Phải trước ngày mở điểm tập kết ít nhất 4 ngày (tối đa ${fmtYmd(maxFarmYmd)})`
+                : undefined
+            const cutoffError = f.cutoff && f.farmCutoff && f.cutoff <= f.farmCutoff
+              ? 'Phải sau hạn chốt góp hàng của nhà vườn'
+              : enforceCutoffMax && f.cutoff && f.cutoff.slice(0, 10) > maxCutoffYmd
+                ? `Phải trước ngày mở điểm tập kết ít nhất 2 ngày (tối đa ${fmtYmd(maxCutoffYmd)})`
+                : undefined
+            const farmMin = publishNow && !editing?.callPostedAt
+              ? local(new Date()).slice(0, 16)
+              : (f.publish || undefined)
+            return (
+              <>
+                <TextField id="cd-farm-cutoff" label="Hạn chốt góp hàng (nhà vườn)" type="datetime-local" value={f.farmCutoff} onChange={set('farmCutoff')} required
+                  min={farmMin}
+                  max={enforceFarmMax ? `${maxFarmYmd}T23:59` : undefined}
+                  error={farmError} />
+                <p className="mt-1 text-xs font-extrabold uppercase tracking-wide text-[#4a7c2f] sm:col-span-2">Phía người mua đặt trước</p>
+                <TextField id="cd-cutoff" label="Hạn chốt đơn đặt trước" type="datetime-local" value={f.cutoff} onChange={set('cutoff')} required wide
+                  min={f.farmCutoff || undefined}
+                  max={enforceCutoffMax ? `${maxCutoffYmd}T23:59` : undefined}
+                  error={cutoffError} />
+              </>
+            )
+          })()}
           <p className="mt-1 text-xs font-extrabold uppercase tracking-wide text-[#4a7c2f] sm:col-span-2">Nhận hàng và mở điểm tập kết</p>
           <TextField id="cd-start" label="Ngày bắt đầu mở điểm tập kết" type="date" value={f.start} onChange={set('start')} required disabled={!!prefill}
             min={cutoffDay ? nextDay(cutoffDay) : undefined}
@@ -2426,11 +2496,11 @@ function Fact({ label, value, strong }: { label: string; value: string; strong?:
   )
 }
 
-function TextField({ id, label, value, onChange, type = 'text', wide, required, min, error, disabled }: { id: string; label: string; value: string; onChange: (v: string) => void; type?: string; wide?: boolean; required?: boolean; min?: string; error?: string; disabled?: boolean }) {
+function TextField({ id, label, value, onChange, type = 'text', wide, required, min, max, error, disabled }: { id: string; label: string; value: string; onChange: (v: string) => void; type?: string; wide?: boolean; required?: boolean; min?: string; max?: string; error?: string; disabled?: boolean }) {
   return (
     <label htmlFor={id} className={`flex flex-col gap-1.5 text-sm font-bold text-gray-700 ${wide ? 'sm:col-span-2' : ''}`}>
       {label}
-      <input id={id} type={type} required={required} min={min} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className={`rounded-xl border px-3 py-2 text-sm font-normal disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-600 ${error ? 'border-red-400' : 'border-gray-200'}`} />
+      <input id={id} type={type} required={required} min={min} max={max} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className={`rounded-xl border px-3 py-2 text-sm font-normal disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-600 ${error ? 'border-red-400' : 'border-gray-200'}`} />
       {error && <span className="text-xs font-semibold text-red-600">{error}</span>}
     </label>
   )
