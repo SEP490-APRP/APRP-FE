@@ -4,14 +4,17 @@ import { Link } from 'react-router-dom'
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  Building2,
   CheckCircle2,
   ChevronDown,
   Clock,
   Gift,
   History,
+  Info,
   RotateCcw,
   ShieldCheck,
   X,
+  ZoomIn,
 } from 'lucide-react'
 import {
   formatBackendDate,
@@ -739,148 +742,154 @@ export function WalletTransactionList({
           const createdStr = formatBackendDate(w.createdAt)
           const processedStr = formatBackendDate(w.processedAt ?? w.createdAt)
           const last4 = w.bankAccountNumber.slice(-4)
+          const bills = w.proofImageUrls?.length
+            ? w.proofImageUrls
+            : w.proofImageUrl
+              ? [w.proofImageUrl]
+              : []
           return (
             <div
-              className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/45 backdrop-blur-xs"
+              className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
               onClick={() => setSelectedEntry(null)}
             >
               <div
-                className="bg-white rounded-3xl w-full max-w-sm sm:max-w-md shadow-2xl border border-gray-100 flex flex-col max-h-[85vh] overflow-hidden"
+                className="bg-white rounded-[28px] w-full max-w-md sm:max-w-lg shadow-2xl border border-[#e6ebe0] flex flex-col max-h-[88vh] overflow-hidden"
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 shrink-0">
-                  <h3 className="text-base font-bold text-gray-900">Chi tiết giao dịch</h3>
+                <div className="flex items-center justify-between px-5 py-4 border-b border-[#f0f3ec] shrink-0">
                   <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#e6f4ea] text-[#137333]">
-                      Đã chuyển
+                    <h3 className="text-base font-black text-[#1c2216]">Chi tiết giao dịch</h3>
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#e6f4ea] text-[#137333]">
+                      Đã chuyển khoản
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedEntry(null)}
-                      className="w-7 h-7 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
-                    >
-                      <X size={18} />
-                    </button>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedEntry(null)}
+                    aria-label="Đóng"
+                    className="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
+                  >
+                    <X size={18} />
+                  </button>
                 </div>
 
                 <div className="overflow-y-auto scrollbar-modal px-5 py-4 space-y-4">
-                  <div className="text-center py-1 space-y-1">
-                    <div className="w-11 h-11 mx-auto rounded-full flex items-center justify-center shadow-2xs mb-1.5 bg-[#e6f4ea] text-[#137333]">
-                      <CheckCircle2 size={20} />
+                  {/* Hero Card */}
+                  <div className="rounded-2xl bg-gradient-to-br from-[#eef8f0] via-[#f5fbf6] to-white border border-[#cfe7d5] p-4 text-center space-y-2">
+                    <div className="w-11 h-11 mx-auto rounded-2xl bg-[#137333] text-white flex items-center justify-center shadow-sm">
+                      <CheckCircle2 size={22} />
                     </div>
-                    <p className="text-xs text-gray-400 font-medium">Số tiền đã chuyển về ngân hàng</p>
-                    <div className="text-3xl font-extrabold text-[#137333]">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#4b6352]">
+                      Đã duyệt chuyển khoản
+                    </p>
+                    <div className="text-3xl sm:text-4xl font-black tracking-tight text-[#137333] tabular-nums">
                       {formatVnd(w.receiveAmount ?? w.amount, true)}
                     </div>
-                    <p className="text-xs font-bold text-[#137333]">
-                      Cộng vào {w.bankName}
-                      {last4 ? ` · •••• ${last4}` : ''}
-                    </p>
-                    <p className="text-sm font-bold text-gray-900">Đã duyệt chuyển khoản</p>
-                    <div className="pt-1">
-                      <span className="inline-block px-3 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800">
-                        Rút tiền
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[#cfe7d5] text-xs font-bold text-[#137333] shadow-2xs">
+                      <Building2 size={13} />
+                      <span>
+                        Cộng vào {w.bankName}
+                        {last4 ? ` •••• ${last4}` : ''}
                       </span>
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-gray-100 space-y-2 text-xs">
-                    <h4 className="text-sm font-bold text-gray-900">Thông tin bút toán</h4>
-                    <div className="flex items-center justify-between gap-4">
-                      <span className="text-gray-400">Mã lệnh rút</span>
-                      <span className="text-gray-900 font-bold">#{w.id}</span>
+                  {/* Metadata Grid */}
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="rounded-2xl bg-[#f8faf6] border border-[#e7ece2] p-3">
+                      <div className="text-[11px] font-medium text-[#6e7767]">Mã lệnh rút</div>
+                      <div className="text-sm font-black text-[#1c2216] mt-0.5">#{w.id}</div>
                     </div>
-                    <div className="flex items-center justify-between gap-4">
-                      <span className="text-gray-400">Ngân hàng nhận</span>
-                      <span className="text-gray-900 font-bold">
+                    <div className="rounded-2xl bg-[#f8faf6] border border-[#e7ece2] p-3">
+                      <div className="text-[11px] font-medium text-[#6e7767]">Thời gian duyệt</div>
+                      <div className="text-sm font-bold text-[#1c2216] mt-0.5 tabular-nums">{processedStr}</div>
+                    </div>
+                    <div className="rounded-2xl bg-[#f8faf6] border border-[#e7ece2] p-3">
+                      <div className="text-[11px] font-medium text-[#6e7767]">Tài khoản nhận</div>
+                      <div className="text-xs font-extrabold text-[#1c2216] mt-0.5 truncate">
                         {w.bankName} · •••• {last4}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-4">
-                      <span className="text-gray-400">Thời gian duyệt</span>
-                      <span className="text-gray-900 font-medium">{processedStr}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-4">
-                      <span className="text-gray-400">Hành động</span>
-                      <span className="text-gray-900 font-bold">Kế toán duyệt chuyển khoản</span>
-                    </div>
-                  </div>
-
-                  <div className="pt-3 border-t border-gray-100 space-y-2 text-xs">
-                    <h4 className="text-sm font-bold text-gray-900">Biến động theo ngăn tiền</h4>
-                    <div className="flex items-center justify-between gap-4">
-                      <span className="text-gray-400">Số tiền lệnh rút</span>
-                      <span className="text-gray-900 font-bold">{formatVnd(w.amount)}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-4 pt-1 border-t border-gray-100">
-                      <span className="text-gray-900 font-bold text-sm">Ảnh hưởng Ví chính</span>
-                      <span className="text-[#137333] font-extrabold text-sm">Không đổi (0đ)</span>
-                    </div>
-                    {selectedEntry.requestedTx?.balanceAfter != null && (
-                      <div className="flex items-center justify-between gap-4 text-[11px]">
-                        <span className="text-gray-400">Số dư lúc tạo lệnh</span>
-                        <span className="text-gray-500 font-medium">
-                          {formatVnd(selectedEntry.requestedTx.balanceAfter)}
-                        </span>
                       </div>
-                    )}
+                      {w.bankAccountHolder && (
+                        <div className="text-[10px] text-[#6e7767] truncate mt-0.5">{w.bankAccountHolder}</div>
+                      )}
+                    </div>
+                    <div className="rounded-2xl bg-[#f8faf6] border border-[#e7ece2] p-3">
+                      <div className="text-[11px] font-medium text-[#6e7767]">Ví chính</div>
+                      <div className="text-xs font-extrabold text-[#137333] mt-0.5">Không đổi (0đ)</div>
+                      {selectedEntry.requestedTx?.balanceAfter != null && (
+                        <div className="text-[10px] text-[#6e7767] mt-0.5 tabular-nums">
+                          Dư sau tạo lệnh: {formatVnd(selectedEntry.requestedTx.balanceAfter)}
+                        </div>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="pt-3 border-t border-gray-100 space-y-2 text-xs">
-                    <h4 className="text-sm font-bold text-gray-900">Tiến trình lệnh rút #{w.id}</h4>
-                    <div className="flex items-center justify-between gap-4">
-                      <span className="text-gray-400">1. Gửi yêu cầu & trừ ví</span>
-                      <span className="text-gray-900 font-medium">{createdStr}</span>
+                  {/* Tiến trình xử lý */}
+                  <div className="rounded-2xl border border-[#e7ece2] bg-white p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-xs font-black uppercase tracking-wider text-[#525e4c]">
+                        Tiến trình lệnh rút #{w.id}
+                      </h4>
+                      <span className="text-[11px] font-bold text-[#137333]">Hoàn tất 2/2</span>
                     </div>
-                    <div className="flex items-center justify-between gap-4">
-                      <span className="text-[#137333] font-medium">2. Kế toán duyệt chuyển</span>
-                      <span className="text-[#137333] font-bold">{processedStr}</span>
+
+                    <div className="relative pl-5 space-y-3 before:content-[''] before:absolute before:left-[7px] before:top-2 before:bottom-2 before:w-0.5 before:bg-[#d5e7d9]">
+                      <div className="relative flex items-center justify-between gap-2 text-xs">
+                        <span className="absolute -left-5 top-0.5 w-3.5 h-3.5 rounded-full bg-[#e6f4ea] border-2 border-[#137333]" />
+                        <span className="font-semibold text-[#4a5443]">1. Gửi yêu cầu &amp; trừ ví</span>
+                        <span className="text-[#6e7767] font-medium tabular-nums">{createdStr}</span>
+                      </div>
+                      <div className="relative flex items-center justify-between gap-2 text-xs">
+                        <span className="absolute -left-5 top-0.5 w-3.5 h-3.5 rounded-full bg-[#137333] border-2 border-[#137333]" />
+                        <span className="font-bold text-[#137333]">2. Kế toán duyệt chuyển</span>
+                        <span className="text-[#137333] font-bold tabular-nums">{processedStr}</span>
+                      </div>
                     </div>
+
                     {w.adminNote && (
-                      <div className="rounded-xl px-3 py-2 font-semibold bg-[#e6f4ea] text-[#137333]">
+                      <div className="rounded-xl px-3 py-2 text-xs font-semibold bg-[#e6f4ea]/80 text-[#137333] border border-[#cce8d4]">
                         Phản hồi kế toán: {w.adminNote}
                       </div>
                     )}
-                    {(() => {
-                      const bills = w.proofImageUrls?.length
-                        ? w.proofImageUrls
-                        : w.proofImageUrl
-                          ? [w.proofImageUrl]
-                          : []
-                      if (bills.length === 0) return null
-                      return (
-                        <div className="pt-2 space-y-1.5">
-                          <span className="block text-xs font-bold text-gray-900">
-                            Bill đã chuyển khoản ({bills.length})
-                          </span>
-                          <div className="grid grid-cols-3 gap-2">
-                            {bills.map((url) => (
-                              <button
-                                key={url}
-                                type="button"
-                                onClick={() => setZoomBillUrl(url)}
-                                className="group relative aspect-square rounded-xl overflow-hidden border border-gray-200 bg-gray-50 cursor-pointer"
-                                title="Bấm để xem rõ ảnh bill chuyển khoản"
-                              >
-                                <img
-                                  src={url}
-                                  alt="Bill chuyển khoản"
-                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                                />
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )
-                    })()}
                   </div>
 
-                  <div className="pt-3 border-t border-gray-100 space-y-1.5">
-                    <h4 className="text-sm font-bold text-gray-900">Giải thích</h4>
-                    <p className="text-xs text-gray-500 leading-relaxed">
-                      Kế toán đã xử lý chuyển khoản cho lệnh rút #{w.id}. Ví chính không trừ thêm vì số tiền {formatVnd(w.amount)} đã được trừ ngay ở bước Yêu cầu rút tiền lúc {createdStr}. Tiền thường vào tài khoản ngân hàng trong 5–15 phút.
-                    </p>
+                  {/* Bill chuyển khoản */}
+                  {bills.length > 0 && (
+                    <div className="rounded-2xl border border-[#e7ece2] bg-white p-4 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-black uppercase tracking-wider text-[#525e4c]">
+                          Bill đã chuyển khoản ({bills.length})
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#6e7767]">
+                          <ZoomIn size={12} /> Bấm ảnh để phóng to
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2.5">
+                        {bills.map((url) => (
+                          <button
+                            key={url}
+                            type="button"
+                            onClick={() => setZoomBillUrl(url)}
+                            className="group relative aspect-square rounded-xl overflow-hidden border border-[#dce3d5] bg-gray-50 cursor-pointer"
+                            title="Bấm để xem rõ ảnh bill chuyển khoản"
+                          >
+                            <img
+                              src={url}
+                              alt="Bill chuyển khoản"
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Giải thích gọn */}
+                  <div className="rounded-2xl bg-[#f5f7f3] border border-[#e7ece2] px-3.5 py-2.5 flex items-start gap-2 text-[11px] text-[#5d6856] leading-relaxed">
+                    <Info size={14} className="text-[#5d6856] shrink-0 mt-0.5" />
+                    <span>
+                      Ví chính không trừ thêm vì số tiền {formatVnd(w.amount)} đã được trừ khi bạn tạo lệnh lúc {createdStr}. Tiền thường vào ngân hàng trong 5–15 phút.
+                    </span>
                   </div>
                 </div>
               </div>
@@ -972,34 +981,35 @@ export function WalletTransactionList({
 
         return (
           <div
-            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/45 backdrop-blur-xs"
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
             onClick={() => setSelectedEntry(null)}
           >
             <div
-              className="bg-white rounded-3xl w-full max-w-sm sm:max-w-md shadow-2xl border border-gray-100 flex flex-col max-h-[85vh] overflow-hidden"
+              className="bg-white rounded-[28px] w-full max-w-md sm:max-w-lg shadow-2xl border border-[#e6ebe0] flex flex-col max-h-[88vh] overflow-hidden"
               onClick={(e) => e.stopPropagation()}
             >
-              {/* Header cố định: Chi tiết giao dịch + Badge trạng thái + Nút X */}
-              <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 shrink-0">
-                <h3 className="text-base font-bold text-gray-900">Chi tiết giao dịch</h3>
+              {/* Header cố định */}
+              <div className="flex items-center justify-between px-5 py-4 border-b border-[#f0f3ec] shrink-0">
                 <div className="flex items-center gap-2">
-                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${selHeaderStatus.cls}`}>
+                  <h3 className="text-base font-black text-[#1c2216]">Chi tiết giao dịch</h3>
+                  <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${selHeaderStatus.cls}`}>
                     {selHeaderStatus.label}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedEntry(null)}
-                    className="w-7 h-7 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
-                  >
-                    <X size={18} />
-                  </button>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedEntry(null)}
+                  aria-label="Đóng"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
+                >
+                  <X size={18} />
+                </button>
               </div>
 
               <div className="overflow-y-auto scrollbar-modal px-5 py-4 space-y-4">
-              {/* Khối Hero Amount */}
-              <div className="text-center py-1 space-y-1">
-                <div className={`w-11 h-11 mx-auto rounded-full flex items-center justify-center shadow-2xs mb-1.5 ${selIconClass}`}>
+              {/* Hero Amount Card */}
+              <div className="rounded-2xl bg-[#f8faf6] border border-[#e7ece2] p-4 text-center space-y-1.5">
+                <div className={`w-11 h-11 mx-auto rounded-2xl flex items-center justify-center shadow-2xs ${selIconClass}`}>
                   {selIsHold ? (
                     <Clock size={20} />
                   ) : selIsReserve ? (
@@ -1020,40 +1030,36 @@ export function WalletTransactionList({
                     <ArrowUpRight size={20} />
                   )}
                 </div>
-                <p className="text-xs text-gray-400 font-medium">
-                  {selIsReserve ? 'Số tiền giữ chỗ / mở khóa' : 'Số tiền giao dịch'}
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#6e7767]">
+                  {selIsReserve ? 'Số tiền giữ chỗ / mở khóa' : selTitle}
                 </p>
-                <div className={`text-3xl sm:text-4xl font-extrabold ${selAmountClass}`}>
+                <div className={`text-3xl sm:text-4xl font-black tracking-tight tabular-nums ${selAmountClass}`}>
                   {selIsReserve
                     ? selIsIn
                       ? `Mở khóa ${formatVnd(selAbs)}`
                       : `Giữ chỗ ${formatVnd(selAbs)}`
                     : formatVnd(selectedTx.amount, true)}
                 </div>
-                <p className="text-sm sm:text-base font-bold text-gray-900">{selTitle}</p>
-                <div className="mt-2">
-                  <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${selBadgeClass}`}>
+                <div className="pt-1">
+                  <span className={`inline-block px-3 py-0.5 rounded-full text-xs font-bold ${selBadgeClass}`}>
                     {selBadgeLabel}
                   </span>
                 </div>
               </div>
 
-              {/* Thông tin giao dịch */}
-              <div className="pt-3 border-t border-gray-100 space-y-2.5">
-                <h4 className="text-sm font-bold text-gray-900">Thông tin giao dịch</h4>
-                <div className="space-y-2.5 text-xs">
-                  <div className="flex items-start justify-between gap-4">
-                    <span className="text-gray-400 shrink-0">Nội dung</span>
-                    <span className="text-gray-900 font-medium text-right break-words max-w-[240px]">
-                      {selectedTx.description || selTitle}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="text-gray-400">Mã giao dịch</span>
-                    <span className="text-gray-900 font-bold">#{selectedTx.id}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="text-gray-400">Đơn hàng</span>
+              {/* Metadata Grid */}
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="rounded-2xl bg-[#f8faf6] border border-[#e7ece2] p-3">
+                  <div className="text-[11px] font-medium text-[#6e7767]">Mã giao dịch</div>
+                  <div className="text-sm font-black text-[#1c2216] mt-0.5">#{selectedTx.id}</div>
+                </div>
+                <div className="rounded-2xl bg-[#f8faf6] border border-[#e7ece2] p-3">
+                  <div className="text-[11px] font-medium text-[#6e7767]">Thời gian</div>
+                  <div className="text-sm font-bold text-[#1c2216] mt-0.5 tabular-nums">{selDateStr}</div>
+                </div>
+                <div className="rounded-2xl bg-[#f8faf6] border border-[#e7ece2] p-3">
+                  <div className="text-[11px] font-medium text-[#6e7767]">Đơn hàng</div>
+                  <div className="mt-0.5 text-sm">
                     {selectedTx.orderId ? (
                       onOrderClick ? (
                         <button
@@ -1064,15 +1070,14 @@ export function WalletTransactionList({
                             onOrderClick(oid)
                           }}
                           className="inline-flex items-center gap-1 font-bold text-[#137333] hover:underline cursor-pointer"
-                          title="Bấm để xem chi tiết đơn hàng & bảng chia tiền"
                         >
                           #{selectedTx.orderId}
-                          <span className="text-[11px] text-emerald-600 font-medium">(Xem đơn &rarr;)</span>
+                          <span className="text-[11px] font-medium">(Xem đơn &rarr;)</span>
                         </button>
                       ) : typeof window !== 'undefined' &&
                         (window.location.pathname.startsWith('/shipper') ||
                           window.location.pathname.startsWith('/admin')) ? (
-                        <span className="text-gray-900 font-bold">#{selectedTx.orderId}</span>
+                        <span className="text-[#1c2216] font-bold">#{selectedTx.orderId}</span>
                       ) : (
                         <Link
                           to={
@@ -1082,99 +1087,107 @@ export function WalletTransactionList({
                           }
                           onClick={() => setSelectedEntry(null)}
                           className="inline-flex items-center gap-1 font-bold text-[#137333] hover:underline"
-                          title="Bấm để xem chi tiết đơn hàng này"
                         >
                           #{selectedTx.orderId}
-                          <span className="text-[11px] text-emerald-600 font-medium">(Xem đơn &rarr;)</span>
+                          <span className="text-[11px] font-medium">(Xem đơn &rarr;)</span>
                         </Link>
                       )
                     ) : (
-                      <span className="text-gray-900 font-bold">—</span>
+                      <span className="text-[#1c2216] font-bold">—</span>
                     )}
                   </div>
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="text-gray-400">Thời gian</span>
-                    <span className="text-gray-900 font-medium">{selDateStr}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="text-gray-400">Hành động</span>
-                    <span className="text-gray-900 font-bold">
-                      {selIsReserve
+                </div>
+                <div className="rounded-2xl bg-[#f8faf6] border border-[#e7ece2] p-3">
+                  <div className="text-[11px] font-medium text-[#6e7767]">Hành động</div>
+                  <div className="text-xs font-extrabold text-[#1c2216] mt-0.5">
+                    {selIsReserve
+                      ? selIsIn
+                        ? selIsCodDeliveredRelease
+                          ? 'Mở khóa ký quỹ (đối soát COD)'
+                          : 'Hoàn hạn mức ký quỹ COD'
+                        : 'Giữ chỗ ký quỹ COD'
+                      : selIsHold
                         ? selIsIn
-                          ? selIsCodDeliveredRelease
-                            ? 'Mở khóa ký quỹ (đối soát COD)'
-                            : 'Hoàn lại hạn mức ký quỹ COD'
-                          : 'Giữ chỗ hạn mức ký quỹ COD'
-                        : selIsHold
+                          ? 'Cộng tiền tạm giữ'
+                          : 'Gỡ tiền tạm giữ'
+                        : selIsWithdraw
                           ? selIsIn
-                            ? 'Cộng tiền tạm giữ'
-                            : 'Gỡ tiền tạm giữ'
-                          : selIsWithdraw
-                            ? selIsIn
-                              ? 'Hoàn tiền lệnh rút bị từ chối'
-                              : selWithdrawPending
-                                ? 'Trừ ví chờ kế toán duyệt'
-                                : 'Trừ ví khi tạo lệnh rút'
-                            : selIsIn
-                              ? 'Cộng vào ví chính'
-                              : 'Trừ từ ví chính'}
-                    </span>
+                            ? 'Hoàn tiền lệnh rút bị từ chối'
+                            : selWithdrawPending
+                              ? 'Trừ ví chờ kế toán duyệt'
+                              : 'Trừ ví khi tạo lệnh rút'
+                          : selIsIn
+                            ? 'Cộng vào ví chính'
+                            : 'Trừ từ ví chính'}
                   </div>
                 </div>
               </div>
 
-              {/* Thông tin lệnh rút: Bước 1 chỉ hiện thông tin lúc tạo lệnh; Bước 2 (hoàn ví) mới hiện kết quả & phản hồi kế toán */}
+              {selectedTx.description && (
+                <div className="rounded-2xl border border-[#e7ece2] bg-white px-4 py-3 text-xs">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#6e7767] mb-1">Nội dung</div>
+                  <div className="font-semibold text-[#1c2216] break-words">{selectedTx.description}</div>
+                </div>
+              )}
+
+              {/* Thông tin lệnh rút */}
               {selWithdraw && (
                 selWithdrawRequested ? (
-                  <div className="pt-3 border-t border-gray-100 space-y-2 text-xs">
-                    <h4 className="text-sm font-bold text-gray-900">Thông tin lệnh rút #{selWithdraw.id}</h4>
+                  <div className="rounded-2xl border border-[#e7ece2] bg-white p-4 space-y-2 text-xs">
+                    <h4 className="text-xs font-black uppercase tracking-wider text-[#525e4c]">
+                      Thông tin lệnh rút #{selWithdraw.id}
+                    </h4>
                     <div className="flex items-center justify-between gap-4">
-                      <span className="text-gray-400">Ngân hàng nhận</span>
-                      <span className="text-gray-900 font-bold">
+                      <span className="text-[#6e7767]">Ngân hàng nhận</span>
+                      <span className="text-[#1c2216] font-bold">
                         {selWithdraw.bankName} · •••• {selWithdraw.bankAccountNumber.slice(-4)}
                       </span>
                     </div>
                     {selWithdraw.bankAccountHolder && (
                       <div className="flex items-center justify-between gap-4">
-                        <span className="text-gray-400">Chủ tài khoản</span>
-                        <span className="text-gray-900 font-medium">{selWithdraw.bankAccountHolder}</span>
+                        <span className="text-[#6e7767]">Chủ tài khoản</span>
+                        <span className="text-[#1c2216] font-medium">{selWithdraw.bankAccountHolder}</span>
                       </div>
                     )}
                     {selWithdraw.note && (
                       <div className="flex items-start justify-between gap-4">
-                        <span className="text-gray-400 shrink-0">Ghi chú của bạn</span>
-                        <span className="text-gray-900 font-medium text-right break-words max-w-[230px]">
+                        <span className="text-[#6e7767] shrink-0">Ghi chú</span>
+                        <span className="text-[#1c2216] font-medium text-right break-words max-w-[240px]">
                           {selWithdraw.note}
                         </span>
                       </div>
                     )}
                   </div>
                 ) : (
-                  <div className="pt-3 border-t border-gray-100 space-y-2 text-xs">
+                  <div className="rounded-2xl border border-rose-200 bg-rose-50/40 p-4 space-y-2.5 text-xs">
                     <div className="flex items-center justify-between">
-                      <h4 className="text-sm font-bold text-gray-900">Tiến trình lệnh rút #{selWithdraw.id}</h4>
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">
+                      <h4 className="text-xs font-black uppercase tracking-wider text-rose-900">
+                        Tiến trình lệnh rút #{selWithdraw.id}
+                      </h4>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">
                         Bị từ chối
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-4">
-                      <span className="text-gray-400">1. Gửi yêu cầu & trừ ví</span>
-                      <span className="text-gray-900 font-medium">{formatBackendDate(selWithdraw.createdAt)}</span>
+                      <span className="text-[#6e7767]">1. Gửi yêu cầu &amp; trừ ví</span>
+                      <span className="text-[#1c2216] font-medium tabular-nums">
+                        {formatBackendDate(selWithdraw.createdAt)}
+                      </span>
                     </div>
                     <div className="flex items-center justify-between gap-4">
-                      <span className="text-gray-400">2. Từ chối & hoàn ví</span>
-                      <span className="font-semibold text-rose-700">
+                      <span className="text-rose-700 font-bold">2. Từ chối &amp; hoàn ví</span>
+                      <span className="font-bold text-rose-700 tabular-nums">
                         {formatBackendDate(selWithdraw.processedAt ?? selWithdraw.createdAt)}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between gap-4 pt-1 border-t border-gray-100">
-                      <span className="text-gray-400">Ngân hàng nhận</span>
-                      <span className="text-gray-900 font-bold">
+                    <div className="flex items-center justify-between gap-4 pt-2 border-t border-rose-200/70">
+                      <span className="text-[#6e7767]">Ngân hàng nhận</span>
+                      <span className="text-[#1c2216] font-bold">
                         {selWithdraw.bankName} · •••• {selWithdraw.bankAccountNumber.slice(-4)}
                       </span>
                     </div>
                     {selWithdraw.adminNote && (
-                      <div className="rounded-xl px-3 py-2 font-semibold bg-rose-50 text-rose-700">
+                      <div className="rounded-xl px-3 py-2 font-semibold bg-rose-100/70 text-rose-800">
                         Phản hồi kế toán: {selWithdraw.adminNote}
                       </div>
                     )}
@@ -1182,77 +1195,65 @@ export function WalletTransactionList({
                 )
               )}
 
-              {/* Biến động số dư theo đúng ngăn tiền */}
-              <div className="pt-3 border-t border-gray-100 space-y-2.5">
-                <h4 className="text-sm font-bold text-gray-900">Biến động theo ngăn tiền</h4>
-                <div className="space-y-2.5 text-xs">
-                  {selIsReserve ? (
-                    <>
-                      <div className="flex items-center justify-between gap-4">
-                        <span className="text-gray-400">Ảnh hưởng số dư khả dụng</span>
-                        <span className="font-bold text-indigo-700">
-                          {selIsIn ? `+${formatVnd(selAbs)} (mở khóa)` : `Giữ chỗ ${formatVnd(selAbs)}`}
-                        </span>
+              {/* Biến động số dư theo ngăn tiền */}
+              <div className="rounded-2xl border border-[#e7ece2] bg-white p-4 space-y-2.5 text-xs">
+                <h4 className="text-xs font-black uppercase tracking-wider text-[#525e4c]">Biến động số dư</h4>
+                {selIsReserve ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-[#6e7767]">Ảnh hưởng số dư khả dụng</span>
+                      <span className="font-bold text-indigo-700">
+                        {selIsIn ? `+${formatVnd(selAbs)} (mở khóa)` : `Giữ chỗ ${formatVnd(selAbs)}`}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 pt-2 border-t border-[#f0f3ec]">
+                      <span className="text-[#1c2216] font-bold text-sm">Ví chính</span>
+                      <span className="text-[#1c2216] font-extrabold text-sm tabular-nums">
+                        Không đổi · {formatVnd(selectedTx.balanceAfter)}
+                      </span>
+                    </div>
+                  </div>
+                ) : selIsHold ? (
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-xl bg-[#f8faf6] p-2.5">
+                      <div className="text-[10px] text-[#6e7767]">Tạm giữ trước</div>
+                      <div className="text-xs font-bold text-[#1c2216] mt-0.5 tabular-nums">{formatVnd(selBalanceBefore)}</div>
+                    </div>
+                    <div className="rounded-xl bg-[#fef3e6]/70 p-2.5">
+                      <div className="text-[10px] text-[#b06000]">Biến động</div>
+                      <div className={`text-xs font-black mt-0.5 tabular-nums ${selAmountClass}`}>
+                        {formatVnd(selectedTx.amount, true)}
                       </div>
-                      <div className="flex items-center justify-between gap-4 pt-1 border-t border-gray-100">
-                        <span className="text-gray-900 font-bold text-sm">Ví chính (tổng số dư)</span>
-                        <span className="text-gray-900 font-extrabold text-sm">
-                          Không đổi · {formatVnd(selectedTx.balanceAfter)}
-                        </span>
+                    </div>
+                    <div className="rounded-xl bg-[#f8faf6] p-2.5">
+                      <div className="text-[10px] text-[#6e7767]">Tạm giữ sau</div>
+                      <div className="text-xs font-black text-[#b06000] mt-0.5 tabular-nums">{formatVnd(selBalanceAfter)}</div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-xl bg-[#f8faf6] p-2.5">
+                      <div className="text-[10px] text-[#6e7767]">Trước giao dịch</div>
+                      <div className="text-xs font-bold text-[#1c2216] mt-0.5 tabular-nums">{formatVnd(selBalanceBefore)}</div>
+                    </div>
+                    <div className="rounded-xl bg-[#f8faf6] p-2.5">
+                      <div className="text-[10px] text-[#6e7767]">Biến động</div>
+                      <div className={`text-xs font-black mt-0.5 tabular-nums ${selAmountClass}`}>
+                        {formatVnd(selectedTx.amount, true)}
                       </div>
-                    </>
-                  ) : selIsHold ? (
-                    <>
-                      <div className="flex items-center justify-between gap-4">
-                        <span className="text-gray-400">Tiền tạm giữ trước</span>
-                        <span className="text-gray-900 font-bold">{formatVnd(selBalanceBefore)}</span>
-                      </div>
-                      <div className="flex items-center justify-between gap-4">
-                        <span className="text-gray-400">Thay đổi ngăn tạm giữ</span>
-                        <span className={`font-bold ${selAmountClass}`}>
-                          {formatVnd(selectedTx.amount, true)}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between gap-4 pt-1 border-t border-gray-100">
-                        <span className="text-gray-900 font-bold text-sm">Tiền tạm giữ sau</span>
-                        <span className="text-[#b06000] font-extrabold text-base">
-                          {formatVnd(selBalanceAfter)}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between gap-4 text-[11px]">
-                        <span className="text-gray-400">Ví chính</span>
-                        <span className="text-gray-500 font-medium">
-                          Không đổi ({formatVnd(selectedTx.balanceAfter)})
-                        </span>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="flex items-center justify-between gap-4">
-                        <span className="text-gray-400">Ví chính trước</span>
-                        <span className="text-gray-900 font-bold">{formatVnd(selBalanceBefore)}</span>
-                      </div>
-                      <div className="flex items-center justify-between gap-4">
-                        <span className="text-gray-400">Thay đổi</span>
-                        <span className={`font-bold ${selAmountClass}`}>
-                          {formatVnd(selectedTx.amount, true)}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between gap-4 pt-1 border-t border-gray-100">
-                        <span className="text-gray-900 font-bold text-sm">Ví chính sau</span>
-                        <span className="text-gray-900 font-extrabold text-base">
-                          {formatVnd(selBalanceAfter)}
-                        </span>
-                      </div>
-                    </>
-                  )}
-                </div>
+                    </div>
+                    <div className="rounded-xl bg-[#eef6e8] p-2.5">
+                      <div className="text-[10px] text-[#2b5619]">Số dư sau</div>
+                      <div className="text-xs font-black text-[#2b5619] mt-0.5 tabular-nums">{formatVnd(selBalanceAfter)}</div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Giải thích */}
-              <div className="pt-3 border-t border-gray-100 space-y-1.5">
-                <h4 className="text-sm font-bold text-gray-900">Giải thích</h4>
-                <p className="text-xs text-gray-500 leading-relaxed">
+              <div className="rounded-2xl bg-[#f5f7f3] border border-[#e7ece2] px-3.5 py-2.5 flex items-start gap-2 text-[11px] text-[#5d6856] leading-relaxed">
+                <Info size={14} className="text-[#5d6856] shrink-0 mt-0.5" />
+                <span>
                   {selIsReserve
                     ? selIsIn
                       ? selIsCodDeliveredRelease
@@ -1272,9 +1273,9 @@ export function WalletTransactionList({
                               ? 'Yêu cầu rút tiền bị từ chối nên hệ thống đã hoàn trả đủ số tiền về Ví chính.'
                               : selWithdrawPending
                                 ? 'Số tiền đã được trừ tạm thời khỏi Ví chính khi bạn gửi yêu cầu. Kế toán đang kiểm tra và sẽ chuyển khoản sớm.'
-                                : 'Số tiền đã được trừ khỏi Ví chính ngay tại thời điểm bạn gửi yêu cầu rút tiền. Kết quả xử lý được ghi nhận ở giao dịch tiếp theo trong sổ biến động hoặc mục Lệnh rút tiền.'
+                                : 'Số tiền đã được trừ khỏi Ví chính ngay tại thời điểm bạn gửi yêu cầu rút tiền.'
                             : 'Khoản tiền tác động trực tiếp vào Ví chính sau khi giao dịch hoàn thành.'}
-                </p>
+                </span>
               </div>
               </div>
             </div>

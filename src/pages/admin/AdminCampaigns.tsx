@@ -1944,7 +1944,7 @@ function CreateDialog({ onClose, onCreated, prefill, editing }: { onClose: () =>
     }
   }
   const [note, setNote] = useState('')
-  const [publishNow, setPublishNow] = useState(false)
+  const [publishNow, setPublishNow] = useState(true)
   const [formError, setFormError] = useState<string | null>(null)
   useEscape(onClose)
   const set = (k: keyof typeof f) => (v: string) => setF((p) => ({ ...p, [k]: v }))
@@ -2096,22 +2096,28 @@ function CreateDialog({ onClose, onCreated, prefill, editing }: { onClose: () =>
                 <button
                   type="button"
                   onClick={() => setPublishNow(true)}
-                  className={`rounded-lg border px-3 py-2 text-[13px] font-medium transition-colors ${publishNow ? 'border-brand bg-brand/5 text-brand' : 'border-line bg-white text-ink-2 hover:bg-surface'
-                    }`}
+                  className={`rounded-xl border px-3 py-2 text-[13px] transition-colors cursor-pointer ${
+                    publishNow
+                      ? 'border-[#355c1d] bg-[#355c1d] text-white font-bold shadow-xs'
+                      : 'border-gray-200 bg-white text-gray-700 font-medium hover:bg-gray-50'
+                  }`}
                 >
                   Đăng liền
                 </button>
                 <button
                   type="button"
                   onClick={() => setPublishNow(false)}
-                  className={`rounded-lg border px-3 py-2 text-[13px] font-medium transition-colors ${!publishNow ? 'border-brand bg-brand/5 text-brand' : 'border-line bg-white text-ink-2 hover:bg-surface'
-                    }`}
+                  className={`rounded-xl border px-3 py-2 text-[13px] transition-colors cursor-pointer ${
+                    !publishNow
+                      ? 'border-[#355c1d] bg-[#355c1d] text-white font-bold shadow-xs'
+                      : 'border-gray-200 bg-white text-gray-700 font-medium hover:bg-gray-50'
+                  }`}
                 >
                   Chọn ngày đăng
                 </button>
               </div>
               {publishNow ? (
-                <p className="text-[12px] text-brand font-medium">
+                <p className="text-[12px] text-[#355c1d] font-semibold">
                   Đăng bài kêu gọi ngay khi duyệt tạo chiến dịch.
                 </p>
               ) : (

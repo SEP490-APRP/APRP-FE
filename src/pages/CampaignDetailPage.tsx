@@ -210,7 +210,7 @@ function Article({ c, preview }: { c: CampaignResponse; preview: boolean }) {
                 <InfoStep n={1}>
                   Nhà vườn mang hàng tới {c.collectionSiteName ? <b>{c.collectionSiteName}</b> : 'điểm tập kết'}.
                 </InfoStep>
-                <InfoStep n={2}>CapNong cân, đóng thùng 5 / 10 / 15 kg, dán QR truy xuất vườn.</InfoStep>
+                <InfoStep n={2}>CapNong cân, đóng thùng 5 / 10 / 20 / 50 kg, dán QR truy xuất vườn.</InfoStep>
                 <InfoStep n={3}>
                   Giao tận nơi sau ngày chốt {fmtDate(c.cutoffAt)}
                   {c.deliveryDate ? `, dự kiến từ ${fmtDate(c.deliveryDate)}` : ''}.
@@ -732,7 +732,7 @@ function BuyerJoinCard({ c, onOrder, compact }: { c: CampaignResponse; onOrder?:
       badgeIcon={ShoppingBasket}
       title="Đặt trước một thùng"
       points={[
-        `Thùng 5 / 10 / 15 kg, giá ${formatVnd(c.rescuePricePerKg)}/kg`,
+        `Thùng 5 / 10 / 20 / 50 kg, giá ${formatVnd(c.rescuePricePerKg)}/kg`,
         `Cọc ${depositPct}% tổng đơn (gồm phí giao), còn lại trả khi nhận`,
         'Không đủ ngưỡng thì hoàn 100% cọc',
       ]}
@@ -1511,21 +1511,75 @@ function ConfirmPreOrder({
           </div>
 
           {/* Tóm tắt thanh toán */}
-          <aside className="flex h-fit flex-col gap-4 rounded-2xl border border-[#e4ddcc] bg-white p-4 md:sticky md:top-0">
+          <aside className="flex h-fit flex-col gap-3.5 rounded-2xl border border-[#e4ddcc] bg-white p-4 md:sticky md:top-0">
             <h3 className="text-base font-black text-[#1c1c18]">Thanh toán</h3>
-            <dl className="flex flex-col gap-2 text-sm">
-              <Row label="Tiền hàng" value={formatVnd(total)} />
-              <Row
-                label={method === 'PICKUP' ? 'Phí giao (tự đến lấy)' : distanceKm != null ? `Phí giao (${distanceKm} km)` : 'Phí giao hàng'}
-                value={shipFee === 0 ? (method === 'PICKUP' ? '0đ' : 'Miễn phí') : formatVnd(shipFee)}
-              />
-              <Row label="Tổng đơn" value={formatVnd(total + shipFee)} />
-              <div className="my-1 border-t border-dashed border-[#e4ddcc]" />
-              <Row label={`Cọc ngay (${pct}% tổng đơn)`} value={formatVnd(deposit)} strong />
-              {walletUse > 0 && <Row label="· Trừ ví CapNong" value={`-${formatVnd(walletUse)}`} />}
-              {walletUse > 0 && <Row label="· Chuyển khoản PayOS" value={formatVnd(payosDue)} />}
-              <Row label="Trả khi nhận hàng" value={formatVnd(total - deposit + shipFee)} />
-            </dl>
+
+            {/* 1. Tổng giá trị đơn */}
+            <div className="rounded-xl border border-[#e7ece1] bg-[#f8faf5] p-3 space-y-1.5 text-sm">
+              <div className="flex items-center justify-between gap-2 text-[#5c6556]">
+                <span>Tiền hàng</span>
+                <span className="font-semibold tabular-nums text-[#1c1c18]">{formatVnd(total)}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-[#5c6556]">
+                <span>
+                  {method === 'PICKUP'
+                    ? 'Phí giao (tự đến lấy)'
+                    : distanceKm != null
+                      ? `Phí giao (${distanceKm} km)`
+                      : 'Phí giao hàng'}
+                </span>
+                <span className="font-semibold tabular-nums text-[#1c1c18]">
+                  {shipFee === 0 ? (method === 'PICKUP' ? '+0đ' : 'Miễn phí') : `+${formatVnd(shipFee)}`}
+                </span>
+              </div>
+              <div className="pt-1.5 border-t border-dashed border-[#d8dfd0] flex items-center justify-between gap-2">
+                <span className="font-bold text-[#1c1c18]">Tổng giá trị đơn</span>
+                <span className="text-base font-black tabular-nums text-[#1c1c18]">{formatVnd(total + shipFee)}</span>
+              </div>
+            </div>
+
+            {/* 2. Bước 1: Cọc ngay */}
+            <div className="rounded-xl border border-[#f2d48c] bg-[#fff8e6] p-3 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide bg-[#fce7b2] text-[#8a5300] mb-1">
+                    Bước 1 · Trả ngay
+                  </span>
+                  <div className="text-xs font-bold text-[#6e4500]">Cọc trước ({pct}% tổng đơn)</div>
+                </div>
+                <span className="text-xl font-black tabular-nums text-[#b86b00]">{formatVnd(deposit)}</span>
+              </div>
+              {walletUse > 0 && (
+                <div className="pt-1.5 border-t border-[#f2d48c]/70 space-y-1 text-xs">
+                  <div className="flex items-center justify-between gap-2 text-[#2b5619] font-semibold">
+                    <span>· Trừ ví CapNong</span>
+                    <span className="tabular-nums">-{formatVnd(walletUse)}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-[#8a5300] font-bold">
+                    <span>· Chuyển khoản PayOS</span>
+                    <span className="tabular-nums">{formatVnd(payosDue)}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 3. Bước 2: Còn lại trả khi nhận hàng */}
+            <div className="rounded-xl border border-[#cde2c4] bg-[#f1f8ed] p-3 space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide bg-[#dcefd2] text-[#234b12] mb-1">
+                    Bước 2 · Còn lại
+                  </span>
+                  <div className="text-xs font-bold text-[#234b12]">Trả khi nhận hàng</div>
+                </div>
+                <span className="text-lg font-black tabular-nums text-[#2b5619]">
+                  {formatVnd(total + shipFee - deposit)}
+                </span>
+              </div>
+              <p className="text-[11px] text-[#456835]">
+                = Tổng đơn ({formatVnd(total + shipFee)}) − Đã cọc ({formatVnd(deposit)})
+              </p>
+            </div>
 
             {/* Dùng ví trước cho tiền cọc */}
             <label
