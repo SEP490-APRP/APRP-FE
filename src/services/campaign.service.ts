@@ -358,9 +358,13 @@ export const adminHubService = {
   async reportIssue(hubId: number, preOrderId: number, body: { crates: number; note: string }): Promise<PreOrderResponse> {
     return unwrap(await axiosInstance.put(`/admin/hubs/${hubId}/orders/${preOrderId}/issue`, body))
   },
-  /** Chốt nhận đơn có trừ thùng hư/thiếu (hoàn tiền cọc thùng hư cho khách) */
-  async confirmIssue(hubId: number, preOrderId: number): Promise<PreOrderResponse> {
-    return unwrap(await axiosInstance.put(`/admin/hubs/${hubId}/orders/${preOrderId}/confirm-issue`))
+  /** Chốt nhận đơn có trừ thùng hư/thiếu (trừ ví tài xế hoặc thu qua QR, và hoàn tiền cọc thùng hư cho khách) */
+  async confirmIssue(
+    hubId: number,
+    preOrderId: number,
+    settlementMethod: 'WALLET' | 'QR_TRANSFER' = 'WALLET',
+  ): Promise<PreOrderResponse> {
+    return unwrap(await axiosInstance.put(`/admin/hubs/${hubId}/orders/${preOrderId}/confirm-issue`, { settlementMethod }))
   },
   /** Hủy báo thiếu/hư (đưa đơn về bình thường để kiểm tra hoặc nhận đủ) */
   async clearIssue(hubId: number, preOrderId: number): Promise<PreOrderResponse> {

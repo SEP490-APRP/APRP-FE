@@ -56,11 +56,6 @@ export default function RequireRole({
                   Về Kênh Nhà Vườn
                 </LinkButton>
               )}
-              {user.role?.toLowerCase() === 'shipper' && (
-                <LinkButton href="/shipper" leftIcon={<Home size={15} />}>
-                  Về Cổng Giao Hàng
-                </LinkButton>
-              )}
               {user.role?.toLowerCase() === 'admin' && (
                 <LinkButton href="/admin" leftIcon={<Home size={15} />}>
                   Về Trang Quản Trị

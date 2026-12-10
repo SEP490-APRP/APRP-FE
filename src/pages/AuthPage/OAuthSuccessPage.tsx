@@ -56,6 +56,14 @@ export const OAuthSuccessPage = () => {
           profileUser?.roleName,
         ])
 
+        if (mappedRole === 'shipper') {
+          localStorage.removeItem(STORAGE_KEYS.TOKEN)
+          localStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN)
+          localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN)
+          setErrorMsg('Tài khoản Tài xế (Shipper) không hỗ trợ đăng nhập trên web. Vui lòng tải ứng dụng CapNong trên điện thoại để đăng nhập.')
+          return
+        }
+
         const sessionUser = profileUser
           ? authService.buildSessionUser(profileUser, mappedRole)
           : {
