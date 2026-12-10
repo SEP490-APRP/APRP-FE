@@ -511,14 +511,24 @@ function ShippingRulesCard({ c }: { c: CampaignResponse }) {
         </div>
       </div>
 
-      {/* Tự đến lấy */}
+      {/* Tự đến lấy & Phụ thu tuyến xa */}
       <div className="border-x border-b border-[#e4ddcc] bg-white px-6 py-5 sm:px-8">
-        <div>
+        <div className="flex flex-col gap-3">
           <div className="flex gap-3 rounded-2xl bg-[#f6fbf1] p-3.5 text-sm">
             <MapPin size={18} className="mt-0.5 shrink-0 text-[#4a7c2f]" />
             <span>
               <b className="text-[#1c1c18]">Tự đến điểm tập kết: 0đ.</b>{' '}
               <span className="text-[#42493c]">CapNong báo khi bắt đầu nhận hàng và khi đơn đóng gói xong.</span>
+            </span>
+          </div>
+          <div className="flex gap-3 rounded-2xl border border-amber-200/80 bg-[#fffbeb] p-3.5 text-sm">
+            <Truck size={18} className="mt-0.5 shrink-0 text-amber-700" />
+            <span>
+              <b className="text-[#1c1c18]">Phụ thu tuyến xa (&gt; 300 km):</b>{' '}
+              <span className="text-[#42493c]">
+                Miễn phụ phí trong bán kính <b>300 km</b> từ điểm tập kết. Nếu khoảng cách giao hàng vượt 300 km, phụ thu{' '}
+                <b>2đ/kg/km</b> cho phần km vượt mốc 300 km (làm tròn 1.000đ, sàn hỗ trợ 50% cước tuyến xa).
+              </span>
             </span>
           </div>
         </div>
