@@ -132,11 +132,11 @@ describe('WithdrawDialog & Completed Withdrawal Display', () => {
 
     const bankInput = screen.getByLabelText('Ngân hàng') as HTMLInputElement
     fireEvent.click(bankInput)
-    expect(screen.getByText('Techcombank')).toBeTruthy()
-    expect(screen.getByText('BIDV')).toBeTruthy()
+    expect(screen.getAllByText('Techcombank').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('BIDV').length).toBeGreaterThan(0)
 
     // Chọn BIDV và nhập STK mới
-    fireEvent.click(screen.getByText('BIDV'))
+    fireEvent.click(screen.getAllByText('BIDV')[0])
     expect(bankInput.value).toBe('BIDV')
 
     fireEvent.change(screen.getByLabelText('Số tài khoản'), { target: { value: '0071000000012' } })

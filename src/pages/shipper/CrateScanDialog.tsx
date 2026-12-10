@@ -56,6 +56,13 @@ export default function CrateScanDialog({
 
   const total = boxes.reduce((s, b) => s + b.crates, 0)
   const done = boxes.reduce((s, b) => s + b.loaded.length, 0)
+  const incompleteBoxes = boxes.filter((b) => !isFull(b))
+  const handleSelectAll = () => {
+    if (saving || incompleteBoxes.length === 0) return
+    for (const b of incompleteBoxes) {
+      onSet(b, allCrates(b))
+    }
+  }
   const filters: { id: Filter; label: string; list: HubTripBox[] }[] = [
     { id: 'all', label: 'Tất cả', list: boxes },
     { id: 'left', label: `Chưa ${word} đủ`, list: boxes.filter((b) => !isFull(b)) },
@@ -169,6 +176,16 @@ export default function CrateScanDialog({
             </div>
           </div>
           <button type="button" onClick={onClose} className="rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-bold text-gray-700">Đóng</button>
+          {incompleteBoxes.length > 0 && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleSelectAll}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#326318] bg-[#eef6e7] px-3.5 py-2.5 text-xs font-black text-[#254d12] hover:bg-[#e1eed7] disabled:opacity-50 cursor-pointer"
+            >
+              <Check size={14} /> {word === 'nhận' ? 'Nhận' : 'Lấy'} tất cả ({incompleteBoxes.length})
+            </button>
+          )}
           {action}
         </footer>
       </div>

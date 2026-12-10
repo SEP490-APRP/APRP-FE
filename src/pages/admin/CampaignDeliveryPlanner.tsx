@@ -760,9 +760,14 @@ export default function CampaignDeliveryPlanner({
           <div className="mt-auto flex flex-col gap-2">
             <div className="flex gap-2">
               {trip && !resizing && (
-                <button type="button" disabled={!!unassignedReason || call.isPending || !callDate || resend.length === 0} onClick={() => call.mutate({ targets: [v], ids: resend })}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-sky-600 px-2 py-2 text-xs font-bold text-sky-700 hover:bg-sky-50 disabled:opacity-40">
-                  <BellRing size={14} /> Gửi lại thông báo
+                <button
+                  type="button"
+                  disabled={!!unassignedReason || call.isPending || !callDate || resend.length === 0}
+                  title={`Gửi thông báo mời nhận chuyến #${v.tripNo} tới ${resend.length} tài xế phù hợp`}
+                  onClick={() => call.mutate({ targets: [v], ids: resend })}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-sky-600 px-2 py-2 text-xs font-bold text-sky-700 hover:bg-sky-50 disabled:opacity-40 cursor-pointer"
+                >
+                  <BellRing size={14} /> Mời lại ({resend.length} tài xế)
                 </button>
               )}
               <button type="button" aria-expanded={open} disabled={!!unassignedReason} title={unassignedReason ?? undefined} onClick={() => setContactOf(open ? null : v.tripNo)}
@@ -1043,25 +1048,41 @@ export default function CampaignDeliveryPlanner({
             : footerReason ? footerReason
             : beforeGathering ? (
               <b className="text-[#326318]">
-                {missing.length > 0 ? `Đã gọi xe, còn ${missing.length} xe chưa có tài xế. Vẫn gom hàng được.` : 'Đã gọi đủ xe, bắt đầu gom hàng được.'}
+                {missing.length > 0
+                  ? `Đã gửi mời, còn ${missing.length} chuyến chưa có tài xế (${callable(missing).length} tài xế phù hợp). Vẫn gom hàng được.`
+                  : 'Đã đủ tài xế cho tất cả chuyến, bắt đầu gom hàng được.'}
               </b>
             )
-            : c.shipperCalledAt ? `Đã gọi xe lúc ${new Date(c.shipperCalledAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}` : ''}
+            : c.shipperCalledAt ? `Đã gửi lời mời lúc ${new Date(c.shipperCalledAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}` : ''}
         </span>
         {done && missing.length === 0 ? (
           <span className="inline-flex items-center gap-2 rounded-xl bg-[#eef6e7] px-4 py-2 text-sm font-black text-[#254d12]"><CheckCircle2 size={16} /> Đã chốt ra hub</span>
         ) : (
         <>
-        <button
-          type="button"
-          disabled={!!unassignedReason || call.isPending || !callDate || missing.length === 0}
-          title={unassignedReason ?? undefined}
-          onClick={() => call.mutate({ targets: missing, ids: callable(missing) })}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-sky-600 px-4 py-2 text-sm font-bold text-sky-700 hover:bg-sky-50 disabled:opacity-50"
-        >
-          {call.isPending ? <Loader2 size={15} className="animate-spin" /> : <BellRing size={15} />}
-          {missing.length === 0 ? 'Đã đủ xe' : called && !resizing ? `Gửi lại ${missing.length} xe` : `Gọi ${missing.length} xe`}
-        </button>
+        {(() => {
+          const inviteCount = callable(missing).length
+          return (
+            <button
+              type="button"
+              disabled={!!unassignedReason || call.isPending || !callDate || missing.length === 0 || inviteCount === 0}
+              title={
+                unassignedReason ??
+                (missing.length > 0
+                  ? `Gửi thông báo nhận chuyến tới ${inviteCount} tài xế phù hợp cho ${missing.length} chuyến còn thiếu`
+                  : undefined)
+              }
+              onClick={() => call.mutate({ targets: missing, ids: callable(missing) })}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-sky-600 px-4 py-2 text-sm font-bold text-sky-700 hover:bg-sky-50 disabled:opacity-50 cursor-pointer"
+            >
+              {call.isPending ? <Loader2 size={15} className="animate-spin" /> : <BellRing size={15} />}
+              {missing.length === 0
+                ? 'Đã đủ tài xế'
+                : called && !resizing
+                  ? `Mời lại ${inviteCount} tài xế (cần ${missing.length} xe)`
+                  : `Gửi mời ${inviteCount} tài xế (cần ${missing.length} xe)`}
+            </button>
+          )
+        })()}
         {beforeGathering ? (
           <button
             type="button"
