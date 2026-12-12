@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { useLocation, useNavigate, useParams, Navigate } from 'react-router-dom'
-import { Smartphone, Home, LogIn } from 'lucide-react'
+import { Smartphone, Home as HomeIcon, LogIn } from 'lucide-react'
 import { useStorefront } from '@/app/layouts/StorefrontLayout'
 import RequireRole from './RequireRole'
 import { LinkButton } from '@/components/ui/Button'
@@ -425,7 +425,7 @@ export function ShipperRoute() {
         description="Cổng Tài xế (Shipper) không hỗ trợ truy cập trên trình duyệt web. Vui lòng tải ứng dụng CapNong trên điện thoại để đăng nhập và nhận đơn giao hàng."
         action={
           <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
-            <LinkButton href="/" variant="secondary" leftIcon={<Home size={15} />}>
+            <LinkButton href="/" variant="secondary" leftIcon={<HomeIcon size={15} />}>
               Về trang chủ
             </LinkButton>
             <LinkButton href="/dang-nhap" variant="outline" leftIcon={<LogIn size={15} />}>
