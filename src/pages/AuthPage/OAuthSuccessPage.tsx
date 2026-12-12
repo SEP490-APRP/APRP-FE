@@ -78,7 +78,6 @@ export const OAuthSuccessPage = () => {
         // Điều hướng theo Role
         if (mappedRole === 'admin') navigate('/admin')
         else if (mappedRole === 'shop') navigate('/shop')
-        else if (mappedRole === 'shipper') navigate('/shipper')
         else navigate(ROUTES.HOME)
       } catch (err: any) {
         console.error('Lỗi xử lý OAuth callback:', err)
