@@ -10,6 +10,7 @@ import { routeOrder, type Point } from '@/features/campaign/hubRun'
 import HubRunPicker from './HubRunPicker'
 import HubPickupDialog from './HubPickupDialog'
 import { globalShowAlert, globalShowConfirm } from '@/components/common/Popup'
+import { CustomSelect } from '@/components/common/CustomSelect'
 import HubTripsSection from './HubTripsSection'
 
 const PRIORITY: Record<PriorityLevel, { label: string; cls: string }> = {
@@ -327,9 +328,16 @@ function DeliveringActions({
   if (failing) {
     return (
       <div className="flex w-full flex-wrap items-center gap-2">
-        <select value={reason} onChange={(e) => setReason(e.target.value)} className="flex-1 rounded-xl border border-gray-200 px-2 py-2 text-xs">
-          {FAIL_REASONS.map((r) => <option key={r}>{r}</option>)}
-        </select>
+        <div className="flex-1 min-w-[200px]">
+          <CustomSelect
+            ariaLabel="Lý do giao thất bại"
+            size="sm"
+            variant="outline"
+            value={reason}
+            onChange={(val) => setReason(String(val))}
+            options={FAIL_REASONS.map((r) => ({ value: r, label: r }))}
+          />
+        </div>
         <button type="button" disabled={fail.isPending} onClick={() => fail.mutate()} className="rounded-xl bg-red-600 px-3 py-2 text-xs font-black text-white disabled:opacity-50">
           Xác nhận thất bại
         </button>
@@ -417,16 +425,15 @@ function ShipperHubRejectDialog({
 
         <div className="mt-4 flex flex-col gap-3">
           <div>
-            <label className="block text-xs font-bold text-gray-700">Lý do từ chối nhận</label>
-            <select
+            <label className="block text-xs font-bold text-gray-700 mb-1">Lý do từ chối nhận</label>
+            <CustomSelect
+              ariaLabel="Lý do từ chối nhận"
+              size="sm"
+              variant="outline"
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-gray-200 p-2.5 text-xs font-semibold"
-            >
-              {REJECT_REASONS.map((r) => (
-                <option key={r} value={r}>{r}</option>
-              ))}
-            </select>
+              onChange={(val) => setReason(String(val))}
+              options={REJECT_REASONS.map((r) => ({ value: r, label: r }))}
+            />
           </div>
 
           {reason === 'Khác' && (

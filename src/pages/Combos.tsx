@@ -20,6 +20,7 @@ import {
   Package,
 } from 'lucide-react'
 import { formatCurrency as money } from '@/utils'
+import { CustomSelect } from '@/components/common/CustomSelect'
 import { getProduceFallback } from '@/pages/product/components/productDetail.utils'
 import {
   isMeaningfulComboName,
@@ -523,21 +524,18 @@ export default function Combos({ onAdd, onInfo }: CombosProps) {
                     <ArrowUpDown size={13} className="text-[#4a7c2f]" />
                     Sắp xếp theo:
                   </span>
-                  <div className="relative">
-                    <select
+                  <div className="w-[175px]">
+                    <CustomSelect
+                      ariaLabel="Sắp xếp combo"
+                      size="sm"
+                      variant="outline"
                       value={sort}
-                      onChange={(e) => {
-                        setSort(e.target.value)
+                      onChange={(val) => {
+                        setSort(String(val))
                         setCurrentPage(1)
                       }}
-                      className="text-xs sm:text-sm font-semibold bg-gray-50 border border-gray-300 text-gray-800 rounded-xl px-3 py-1.5 sm:py-2 pr-8 focus:ring-2 focus:ring-[#4a7c2f]/30 focus:border-[#4a7c2f] outline-none transition-all cursor-pointer"
-                    >
-                      {SORT_OPTIONS.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.label}
-                        </option>
-                      ))}
-                    </select>
+                      options={SORT_OPTIONS.map((s) => ({ value: s.id, label: s.label }))}
+                    />
                   </div>
                 </div>
               </div>

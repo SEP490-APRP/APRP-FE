@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import {
   Star,
   Search,
@@ -7,20 +7,17 @@ import {
   MessageSquare,
   AlertTriangle,
   Loader2,
-  CheckCircle2,
   Clock,
-  ArrowUpDown,
   RotateCcw,
   Sparkles,
   Package,
   Layers,
   Image as ImageIcon,
-  ChevronDown,
-  Check,
 } from 'lucide-react'
 import { reviewService } from '@/services/review.service'
 import type { ReviewResponse } from '@/services/review.types'
 import { Button } from '@/components/ui/Button'
+import { CustomSelect } from '@/components/common/CustomSelect'
 import { ReviewOrderDetailModal, ReviewImageLightbox } from '@/features/review'
 import { cn } from '@/utils'
 
@@ -40,12 +37,6 @@ export default function ReviewMonitoring() {
   const [selectedShop, setSelectedShop] = useState<string>('ALL')
   const [quickFilter, setQuickFilter] = useState<QuickFilter>('ALL')
   const [sortOrder, setSortOrder] = useState<SortOrder>('NEWEST')
-
-  // Custom Dropdowns open state & refs
-  const [isShopDropdownOpen, setIsShopDropdownOpen] = useState(false)
-  const [isSortDropdownOpen, setIsSortDropdownOpen] = useState(false)
-  const shopDropdownRef = useRef<HTMLDivElement>(null)
-  const sortDropdownRef = useRef<HTMLDivElement>(null)
 
   // Modals state
   const [viewingOrderId, setViewingOrderId] = useState<number | null>(null)
@@ -72,22 +63,6 @@ export default function ReviewMonitoring() {
     fetchReviews()
   }, [page])
 
-  // Click outside to close custom dropdowns
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (shopDropdownRef.current && !shopDropdownRef.current.contains(event.target as Node)) {
-        setIsShopDropdownOpen(false)
-      }
-      if (sortDropdownRef.current && !sortDropdownRef.current.contains(event.target as Node)) {
-        setIsSortDropdownOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside)
-    }
-  }, [])
-
   // Danh sách các shop duy nhất từ reviews hiện có
   const availableShops = useMemo(() => {
     const shops = new Set<string>()
@@ -107,14 +82,6 @@ export default function ReviewMonitoring() {
     })
     return map
   }, [reviews])
-
-  // Nhãn hiển thị cho sắp xếp
-  const sortLabels: Record<SortOrder, string> = {
-    NEWEST: 'Mới nhất',
-    OLDEST: 'Cũ nhất',
-    LOWEST_RATING: 'Sao thấp trước',
-    HIGHEST_RATING: 'Sao cao trước',
-  }
 
   // Thống kê KPI toàn sàn
   const stats = useMemo(() => {
@@ -216,19 +183,19 @@ export default function ReviewMonitoring() {
   }, [reviews, selectedStar, selectedShop, quickFilter, searchQuery, sortOrder])
 
   return (
-    <div className="space-y-4 p-4 sm:p-5 pb-16 max-w-7xl mx-auto animate-in fade-in duration-200">
-      {/* 1. Header & Tiêu đề trang */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-line gap-3">
+    <div className="p-5 sm:p-6 pb-14 max-w-7xl mx-auto space-y-4 animate-in fade-in duration-200">
+      {/* 1. Header & Tiêu đề trang (gọn gàng, đồng bộ chuẩn Admin) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-200/80">
         <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-lg sm:text-xl font-bold text-ink tracking-tight">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-lg sm:text-xl font-extrabold text-gray-900 font-display tracking-tight">
               Giám Sát Đánh Giá &amp; Phản Hồi Toàn Sàn
             </h2>
-            <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
               Chế độ chỉ xem
             </span>
           </div>
-          <p className="text-xs text-ink-muted mt-0.5">
+          <p className="text-xs text-gray-500 mt-0.5">
             Theo dõi mức độ hài lòng của khách hàng và chất lượng phục vụ của các nhà vườn mà không can thiệp nội dung.
           </p>
         </div>
@@ -239,104 +206,98 @@ export default function ReviewMonitoring() {
           onClick={() => fetchReviews()}
           disabled={isLoading}
           leftIcon={<RotateCcw size={13} className={isLoading ? 'animate-spin' : ''} />}
-          className="self-start sm:self-auto text-xs font-semibold rounded-md h-8 px-3"
+          className="self-start sm:self-auto text-xs font-semibold rounded-lg h-8 px-3 shrink-0"
         >
           Làm mới
         </Button>
       </div>
 
-      {/* 2. KPI Metrics Cards (Gọn gàng, bo góc thanh thoát rounded-lg) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+      {/* 2. KPI Metrics Cards (Gọn, cân đối, không thừa khoảng trống) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {/* Card 1: Tổng đánh giá */}
-        <div className="bg-white rounded-lg p-3 border border-line shadow-2xs flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">
-              Tổng đánh giá
-            </p>
+        <div className="bg-white rounded-xl p-3.5 border border-gray-200/80 shadow-2xs flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold text-gray-500">Tổng đánh giá</p>
             <div className="flex items-baseline gap-1.5 mt-0.5">
-              <span className="text-xl font-extrabold text-ink">
+              <h4 className="text-xl font-extrabold text-gray-900 font-display">
                 {totalElements || reviews.length}
-              </span>
-              <span className="text-[11px] font-semibold text-leaf-700">
+              </h4>
+              <span className="text-[11px] font-semibold text-[#326318]">
                 ({stats.positivePercent}% tốt)
               </span>
             </div>
           </div>
-          <div className="size-8 rounded-md bg-leaf-50 text-leaf-700 flex items-center justify-center shrink-0">
-            <Star size={16} className="fill-leaf-600/20" />
+          <div className="size-9 rounded-lg bg-emerald-50 text-[#326318] flex items-center justify-center shrink-0">
+            <Star size={17} className="fill-[#326318]/15" />
           </div>
         </div>
 
         {/* Card 2: Điểm trung bình */}
-        <div className="bg-white rounded-lg p-3 border border-line shadow-2xs flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">
-              Điểm sàn trung bình
-            </p>
+        <div className="bg-white rounded-xl p-3.5 border border-gray-200/80 shadow-2xs flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold text-gray-500">Điểm trung bình</p>
             <div className="flex items-baseline gap-1 mt-0.5">
-              <span className="text-xl font-extrabold text-ink">
+              <h4 className="text-xl font-extrabold text-gray-900 font-display">
                 {stats.avgRating > 0 ? stats.avgRating.toFixed(1) : '5.0'}
-              </span>
-              <span className="text-[11px] text-ink-muted font-bold">/ 5.0</span>
+              </h4>
+              <span className="text-[11px] text-gray-400 font-semibold">/ 5.0</span>
             </div>
           </div>
-          <div className="size-8 rounded-md bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-            <Sparkles size={16} />
+          <div className="size-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+            <Sparkles size={17} />
           </div>
         </div>
 
         {/* Card 3: Cảnh báo 1-2 sao */}
         <div
           className={cn(
-            'bg-white rounded-lg p-3 border shadow-2xs flex items-center justify-between',
-            stats.negativeCount > 0 ? 'border-rose-300 bg-rose-50/20' : 'border-line',
+            'bg-white rounded-xl p-3.5 border shadow-2xs flex items-center justify-between gap-3',
+            stats.negativeCount > 0 ? 'border-rose-200 bg-rose-50/25' : 'border-gray-200/80',
           )}
         >
-          <div>
-            <p className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider flex items-center gap-1">
-              <span>Tiêu cực (1 - 2</span>
-              <Star size={11} className="fill-amber-400 text-amber-400 inline-block" />
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold text-gray-500 flex items-center gap-1">
+              <span>Tiêu cực (1–2</span>
+              <Star size={10} className="fill-amber-400 text-amber-400 inline-block" />
               <span>)</span>
             </p>
-            <p
+            <h4
               className={cn(
-                'text-xl font-extrabold mt-0.5',
-                stats.negativeCount > 0 ? 'text-rose-600' : 'text-ink',
+                'text-xl font-extrabold font-display mt-0.5',
+                stats.negativeCount > 0 ? 'text-rose-600' : 'text-gray-900',
               )}
             >
               {stats.negativeCount}
-            </p>
+            </h4>
           </div>
           <div
             className={cn(
-              'size-8 rounded-md flex items-center justify-center shrink-0',
+              'size-9 rounded-lg flex items-center justify-center shrink-0',
               stats.negativeCount > 0
                 ? 'bg-rose-100 text-rose-600'
-                : 'bg-neutral-100 text-neutral-400',
+                : 'bg-gray-100 text-gray-400',
             )}
           >
-            <AlertTriangle size={16} />
+            <AlertTriangle size={17} />
           </div>
         </div>
 
         {/* Card 4: Chưa phản hồi */}
-        <div className="bg-white rounded-lg p-3 border border-line shadow-2xs flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">
-              Chưa Shop phản hồi
-            </p>
-            <p className="text-xl font-extrabold text-ink mt-0.5">
+        <div className="bg-white rounded-xl p-3.5 border border-gray-200/80 shadow-2xs flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold text-gray-500">Chưa Shop phản hồi</p>
+            <h4 className="text-xl font-extrabold text-gray-900 font-display mt-0.5">
               {stats.unrepliedCount}
-            </p>
+            </h4>
           </div>
-          <div className="size-8 rounded-md bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
-            <Store size={16} />
+          <div className="size-9 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+            <Store size={17} />
           </div>
         </div>
       </div>
 
-      {/* 3. Toolbar: Tìm kiếm, Custom Dropdown Chọn Shop & Sắp Xếp */}
-      <div className="bg-white rounded-lg p-3 border border-line shadow-2xs space-y-2.5">
+      {/* 3. Toolbar: Tìm kiếm, CustomSelect size="sm" & Lọc nhanh */}
+      <div className="bg-white rounded-xl p-3.5 border border-gray-200/80 shadow-2xs space-y-2.5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
           {/* Ô tìm kiếm */}
           <div className="relative flex-1">
@@ -345,180 +306,66 @@ export default function ReviewMonitoring() {
               placeholder="Tìm theo khách hàng, nhà vườn, sản phẩm, mã #ORD..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 bg-neutral-50 border border-line rounded-md text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-leaf-700 focus:bg-white transition-all h-8"
+              className="w-full h-8 pl-8 pr-3 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium text-gray-800 placeholder:text-gray-400 focus:outline-none focus:border-[#326318] focus:ring-2 focus:ring-[#326318]/15 focus:bg-white transition-all"
             />
-            <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted" />
+            <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Custom Dropdown: Chọn Nhà Vườn */}
+            {/* CustomSelect: Chọn Nhà Vườn */}
             {availableShops.length > 0 && (
-              <div className="relative" ref={shopDropdownRef}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsShopDropdownOpen((prev) => !prev)
-                    setIsSortDropdownOpen(false)
-                  }}
-                  className={cn(
-                    'h-8 px-2.5 rounded-md border text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs',
-                    selectedShop !== 'ALL'
-                      ? 'bg-leaf-50/80 border-leaf-600/50 text-leaf-800'
-                      : 'bg-white border-line text-ink hover:bg-neutral-50',
-                  )}
-                >
-                  <Store size={13} className={selectedShop !== 'ALL' ? 'text-leaf-700' : 'text-ink-muted'} />
-                  <span className="max-w-[150px] truncate">
-                    {selectedShop === 'ALL' ? 'Tất cả nhà vườn' : selectedShop}
-                  </span>
-                  <ChevronDown
-                    size={13}
-                    className={cn(
-                      'text-ink-muted transition-transform duration-200 ml-0.5',
-                      isShopDropdownOpen && 'rotate-180',
-                    )}
-                  />
-                </button>
-
-                {isShopDropdownOpen && (
-                  <div className="absolute right-0 top-full mt-1.5 w-64 bg-white rounded-lg border border-line shadow-lg p-1.5 z-40 animate-in fade-in zoom-in-95 duration-150 space-y-0.5">
-                    <div className="px-2.5 py-1 text-[10px] font-bold text-ink-muted uppercase tracking-wider">
-                      Lọc theo Nhà Vườn
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedShop('ALL')
-                        setIsShopDropdownOpen(false)
-                      }}
-                      className={cn(
-                        'w-full flex items-center justify-between px-2.5 py-1.5 text-xs rounded-md transition-colors text-left cursor-pointer',
-                        selectedShop === 'ALL'
-                          ? 'bg-leaf-50 text-leaf-800 font-bold'
-                          : 'text-ink hover:bg-neutral-100 font-medium',
-                      )}
-                    >
-                      <span>Tất cả nhà vườn</span>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[11px] text-ink-muted">({reviews.length})</span>
-                        {selectedShop === 'ALL' && <Check size={13} className="text-leaf-700" />}
-                      </div>
-                    </button>
-
-                    <div className="border-t border-line/60 my-1" />
-
-                    <div className="max-h-48 overflow-y-auto space-y-0.5 custom-scrollbar">
-                      {availableShops.map((shop) => {
-                        const isSelected = selectedShop === shop
-                        const count = shopCounts[shop] || 0
-                        return (
-                          <button
-                            key={shop}
-                            type="button"
-                            onClick={() => {
-                              setSelectedShop(shop)
-                              setIsShopDropdownOpen(false)
-                            }}
-                            className={cn(
-                              'w-full flex items-center justify-between px-2.5 py-1.5 text-xs rounded-md transition-colors text-left cursor-pointer',
-                              isSelected
-                                ? 'bg-leaf-50 text-leaf-800 font-bold'
-                                : 'text-ink hover:bg-neutral-100 font-medium',
-                            )}
-                          >
-                            <span className="truncate pr-2">{shop}</span>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <span className="text-[11px] text-ink-muted">({count})</span>
-                              {isSelected && <Check size={13} className="text-leaf-700" />}
-                            </div>
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-                )}
+              <div className="w-[195px] shrink-0">
+                <CustomSelect
+                  ariaLabel="Lọc theo nhà vườn"
+                  size="sm"
+                  variant="outline"
+                  menuMinWidth={240}
+                  value={selectedShop}
+                  onChange={(val) => setSelectedShop(String(val))}
+                  options={[
+                    { value: 'ALL', label: `Tất cả nhà vườn (${reviews.length})` },
+                    ...availableShops.map((shop) => ({
+                      value: shop,
+                      label: `${shop} (${shopCounts[shop] || 0})`,
+                    })),
+                  ]}
+                />
               </div>
             )}
 
-            {/* Custom Dropdown: Sắp Xếp */}
-            <div className="relative" ref={sortDropdownRef}>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsSortDropdownOpen((prev) => !prev)
-                  setIsShopDropdownOpen(false)
-                }}
-                className={cn(
-                  'h-8 px-2.5 rounded-md border text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs',
-                  sortOrder !== 'NEWEST'
-                    ? 'bg-leaf-50/80 border-leaf-600/50 text-leaf-800'
-                    : 'bg-white border-line text-ink hover:bg-neutral-50',
-                )}
-              >
-                <ArrowUpDown size={13} className={sortOrder !== 'NEWEST' ? 'text-leaf-700' : 'text-ink-muted'} />
-                <span>{sortLabels[sortOrder]}</span>
-                <ChevronDown
-                  size={13}
-                  className={cn(
-                    'text-ink-muted transition-transform duration-200 ml-0.5',
-                    isSortDropdownOpen && 'rotate-180',
-                  )}
-                />
-              </button>
-
-              {isSortDropdownOpen && (
-                <div className="absolute right-0 top-full mt-1.5 w-52 bg-white rounded-lg border border-line shadow-lg p-1.5 z-40 animate-in fade-in zoom-in-95 duration-150 space-y-0.5">
-                  <div className="px-2.5 py-1 text-[10px] font-bold text-ink-muted uppercase tracking-wider">
-                    Sắp xếp đánh giá
-                  </div>
-
-                  {([
-                    { key: 'NEWEST' as const, label: 'Mới nhất trước' },
-                    { key: 'OLDEST' as const, label: 'Cũ nhất trước' },
-                    { key: 'LOWEST_RATING' as const, label: 'Sao thấp trước (Cần xử lý)' },
-                    { key: 'HIGHEST_RATING' as const, label: 'Sao cao trước' },
-                  ] as const).map((opt) => {
-                    const isSelected = sortOrder === opt.key
-                    return (
-                      <button
-                        key={opt.key}
-                        type="button"
-                        onClick={() => {
-                          setSortOrder(opt.key)
-                          setIsSortDropdownOpen(false)
-                        }}
-                        className={cn(
-                          'w-full flex items-center justify-between px-2.5 py-1.5 text-xs rounded-md transition-colors text-left cursor-pointer',
-                          isSelected
-                            ? 'bg-leaf-50 text-leaf-800 font-bold'
-                            : 'text-ink hover:bg-neutral-100 font-medium',
-                        )}
-                      >
-                        <span>{opt.label}</span>
-                        {isSelected && <Check size={13} className="text-leaf-700" />}
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
+            {/* CustomSelect: Sắp Xếp */}
+            <div className="w-[175px] shrink-0">
+              <CustomSelect<SortOrder>
+                ariaLabel="Sắp xếp đánh giá"
+                size="sm"
+                variant="outline"
+                menuMinWidth={210}
+                value={sortOrder}
+                onChange={setSortOrder}
+                options={[
+                  { value: 'NEWEST', label: 'Mới nhất trước' },
+                  { value: 'OLDEST', label: 'Cũ nhất trước' },
+                  { value: 'LOWEST_RATING', label: 'Sao thấp trước (Cần xử lý)' },
+                  { value: 'HIGHEST_RATING', label: 'Sao cao trước' },
+                ]}
+              />
             </div>
           </div>
         </div>
 
         {/* Filter Pills (Mức sao & Trạng thái) */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line/50 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-gray-100 text-xs">
           {/* Mức sao */}
           <div className="flex flex-wrap items-center gap-1">
-            <span className="text-[11px] font-semibold text-ink-muted mr-1">Mức sao:</span>
+            <span className="text-[11px] font-semibold text-gray-500 mr-1">Mức sao:</span>
             <button
               type="button"
               onClick={() => setSelectedStar('ALL')}
               className={cn(
-                'px-2 py-0.5 rounded text-[11px] font-semibold transition-all cursor-pointer',
+                'px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer',
                 selectedStar === 'ALL'
-                  ? 'bg-ink text-white'
-                  : 'bg-neutral-50 text-ink-muted hover:bg-neutral-100 hover:text-ink border border-line/60',
+                  ? 'bg-gray-900 text-white'
+                  : 'bg-gray-50 text-gray-600 hover:bg-gray-100 border border-gray-200',
               )}
             >
               Tất cả
@@ -529,28 +376,28 @@ export default function ReviewMonitoring() {
                 type="button"
                 onClick={() => setSelectedStar(star)}
                 className={cn(
-                  'px-2 py-0.5 rounded text-[11px] font-semibold transition-all cursor-pointer inline-flex items-center gap-1',
+                  'px-2 py-0.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer inline-flex items-center gap-1',
                   selectedStar === star
-                    ? 'bg-ink text-white'
-                    : 'bg-neutral-50 text-ink-muted hover:bg-neutral-100 hover:text-ink border border-line/60',
+                    ? 'bg-gray-900 text-white'
+                    : 'bg-gray-50 text-gray-600 hover:bg-gray-100 border border-gray-200',
                 )}
               >
                 <span>{star}</span>
-                <Star size={11} className="fill-amber-400 text-amber-400 shrink-0" />
+                <Star size={10} className="fill-amber-400 text-amber-400 shrink-0" />
               </button>
             ))}
           </div>
 
           {/* Trạng thái nhanh */}
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setQuickFilter('ALL')}
               className={cn(
-                'px-2 py-0.5 rounded text-[11px] font-semibold transition-all cursor-pointer',
+                'px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer',
                 quickFilter === 'ALL'
-                  ? 'bg-leaf-700 text-white font-bold'
-                  : 'bg-neutral-50 text-ink-muted hover:bg-neutral-100 border border-line/60',
+                  ? 'bg-[#326318] text-white'
+                  : 'bg-gray-50 text-gray-600 hover:bg-gray-100 border border-gray-200',
               )}
             >
               Tất cả ({reviews.length})
@@ -559,25 +406,25 @@ export default function ReviewMonitoring() {
               type="button"
               onClick={() => setQuickFilter('NEGATIVE')}
               className={cn(
-                'px-2 py-0.5 rounded text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1',
+                'px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1',
                 quickFilter === 'NEGATIVE'
-                  ? 'bg-rose-600 text-white font-bold'
-                  : 'bg-neutral-50 text-rose-600 hover:bg-rose-50 border border-rose-200/60',
+                  ? 'bg-rose-600 text-white'
+                  : 'bg-rose-50/70 text-rose-700 hover:bg-rose-100 border border-rose-200',
               )}
             >
               <AlertTriangle size={11} />
               <span>Tiêu cực 1-2</span>
-              <Star size={11} className="fill-amber-400 text-amber-400 shrink-0" />
+              <Star size={10} className="fill-amber-400 text-amber-400 shrink-0" />
               <span>({stats.negativeCount})</span>
             </button>
             <button
               type="button"
               onClick={() => setQuickFilter('UNREPLIED')}
               className={cn(
-                'px-2 py-0.5 rounded text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1',
+                'px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1',
                 quickFilter === 'UNREPLIED'
-                  ? 'bg-amber-600 text-white font-bold'
-                  : 'bg-neutral-50 text-amber-700 hover:bg-amber-50 border border-amber-200/60',
+                  ? 'bg-amber-600 text-white'
+                  : 'bg-amber-50/70 text-amber-800 hover:bg-amber-100 border border-amber-200',
               )}
             >
               <Clock size={11} />
@@ -587,10 +434,10 @@ export default function ReviewMonitoring() {
               type="button"
               onClick={() => setQuickFilter('WITH_IMAGES')}
               className={cn(
-                'px-2 py-0.5 rounded text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1',
+                'px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1',
                 quickFilter === 'WITH_IMAGES'
-                  ? 'bg-sky-600 text-white font-bold'
-                  : 'bg-neutral-50 text-sky-700 hover:bg-sky-50 border border-sky-200/60',
+                  ? 'bg-sky-600 text-white'
+                  : 'bg-sky-50/70 text-sky-700 hover:bg-sky-100 border border-sky-200',
               )}
             >
               <ImageIcon size={11} />
@@ -600,11 +447,11 @@ export default function ReviewMonitoring() {
         </div>
       </div>
 
-      {/* 4. Danh Sách Đánh Giá: Tinh gọn, Bố cục 2 cột song song (Review vs Reply) */}
+      {/* 4. Danh Sách Đánh Giá (Tỷ lệ gọn, sắc nét, cân đối chiều rộng) */}
       {isLoading ? (
-        <div className="flex flex-col items-center justify-center py-16 gap-2.5 bg-white rounded-lg border border-line">
-          <Loader2 className="size-7 text-leaf-700 animate-spin" />
-          <p className="text-xs text-ink-muted font-bold uppercase tracking-wider">
+        <div className="flex flex-col items-center justify-center py-14 gap-2.5 bg-white rounded-xl border border-gray-200/80 shadow-2xs">
+          <Loader2 className="size-6 text-[#326318] animate-spin" />
+          <p className="text-xs text-gray-500 font-semibold uppercase tracking-wider">
             Đang tải dữ liệu giám sát đánh giá...
           </p>
         </div>
@@ -634,20 +481,18 @@ export default function ReviewMonitoring() {
             return (
               <div
                 key={rev.id || rev.reviewId}
-                className="bg-white rounded-lg p-3.5 border border-line shadow-2xs hover:border-leaf-600/40 transition-colors space-y-2.5"
+                className="bg-white rounded-xl p-3.5 sm:p-4 border border-gray-200/80 shadow-2xs hover:border-[#326318]/35 transition-colors space-y-2.5"
               >
-                {/* Header Dòng 1: Khách hàng + Điểm sao + Thời gian + Đơn hàng + Shop + Mặt hàng */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-line/50 text-xs">
-                  {/* Bên trái: Khách hàng, Star, Ngày */}
-                  <div className="flex items-center gap-2">
-                    <div className="size-7 rounded-full bg-leaf-100 text-leaf-800 font-bold text-[11px] flex items-center justify-center shrink-0">
+                {/* Header Dòng 1: Khách hàng + Điểm sao + Thời gian + Phân loại | Đơn hàng + Shop + Mặt hàng */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-100 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="size-7 rounded-full bg-emerald-50 text-[#326318] border border-emerald-200/60 font-bold text-[11px] flex items-center justify-center shrink-0">
                       {(rev.fullName || rev.buyerName || 'U').charAt(0).toUpperCase()}
                     </div>
-                    <span className="font-bold text-ink">
+                    <span className="font-bold text-gray-900">
                       {rev.fullName || rev.buyerName || `Người dùng #${rev.buyerId}`}
                     </span>
 
-                    {/* Ngôi sao */}
                     <div className="flex text-amber-400 items-center">
                       {[...Array(5)].map((_, i) => (
                         <Star
@@ -656,41 +501,39 @@ export default function ReviewMonitoring() {
                           className={
                             i < starCount
                               ? 'fill-amber-400 text-amber-400'
-                              : 'text-neutral-200 fill-neutral-100'
+                              : 'text-gray-200 fill-gray-100'
                           }
                         />
                       ))}
                     </div>
 
-                    <span className="text-[11px] text-ink-muted">
-                      {dateStr}
+                    <span className="text-[11px] text-gray-400">{dateStr}</span>
+
+                    <span className="px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 text-[10px] font-semibold uppercase tracking-wide">
+                      {itemTypeLabel}
                     </span>
                   </div>
 
-                  {/* Bên phải: Mã đơn hàng #ORD, Tên Shop, Mặt hàng */}
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                    {/* Nút xem chi tiết đơn hàng */}
                     {rev.orderId && (
                       <button
                         type="button"
                         onClick={() => setViewingOrderId(rev.orderId!)}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-neutral-100 hover:bg-leaf-50 hover:text-leaf-800 text-ink font-semibold border border-line/60 transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gray-50 hover:bg-emerald-50 hover:text-[#326318] text-gray-700 font-semibold border border-gray-200/80 transition-colors cursor-pointer"
                         title="Xem chi tiết đơn hàng"
                       >
-                        <FileText size={11} className="text-leaf-700" />
+                        <FileText size={11} className="text-[#326318]" />
                         <span>#ORD-{rev.orderId}</span>
                       </button>
                     )}
 
-                    {/* Badge Shop */}
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-neutral-50 text-ink-muted border border-line/60">
-                      <Store size={11} className="text-leaf-700" />
-                      <strong className="font-semibold text-ink">{rev.shopName || `Shop #${rev.shopId}`}</strong>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gray-50 text-gray-600 border border-gray-200/80">
+                      <Store size={11} className="text-[#326318]" />
+                      <strong className="font-semibold text-gray-800">{rev.shopName || `Shop #${rev.shopId}`}</strong>
                     </span>
 
-                    {/* Badge Mặt hàng */}
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-leaf-50/70 text-leaf-800 font-semibold border border-leaf-200/60 max-w-[200px] truncate">
-                      <ItemIcon size={11} className="text-leaf-700 shrink-0" />
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-[#326318] font-semibold border border-emerald-200/70 max-w-[200px] truncate">
+                      <ItemIcon size={11} className="text-[#326318] shrink-0" />
                       <span className="truncate">
                         {rev.productName || rev.boxType || rev.comboName || 'Nông sản'}
                       </span>
@@ -698,77 +541,63 @@ export default function ReviewMonitoring() {
                   </div>
                 </div>
 
-                {/* Bố cục 2 Cột Song Song: [Nhận xét của Khách (Cột Trái)] ⟷ [Phản hồi Nhà Vườn (Cột Phải)] */}
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
-                  {/* Cột Trái (Chiếm 7/12 nếu có phản hồi, hoặc full 12/12 nếu chưa) */}
-                  <div className={cn(rev.replyFromShop ? 'md:col-span-7' : 'md:col-span-8', 'space-y-2')}>
-                    <p className="text-xs text-ink leading-relaxed font-normal">
-                      "{rev.comment}"
-                    </p>
+                {/* Nội dung bình luận + ảnh đính kèm + phản hồi từ Nhà Vườn */}
+                <div className="space-y-2">
+                  <p className="text-[13px] text-gray-800 leading-snug">
+                    "{rev.comment}"
+                  </p>
 
-                    {/* Ảnh đính kèm (Thumbnails nhỏ gọn inline) */}
-                    {(rev.imageUrls?.length || rev.evidence) && (
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                        {rev.imageUrls && rev.imageUrls.length > 0 ? (
-                          rev.imageUrls.map((img, i) => (
-                            <button
-                              key={i}
-                              type="button"
-                              onClick={() => setLightboxImage(img)}
-                              className="size-11 rounded-md overflow-hidden border border-line hover:border-leaf-600 shrink-0 transition-transform hover:scale-105 cursor-pointer relative group"
-                              title="Nhấp để phóng to"
-                            >
-                              <img
-                                src={img}
-                                alt={`Ảnh ${i + 1}`}
-                                className="w-full h-full object-cover"
-                              />
-                            </button>
-                          ))
-                        ) : rev.evidence ? (
+                  {(rev.imageUrls?.length || rev.evidence) && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {rev.imageUrls && rev.imageUrls.length > 0 ? (
+                        rev.imageUrls.map((img, i) => (
                           <button
+                            key={i}
                             type="button"
-                            onClick={() => setLightboxImage(rev.evidence ?? null)}
-                            className="size-11 rounded-md overflow-hidden border border-line hover:border-leaf-600 shrink-0 transition-transform hover:scale-105 cursor-pointer"
+                            onClick={() => setLightboxImage(img)}
+                            className="size-11 rounded-lg overflow-hidden border border-gray-200 hover:border-[#326318] shrink-0 transition-transform hover:scale-105 cursor-pointer"
                             title="Nhấp để phóng to"
                           >
                             <img
-                              src={rev.evidence}
-                              alt="Ảnh đính kèm"
+                              src={img}
+                              alt={`Ảnh ${i + 1}`}
                               className="w-full h-full object-cover"
                             />
                           </button>
-                        ) : null}
-                      </div>
-                    )}
-                  </div>
+                        ))
+                      ) : rev.evidence ? (
+                        <button
+                          type="button"
+                          onClick={() => setLightboxImage(rev.evidence ?? null)}
+                          className="size-11 rounded-lg overflow-hidden border border-gray-200 hover:border-[#326318] shrink-0 transition-transform hover:scale-105 cursor-pointer"
+                          title="Nhấp để phóng to"
+                        >
+                          <img
+                            src={rev.evidence}
+                            alt="Ảnh đính kèm"
+                            className="w-full h-full object-cover"
+                          />
+                        </button>
+                      ) : null}
+                    </div>
+                  )}
 
-                  {/* Cột Phải: Khối Phản Hồi Từ Shop (Gọn gàng, đối xứng) */}
-                  <div className={cn(rev.replyFromShop ? 'md:col-span-5' : 'md:col-span-4')}>
-                    {rev.replyFromShop ? (
-                      <div className="bg-emerald-50/60 p-2.5 rounded-md border border-emerald-200/70 text-xs text-ink space-y-1">
-                        <div className="flex items-center gap-1.5 text-leaf-800 font-bold text-[11px]">
-                          <MessageSquare size={12} className="text-leaf-700 shrink-0" />
-                          <span>Phản hồi từ Nhà Vườn:</span>
-                        </div>
-                        <p className="text-[11px] text-ink-muted italic leading-relaxed">
-                          {rev.replyFromShop}
-                        </p>
+                  {rev.replyFromShop ? (
+                    <div className="max-w-3xl bg-[#f5f9f2] px-3 py-2 rounded-lg border border-[#dcead1] border-l-[3px] border-l-[#326318] text-xs space-y-0.5">
+                      <div className="flex items-center gap-1.5 text-[#2b5619] font-bold text-[11px]">
+                        <MessageSquare size={12} className="text-[#326318] shrink-0" />
+                        <span>Phản hồi từ Nhà Vườn</span>
                       </div>
-                    ) : (
-                      <div className="bg-amber-50/50 p-2 rounded-md border border-amber-200/60 text-[11px] text-amber-800 flex items-center gap-1.5">
-                        <Clock size={12} className="text-amber-600 shrink-0" />
-                        <span>Chưa có phản hồi từ nhà vườn</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Footer Dòng Cuối: Phân loại hàng */}
-                <div className="flex items-center justify-between text-[10px] text-ink-muted pt-1 border-t border-line/30">
-                  <span className="font-semibold text-neutral-400 uppercase tracking-wider">
-                    Loại: {itemTypeLabel}
-                  </span>
+                      <p className="text-xs text-gray-700 leading-snug">
+                        {rev.replyFromShop}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="inline-flex items-center gap-1.5 bg-amber-50/80 px-2.5 py-1 rounded-md border border-amber-200/70 text-[11px] font-medium text-amber-800">
+                      <Clock size={12} className="text-amber-600 shrink-0" />
+                      <span>Chưa có phản hồi từ nhà vườn</span>
+                    </div>
+                  )}
                 </div>
               </div>
             )
@@ -776,24 +605,26 @@ export default function ReviewMonitoring() {
 
           {/* Phân trang */}
           {totalPages > 1 && (
-            <div className="flex items-center justify-between pt-3 border-t border-line text-xs">
-              <span className="text-ink-muted font-medium">
+            <div className="flex items-center justify-between pt-3 border-t border-gray-200 text-xs">
+              <span className="text-gray-500 font-medium">
                 Trang {page + 1} / {totalPages} (Tổng {totalElements} đánh giá)
               </span>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
                 <Button
                   variant="secondary"
+                  size="sm"
                   disabled={page === 0}
                   onClick={() => setPage((p) => Math.max(0, p - 1))}
-                  className="px-3 py-1 text-xs rounded-md h-7"
+                  className="px-3 py-1 text-xs font-semibold rounded-lg h-8"
                 >
                   Trang trước
                 </Button>
                 <Button
                   variant="secondary"
+                  size="sm"
                   disabled={page >= totalPages - 1}
                   onClick={() => setPage((p) => p + 1)}
-                  className="px-3 py-1 text-xs rounded-md h-7"
+                  className="px-3 py-1 text-xs font-semibold rounded-lg h-8"
                 >
                   Trang tiếp
                 </Button>
@@ -802,12 +633,12 @@ export default function ReviewMonitoring() {
           )}
         </div>
       ) : (
-        <div className="text-center py-12 bg-white rounded-lg border border-dashed border-line space-y-1.5">
-          <Star className="size-8 text-neutral-300 mx-auto" />
-          <p className="text-xs font-bold text-ink">
+        <div className="text-center py-12 bg-white rounded-xl border border-dashed border-gray-200 space-y-2">
+          <Star className="size-8 text-gray-300 mx-auto" />
+          <p className="text-sm font-bold text-gray-800">
             Không tìm thấy đánh giá nào
           </p>
-          <p className="text-[11px] text-ink-muted">
+          <p className="text-xs text-gray-500">
             Thử thay đổi từ khóa tìm kiếm hoặc điều chỉnh lại bộ lọc mức sao.
           </p>
         </div>

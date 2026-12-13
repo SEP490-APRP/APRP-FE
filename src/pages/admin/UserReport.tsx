@@ -32,6 +32,7 @@ import {
 } from 'recharts'
 import type { AdminUserReportType } from '@/services'
 import { type UserReportParams, useUserReport } from '@/features/user'
+import { CustomSelect } from '@/components/common/CustomSelect'
 import { getErrorMessage } from '@/utils'
 
 type PeriodPreset = AdminUserReportType | 'custom'
@@ -442,19 +443,24 @@ const UserReport: React.FC = () => {
               Người mua, cửa hàng, người giao hàng mới và tài khoản bị khóa theo từng kỳ
             </p>
           </div>
-          <label className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">
               Kiểu biểu đồ
             </span>
-            <select
-              value={chartView}
-              onChange={(e) => setChartView(e.target.value as ChartViewType)}
-              className="px-4 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm font-bold text-gray-700 outline-none focus:ring-4 focus:ring-primary/10 cursor-pointer"
-            >
-              <option value="column">Cột</option>
-              <option value="line">Đường</option>
-            </select>
-          </label>
+            <div className="w-[110px]">
+              <CustomSelect<ChartViewType>
+                ariaLabel="Kiểu biểu đồ"
+                size="sm"
+                variant="outline"
+                value={chartView}
+                onChange={setChartView}
+                options={[
+                  { value: 'column', label: 'Cột' },
+                  { value: 'line', label: 'Đường' },
+                ]}
+              />
+            </div>
+          </div>
         </div>
         {chartData.length > 0 ? (
           <ResponsiveContainer width="100%" height={360}>

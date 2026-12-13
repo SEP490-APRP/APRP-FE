@@ -872,16 +872,19 @@ const ShopProducts: React.FC<ShopProductsProps> = ({
                   <label className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">
                     Sắp xếp theo
                   </label>
-                  <select
+                  <CustomSelect
+                    ariaLabel="Sắp xếp theo"
+                    size="sm"
+                    variant="outline"
                     value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value)}
-                    className="w-full text-xs font-semibold bg-paper border border-line rounded-lg px-2.5 py-2 outline-none focus:border-leaf-600 transition-colors cursor-pointer"
-                  >
-                    <option value="default">Mới nhất (Mặc định)</option>
-                    <option value="asc">Giá: Thấp → Cao</option>
-                    <option value="desc">Giá: Cao → Thấp</option>
-                    <option value="name">Tên: A → Z</option>
-                  </select>
+                    onChange={(val) => setSortBy(String(val))}
+                    options={[
+                      { value: 'default', label: 'Mới nhất (Mặc định)' },
+                      { value: 'asc', label: 'Giá: Thấp → Cao' },
+                      { value: 'desc', label: 'Giá: Cao → Thấp' },
+                      { value: 'name', label: 'Tên: A → Z' },
+                    ]}
+                  />
                 </div>
               </div>
             </aside>

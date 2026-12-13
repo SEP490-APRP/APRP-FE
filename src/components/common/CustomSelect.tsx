@@ -18,6 +18,7 @@ interface CustomSelectProps<T = string | number> {
   placeholder?: string
   className?: string
   size?: 'md' | 'sm'
+  variant?: 'filled' | 'outline'
   menuMinWidth?: number
   disabled?: boolean
   error?: boolean
@@ -40,6 +41,7 @@ export function CustomSelect<T extends string | number>({
   placeholder = 'Chọn một mục...',
   className = '',
   size = 'md',
+  variant = 'filled',
   menuMinWidth,
   disabled = false,
   error = false,
@@ -118,6 +120,15 @@ export function CustomSelect<T extends string | number>({
       ? 'px-2.5 py-1.5 rounded-xl text-[11px] gap-1.5'
       : 'px-3.5 py-2.5 rounded-2xl text-xs gap-2'
 
+  const surfaceClasses =
+    error
+      ? 'border-[#c5221f] bg-red-50/40 text-red-900'
+      : isOpen
+        ? 'border-[#326318] bg-white ring-2 ring-[#326318]/15 shadow-sm'
+        : variant === 'outline'
+          ? 'bg-white border-[#dfe4db] hover:border-[#326318] shadow-2xs'
+          : 'bg-[#f4f7f1] border-transparent hover:border-[#c3d1b8] hover:bg-[#edf2e8]'
+
   return (
     <div ref={containerRef} className={`relative w-full ${className}`}>
       <button
@@ -129,16 +140,13 @@ export function CustomSelect<T extends string | number>({
         aria-expanded={isOpen}
         disabled={disabled}
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`w-full ${triggerSizing} bg-[#f4f7f1] font-semibold text-[#1e2319] outline-none border transition-all flex items-center justify-between cursor-pointer select-none ${
-          error
-            ? 'border-[#c5221f] bg-red-50/40 text-red-900'
-            : isOpen
-              ? 'border-[#326318] bg-white ring-2 ring-[#326318]/15 shadow-sm'
-              : 'border-transparent hover:border-[#c3d1b8] hover:bg-[#edf2e8]'
-        } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+        className={`w-full ${triggerSizing} font-semibold text-[#1e2319] outline-none border transition-all flex items-center justify-between cursor-pointer select-none ${surfaceClasses} ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
       >
-        <span className="truncate text-left">
-          {selectedOption ? selectedOption.label : placeholder}
+        <span className="flex min-w-0 items-center gap-2 text-left">
+          {selectedOption?.icon && <span className="shrink-0 text-[#326318]">{selectedOption.icon}</span>}
+          <span className="truncate">
+            {selectedOption ? selectedOption.label : placeholder}
+          </span>
         </span>
         <ChevronDown
           size={size === 'sm' ? 13 : 15}

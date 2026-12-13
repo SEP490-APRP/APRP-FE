@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  ArrowUpDown,
   RotateCcw,
   SlidersHorizontal,
   Sparkles,
   X,
 } from 'lucide-react'
 import freshFarmerBanner from '../assets/fresh-farmer-banner.jpg'
+import { CustomSelect } from '@/components/common/CustomSelect'
 import { Button } from '@/components/ui/Button'
 import { Drawer } from '@/components/ui/Drawer'
 import Pagination from '@/components/ui/Pagination'
@@ -488,23 +488,15 @@ export default function Fresh({ query, setQuery, onAdd, onInfo, cart }: FreshPro
                   >
                     Sắp xếp theo:
                   </label>
-                  <div className="relative">
-                    <select
+                  <div className="w-[175px]">
+                    <CustomSelect<SortId>
                       id="sort-select"
+                      ariaLabel="Sắp xếp theo"
+                      size="sm"
+                      variant="outline"
                       value={sort}
-                      onChange={(e) => setSort(e.target.value as SortId)}
-                      className="h-9 cursor-pointer appearance-none rounded-lg border border-line bg-white pl-3.5 pr-8 text-xs font-bold text-ink shadow-2xs hover:border-leaf-600 focus:border-leaf-600 focus:outline-none focus:ring-1 focus:ring-leaf-600"
-                    >
-                      {SORT_OPTIONS.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.label}
-                        </option>
-                      ))}
-                    </select>
-                    <ArrowUpDown
-                      size={13}
-                      className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted"
-                      aria-hidden
+                      onChange={setSort}
+                      options={SORT_OPTIONS.map((s) => ({ value: s.id, label: s.label }))}
                     />
                   </div>
                 </div>
