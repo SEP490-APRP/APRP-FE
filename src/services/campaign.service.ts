@@ -77,8 +77,11 @@ export const campaignService = {
     return unwrap<CampaignPage<PreOrderResponse>>(res)
   },
 
-  /** Báo hàng hư: số kg tự cân + ảnh cân / ảnh hàng (không cần hoàn hàng) */
-  async reportDamage(preOrderId: number, body: { claimedKg: number; photoUrls: string[]; reason?: string }): Promise<DamageClaim> {
+  /** Báo hàng hư: số kg tự cân + ảnh/video bằng chứng (không cần hoàn hàng) */
+  async reportDamage(
+    preOrderId: number,
+    body: { claimedKg: number; photoUrls: string[]; videoUrl?: string; reason?: string },
+  ): Promise<DamageClaim> {
     return normalizeDates(unwrap<DamageClaim>(await axiosInstance.post(`/pre-orders/${preOrderId}/damage-claims`, body)))
   },
 
@@ -369,6 +372,10 @@ export const adminHubService = {
   /** Hủy báo thiếu/hư (đưa đơn về bình thường để kiểm tra hoặc nhận đủ) */
   async clearIssue(hubId: number, preOrderId: number): Promise<PreOrderResponse> {
     return unwrap(await axiosInstance.put(`/admin/hubs/${hubId}/orders/${preOrderId}/clear-issue`))
+  },
+  /** Xác nhận đã nhận lại hàng hoàn từ shipper giao thất bại do hàng hỏng/có vấn đề (nhả COD, hoàn 100% cọc Buyer) */
+  async confirmFailedReturn(hubId: number, preOrderId: number): Promise<PreOrderResponse> {
+    return unwrap(await axiosInstance.put(`/admin/hubs/${hubId}/orders/${preOrderId}/confirm-return`))
   },
   /** Hàng chiến dịch ở một hub kèm mã QR thùng */
   async orders(hubId: number): Promise<PreOrderResponse[]> {

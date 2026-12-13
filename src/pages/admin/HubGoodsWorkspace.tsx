@@ -185,6 +185,14 @@ export default function HubGoodsWorkspace({
     },
     onError: (e) => fail(e, 'Không huỷ được báo thiếu / hư.'),
   })
+  const confirmReturn = useMutation({
+    mutationFn: (o: PreOrderResponse) => adminHubService.confirmFailedReturn(hub.hubId, o.preOrderId),
+    onSuccess: (_r, o) => {
+      refresh()
+      setMessage({ ok: true, text: `Đã nhận lại hàng hoàn đơn ${o.code}, nhả COD shipper và hoàn 100% cọc cho khách.` })
+    },
+    onError: (e) => fail(e, 'Không xác nhận được hàng hoàn về hub.'),
+  })
 
   const all = orders.data ?? []
   const of = (s: HubState) => all.filter((o) => hubStateOf(o) === s)
@@ -807,7 +815,7 @@ export default function HubGoodsWorkspace({
                             }}
                             className="inline-flex min-h-[38px] items-center justify-center rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 hover:bg-gray-50"
                           >
-                            Sửa
+                            Cập nhật số thiếu
                           </button>
                           <button
                             type="button"
@@ -842,6 +850,30 @@ export default function HubGoodsWorkspace({
                         </button>
                       </div>
                     ))}
+                  {o.status === 'FAILED' && o.returnToHubRequired && !o.returnedToHubAt && (
+                    <div className="flex flex-col gap-2 rounded-xl border border-rose-200 bg-rose-50/70 p-3">
+                      <p className="text-xs font-bold text-rose-900">
+                        Đơn giao thất bại do hàng hỏng/có vấn đề — đang chờ shipper hoàn hàng về Hub
+                        {o.failReason ? ` (${o.failReason})` : ''}.
+                      </p>
+                      <button
+                        type="button"
+                        disabled={confirmReturn.isPending}
+                        onClick={async () => {
+                          const agreed = await globalShowConfirm(
+                            `Xác nhận đã nhận lại hàng hoàn đơn ${o.code}?`,
+                            `Khi xác nhận, hệ thống sẽ nhả ký quỹ COD & trả cước cho shipper, đồng thời hoàn 100% tiền cọc về ví người mua (${o.recipientName}).`,
+                            { confirmText: 'Đã nhận hàng hoàn & hoàn cọc', warning: true },
+                          )
+                          if (agreed) confirmReturn.mutate(o)
+                        }}
+                        className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-rose-700 px-3 py-2 text-xs font-extrabold text-white hover:bg-rose-800 disabled:opacity-50"
+                      >
+                        {confirmReturn.isPending ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+                        <span>Xác nhận đã nhận lại hàng hoàn &amp; hoàn 100% cọc Buyer</span>
+                      </button>
+                    </div>
+                  )}
                 </li>
               )
             })}

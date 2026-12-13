@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Camera, Loader2, Scale, X, ShieldCheck, ImagePlus } from 'lucide-react'
+import { Camera, Loader2, Scale, X, ShieldCheck, ImagePlus, Video } from 'lucide-react'
 import Modal from '@/components/ui/Modal/Modal'
 import { campaignService, type PreOrderResponse } from '@/services/campaign.service'
 import { uploadService } from '@/services/upload.service'
@@ -15,18 +15,21 @@ const REASONS = ['Dập nát', 'Héo / úng', 'Thối, có mùi', 'Sai loại h�
 export function DamageClaimDialog({ p, onClose, onDone }: { p: PreOrderResponse; onClose: () => void; onDone: (msg: string) => void }) {
   const [kg, setKg] = useState('')
   const [photos, setPhotos] = useState<string[]>([])
+  const [videoUrl, setVideoUrl] = useState<string | null>(null)
+  const [uploadingVideo, setUploadingVideo] = useState(false)
   const [reasons, setReasons] = useState<string[]>([])
   const [note, setNote] = useState('')
   const [uploading, setUploading] = useState(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const videoRef = useRef<HTMLInputElement>(null)
 
   const kgNum = Number(kg)
   const maxKg = Number(p.totalKg ?? 0)
   const estimate = kgNum > 0 ? kgNum * Number(p.unitPrice ?? 0) : 0
   const kgError = kg !== '' && !(kgNum > 0) ? 'Nhập số kg lớn hơn 0' : kgNum > maxKg ? `Đơn chỉ có ${maxKg} kg` : null
-  const valid = kgNum > 0 && kgNum <= maxKg && photos.length > 0 && !uploading
+  const valid = kgNum > 0 && kgNum <= maxKg && photos.length > 0 && !uploading && !uploadingVideo
 
   const onFiles = async (files: FileList | null) => {
     if (!files?.length) return
@@ -47,14 +50,39 @@ export function DamageClaimDialog({ p, onClose, onDone }: { p: PreOrderResponse;
     }
   }
 
+  const onVideo = async (files: FileList | null) => {
+    const f = files?.[0]
+    if (!f) return
+    if (f.size > 50 * 1024 * 1024) {
+      setError('Video vượt quá 50MB, vui lòng chọn video ngắn hơn.')
+      return
+    }
+    setUploadingVideo(true)
+    setError(null)
+    try {
+      const url = (await uploadService.uploadMedia(f, 'campaign-damage')).result?.url
+      if (url) setVideoUrl(url)
+    } catch (e) {
+      setError(getErrorMessage(e, 'Không tải được video, thử lại nhé.'))
+    } finally {
+      setUploadingVideo(false)
+      if (videoRef.current) videoRef.current.value = ''
+    }
+  }
+
   const submit = async () => {
     if (!valid) return
     setSending(true)
     setError(null)
     try {
       const reason = [reasons.join(', '), note.trim()].filter(Boolean).join(' · ')
-      await campaignService.reportDamage(p.preOrderId, { claimedKg: kgNum, photoUrls: photos, reason: reason || undefined })
-      onDone(`Đã gửi báo hư ${kgNum} kg. CapNong sẽ xem ảnh và hoàn tiền vào ví của bạn.`)
+      await campaignService.reportDamage(p.preOrderId, {
+        claimedKg: kgNum,
+        photoUrls: photos,
+        videoUrl: videoUrl || undefined,
+        reason: reason || undefined,
+      })
+      onDone(`Đã gửi báo hư ${kgNum} kg. CapNong sẽ xem bằng chứng và hoàn tiền vào ví của bạn.`)
     } catch (e) {
       setError(getErrorMessage(e, 'Gửi báo hư không thành công.'))
     } finally {
@@ -110,6 +138,38 @@ export function DamageClaimDialog({ p, onClose, onDone }: { p: PreOrderResponse;
               </button>
             )}
             <input ref={fileRef} type="file" accept="image/*" capture="environment" multiple hidden onChange={(e) => onFiles(e.target.files)} />
+          </div>
+        </div>
+
+        <div>
+          <p className="flex items-center gap-1.5 font-bold text-ink">
+            <Video size={15} /> Video bằng chứng (tùy chọn, tối đa 50MB)
+          </p>
+          <div className="mt-2">
+            {videoUrl ? (
+              <div className="relative overflow-hidden rounded-xl border border-line bg-black">
+                <video src={videoUrl} controls className="max-h-48 w-full object-contain" />
+                <button
+                  type="button"
+                  aria-label="Bỏ video"
+                  onClick={() => setVideoUrl(null)}
+                  className="absolute right-2 top-2 rounded-full bg-black/70 p-1 text-white"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => videoRef.current?.click()}
+                disabled={uploadingVideo}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-neutral-300 px-3 py-3 text-xs font-semibold text-ink-muted hover:border-emerald-500 disabled:opacity-50"
+              >
+                {uploadingVideo ? <Loader2 size={16} className="animate-spin" /> : <Video size={16} />}
+                {uploadingVideo ? 'Đang tải video lên...' : 'Tải video mở thùng / cân hàng'}
+              </button>
+            )}
+            <input ref={videoRef} type="file" accept="video/*" hidden onChange={(e) => onVideo(e.target.files)} />
           </div>
         </div>
 

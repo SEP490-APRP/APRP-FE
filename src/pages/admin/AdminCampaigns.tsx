@@ -547,7 +547,11 @@ function CampaignDetail({
   const campaign = useQuery({ queryKey: keys.one(id), queryFn: () => adminCampaignService.get(id) })
   const regs = useQuery({ queryKey: keys.regs(id), queryFn: () => adminCampaignService.registrations(id) })
   const orders = useQuery({ queryKey: keys.orders(id), queryFn: () => adminCampaignService.preOrders(id) })
-  const claims = useQuery({ queryKey: damageClaimsKey(id), queryFn: () => adminCampaignService.damageClaims(id) })
+  const claims = useQuery({
+    queryKey: damageClaimsKey(id),
+    queryFn: () => adminCampaignService.damageClaims(id),
+    enabled: !isCampaignAdmin,
+  })
   // Cùng khoá với màn xe: chốt xong là thanh tiến trình đổi ngay
   const trips = useQuery({ queryKey: ['admin-campaigns', 'hub-trips', id], queryFn: () => adminHubTripService.list(id) })
   const managersQ = useQuery({
@@ -1171,7 +1175,15 @@ function CampaignDetail({
         {([
           ['farms', `Nhà vườn & nhận hàng (${regs.data?.length ?? 0})`, byCampaign[id]?.farms ?? 0],
           ['orders', `Đơn đặt trước (${orders.data?.length ?? 0})`, byCampaign[id]?.orders ?? 0],
-          ['claims', `Báo hư${claims.data?.some((x) => x.status === 'PENDING') ? ` (${claims.data.filter((x) => x.status === 'PENDING').length} chờ)` : ''}`, (unseenClaimsByCampaign[id] ?? 0) + (byCampaign[id]?.claims ?? 0)],
+          ...(!isCampaignAdmin
+            ? ([
+                [
+                  'claims',
+                  `Báo hư${claims.data?.some((x) => x.status === 'PENDING') ? ` (${claims.data.filter((x) => x.status === 'PENDING').length} chờ)` : ''}`,
+                  (unseenClaimsByCampaign[id] ?? 0) + (byCampaign[id]?.claims ?? 0),
+                ],
+              ] as const)
+            : ([] as const)),
           ['banner', `${isCampaignAdmin ? 'Thiết kế banner' : 'Banner trang chủ'}${c.bannerOnHome === false ? ' (tắt)' : ''}`, 0],
         ] as const).map(([k, label, unreadCount]) => (
           <button key={k} type="button" role="tab" aria-selected={activeTab === k}
@@ -1207,8 +1219,8 @@ function CampaignDetail({
         <CampaignBannerEditor key={c.campaignId} c={c} onNotice={(n) => { setNotice(n); refresh() }}
           readOnlyHomeToggle={isCampaignAdmin}
           guide={!isCampaignAdmin && bannerTip === 'toggle'} onGuideDone={() => setBannerTip(null)} />
-      ) : activeTab === 'claims' ? (
-        <CampaignDamageClaims campaignId={id} readOnly={isCampaignAdmin} onNotice={(n) => { setNotice(n); refresh() }} />
+      ) : activeTab === 'claims' && !isCampaignAdmin ? (
+        <CampaignDamageClaims campaignId={id} readOnly={false} onNotice={(n) => { setNotice(n); refresh() }} />
       ) : activeTab === 'farms' ? (
         <FarmTable c={c} rows={regs.data ?? []} loading={regs.isPending} onIntake={setIntakeFor} onChanged={refresh} onError={(t) => setNotice({ ok: false, text: t })} />
       ) : (
