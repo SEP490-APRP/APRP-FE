@@ -176,9 +176,6 @@ export function ProductImageGalleryModal({
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-xl font-black text-[#1c2216]">Thư Viện Ảnh Nông Sản</h3>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#326318]/10 text-[#326318] flex items-center gap-1">
-                <Sparkles size={11} /> AI Moderation
-              </span>
             </div>
             <p className="text-xs text-[#7e8779] truncate max-w-md">
               Sản phẩm: <span className="font-bold text-[#1c2216]">{productName}</span>

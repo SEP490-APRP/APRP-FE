@@ -783,9 +783,6 @@ export default function AddProduct({ onAddProduct, onClose, onInfo }: AddProduct
                   <label className="text-xs font-bold text-[#353d2f]">
                     Hình ảnh nông sản ({selectedImages.length}/{MAX_PRODUCT_IMAGES}) *
                   </label>
-                  <span className="text-[10px] text-[#326318] flex items-center gap-1 font-extrabold bg-[#eef6e8] px-2 py-0.5 rounded-full border border-[#cde2be]">
-                    <Sparkles size={11} /> AI Moderation
-                  </span>
                 </div>
 
                 <input

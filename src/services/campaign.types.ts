@@ -224,6 +224,7 @@ export interface DamageClaim {
   status: DamageClaimStatus
   claimedKg: number
   photoUrls: string[]
+  videoUrl?: string | null
   reason?: string | null
   approvedKg?: number | null
   refundAmount?: number | null
@@ -353,6 +354,9 @@ export interface PreOrderResponse {
   hubStage?: HubStage | null
   cancelReason?: string | null
   failReason?: string | null
+  returnToHubRequired?: boolean | null
+  returnedToHubAt?: string | null
+  returnedToHubBy?: string | null
   /** Số thùng ban đầu, chỉ có khi đơn bị giảm thùng do thiếu hàng */
   originalCrateQuantity?: number | null
   /** Tiền cọc đã hoàn do thiếu hàng */

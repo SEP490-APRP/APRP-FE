@@ -127,6 +127,12 @@ export function ClaimCard({
         ))}
       </div>
 
+      {c.videoUrl && (
+        <div className="overflow-hidden rounded-xl border border-gray-200 bg-black">
+          <video src={c.videoUrl} controls className="max-h-56 w-full object-contain" />
+        </div>
+      )}
+
       {c.status === 'PENDING' ? (
         readOnly ? (
           <p className="border-t border-gray-100 pt-3 text-xs font-medium text-amber-800">
