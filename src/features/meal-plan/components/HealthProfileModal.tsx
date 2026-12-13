@@ -19,6 +19,7 @@ import {
   useUpdateHealthProfile,
 } from '../hooks/useMealPlanQueries'
 import { useUiStore } from '@/stores/useUiStore'
+import { CustomSelect } from '@/components/common/CustomSelect'
 import { getErrorMessage } from '@/utils'
 import {
   DIET_PREFERENCE_OPTIONS,
@@ -570,14 +571,19 @@ export default function HealthProfileModal({ isOpen, onClose }: HealthProfileMod
               {/* Tự nhập thêm thủ công */}
               <div className="rounded-xl border border-line bg-white p-3">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <select
-                    value={customType}
-                    onChange={(e: any) => setCustomType(e.target.value)}
-                    className="rounded-lg border border-line-strong bg-paper px-2.5 py-1.5 text-xs font-semibold text-ink"
-                  >
-                    <option value="condition">Tình trạng sức khỏe</option>
-                    <option value="allergy">Dị ứng</option>
-                  </select>
+                  <div className="w-full sm:w-44 shrink-0">
+                    <CustomSelect<'condition' | 'allergy'>
+                      ariaLabel="Loại thông tin sức khỏe"
+                      size="sm"
+                      variant="outline"
+                      value={customType}
+                      onChange={setCustomType}
+                      options={[
+                        { value: 'condition', label: 'Tình trạng sức khỏe' },
+                        { value: 'allergy', label: 'Dị ứng' },
+                      ]}
+                    />
+                  </div>
                   <input
                     type="text"
                     value={customInput}

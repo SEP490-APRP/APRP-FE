@@ -1,5 +1,6 @@
 import React from 'react'
 import { Search, X, ArrowUpDown, Image as ImageIcon } from 'lucide-react'
+import { CustomSelect } from '@/components/common/CustomSelect'
 import type { FilterType, SortType } from '../review.constants'
 
 interface ReviewFilterToolbarProps {
@@ -56,16 +57,21 @@ export function ReviewFilterToolbar({
             <ArrowUpDown size={11} />
             Sắp xếp:
           </span>
-          <select
-            value={sortBy}
-            onChange={(e) => onSortChange(e.target.value as SortType)}
-            className="text-xs font-semibold text-[#1c2216] bg-[#f9faf7] border border-[#e2e8dc] rounded-lg px-2 py-1 focus:outline-none focus:border-[#326318] cursor-pointer"
-          >
-            <option value="NEWEST">Mới nhất</option>
-            <option value="OLDEST">Cũ nhất</option>
-            <option value="RATING_DESC">Sao cao nhất</option>
-            <option value="RATING_ASC">Sao thấp nhất</option>
-          </select>
+          <div className="w-[140px]">
+            <CustomSelect<SortType>
+              ariaLabel="Sắp xếp đánh giá"
+              size="sm"
+              variant="outline"
+              value={sortBy}
+              onChange={onSortChange}
+              options={[
+                { value: 'NEWEST', label: 'Mới nhất' },
+                { value: 'OLDEST', label: 'Cũ nhất' },
+                { value: 'RATING_DESC', label: 'Sao cao nhất' },
+                { value: 'RATING_ASC', label: 'Sao thấp nhất' },
+              ]}
+            />
+          </div>
         </div>
       </div>
 

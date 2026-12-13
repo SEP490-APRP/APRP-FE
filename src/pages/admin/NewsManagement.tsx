@@ -33,6 +33,8 @@ import { BlogCategory, BlogCategoryLabel } from '@/types'
 import MyCKEditor from '@/components/common/MyCKEditor'
 import { RichTextContent } from '@/components/common/RichTextEditor/RichTextContent'
 import Pagination, { PageInfo } from '@/components/ui/Pagination'
+import { CustomSelect } from '@/components/common/CustomSelect'
+import RowActionMenu from './RowActionMenu'
 import { globalShowAlert, globalShowConfirm } from '@/components/common/Popup'
 
 const DEFAULT_THUMBNAIL = 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&q=80&w=300'
@@ -363,31 +365,35 @@ const NewsManagement: React.FC = () => {
                 <label className="block text-xs font-bold text-gray-700 mb-1.5">
                   Danh mục bài viết
                 </label>
-                <select
+                <CustomSelect<BlogCategory>
+                  ariaLabel="Danh mục bài viết"
+                  variant="outline"
                   value={category}
-                  onChange={(e) => setCategory(e.target.value as BlogCategory)}
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-700 outline-none cursor-pointer focus:ring-2 focus:ring-[#15803d]/20 transition-all"
-                >
-                  <option value={BlogCategory.NHA_NONG}>Chuyện nhà nông</option>
-                  <option value={BlogCategory.SUC_KHOE}>Sức khỏe dinh dưỡng</option>
-                  <option value={BlogCategory.CAM_NANG}>Cẩm nang bảo quản</option>
-                  <option value={BlogCategory.XU_HUONG}>Xu hướng nông sản</option>
-                </select>
+                  onChange={setCategory}
+                  options={[
+                    { value: BlogCategory.NHA_NONG, label: 'Chuyện nhà nông' },
+                    { value: BlogCategory.SUC_KHOE, label: 'Sức khỏe dinh dưỡng' },
+                    { value: BlogCategory.CAM_NANG, label: 'Cẩm nang bảo quản' },
+                    { value: BlogCategory.XU_HUONG, label: 'Xu hướng nông sản' },
+                  ]}
+                />
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1.5">
                   Trạng thái đăng
                 </label>
-                <select
+                <CustomSelect
+                  ariaLabel="Trạng thái đăng"
+                  variant="outline"
                   value={status}
-                  onChange={(e) => setStatus(e.target.value)}
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-700 outline-none cursor-pointer focus:ring-2 focus:ring-[#15803d]/20 transition-all"
-                >
-                  <option value="PUBLISHED">Xuất bản ngay (ĐÃ ĐĂNG)</option>
-                  <option value="DRAFT">Lưu nháp (BẢN NHÁP)</option>
-                  <option value="HIDDEN">Tạm ẩn</option>
-                </select>
+                  onChange={(val) => setStatus(String(val))}
+                  options={[
+                    { value: 'PUBLISHED', label: 'Xuất bản ngay (ĐÃ ĐĂNG)' },
+                    { value: 'DRAFT', label: 'Lưu nháp (BẢN NHÁP)' },
+                    { value: 'HIDDEN', label: 'Tạm ẩn' },
+                  ]}
+                />
               </div>
 
               <div>
@@ -618,29 +624,37 @@ const NewsManagement: React.FC = () => {
             </div>
 
             {/* Dropdown Danh mục */}
-            <select
-              value={selectedFilterCategory}
-              onChange={(e) => setSelectedFilterCategory(e.target.value)}
-              className="px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-700 outline-none cursor-pointer hover:bg-gray-100 transition-colors"
-            >
-              <option>Tất cả danh mục</option>
-              <option value={BlogCategory.NHA_NONG}>Chuyện nhà nông</option>
-              <option value={BlogCategory.SUC_KHOE}>Sức khỏe dinh dưỡng</option>
-              <option value={BlogCategory.CAM_NANG}>Cẩm nang bảo quản</option>
-              <option value={BlogCategory.XU_HUONG}>Xu hướng nông sản</option>
-            </select>
+            <div className="w-[185px] shrink-0">
+              <CustomSelect
+                ariaLabel="Lọc theo danh mục bài viết"
+                variant="outline"
+                value={selectedFilterCategory}
+                onChange={(val) => setSelectedFilterCategory(String(val))}
+                options={[
+                  { value: 'Tất cả danh mục', label: 'Tất cả danh mục' },
+                  { value: BlogCategory.NHA_NONG, label: 'Chuyện nhà nông' },
+                  { value: BlogCategory.SUC_KHOE, label: 'Sức khỏe dinh dưỡng' },
+                  { value: BlogCategory.CAM_NANG, label: 'Cẩm nang bảo quản' },
+                  { value: BlogCategory.XU_HUONG, label: 'Xu hướng nông sản' },
+                ]}
+              />
+            </div>
 
             {/* Dropdown Trạng thái */}
-            <select
-              value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value)}
-              className="px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-700 outline-none cursor-pointer hover:bg-gray-100 transition-colors"
-            >
-              <option value="Tất cả trạng thái">Tất cả trạng thái</option>
-              <option value="PUBLISHED">Đã đăng</option>
-              <option value="DRAFT">Bản nháp</option>
-              <option value="HIDDEN">Đã ẩn</option>
-            </select>
+            <div className="w-[165px] shrink-0">
+              <CustomSelect
+                ariaLabel="Lọc theo trạng thái bài viết"
+                variant="outline"
+                value={selectedStatus}
+                onChange={(val) => setSelectedStatus(String(val))}
+                options={[
+                  { value: 'Tất cả trạng thái', label: 'Tất cả trạng thái' },
+                  { value: 'PUBLISHED', label: 'Đã đăng' },
+                  { value: 'DRAFT', label: 'Bản nháp' },
+                  { value: 'HIDDEN', label: 'Đã ẩn' },
+                ]}
+              />
+            </div>
           </div>
 
           <div className="flex items-center gap-2 self-end md:self-auto">
@@ -728,13 +742,20 @@ const NewsManagement: React.FC = () => {
                             />
                           </div>
                           <div className="min-w-0">
-                            <p
-                              className="text-xs font-bold text-gray-900 line-clamp-1 hover:text-[#15803d] transition-colors cursor-pointer"
-                              title={art.title}
-                              onClick={() => handleViewBlog(art)}
-                            >
-                              {art.title}
-                            </p>
+                            <div className="flex items-center gap-1.5">
+                              {isPinned && (
+                                <span title="Bài viết đã ghim" className="inline-flex shrink-0 text-amber-600">
+                                  <Pin className="size-3" />
+                                </span>
+                              )}
+                              <p
+                                className="text-xs font-bold text-gray-900 line-clamp-1 hover:text-[#15803d] transition-colors cursor-pointer"
+                                title={art.title}
+                                onClick={() => handleViewBlog(art)}
+                              >
+                                {art.title}
+                              </p>
+                            </div>
                             <p className="text-[11px] text-gray-400 font-medium mt-0.5">
                               NGÀY ĐĂNG: {formatDateTime(art.createAt || art.createdAt)}
                             </p>
@@ -793,49 +814,35 @@ const NewsManagement: React.FC = () => {
                         </span>
                       </td>
 
-                      {/* Thao tác: Sửa, Xem, Ghim, Xóa */}
+                      {/* Thao tác: menu 3 chấm */}
                       <td className="px-6 py-4 text-center whitespace-nowrap">
-                        <div className="inline-flex items-center gap-2">
-                          {/* Sửa */}
-                          <button
-                            title="Chỉnh sửa bài viết"
-                            onClick={() => handleEditBlog(art)}
-                            className="size-8 rounded-lg bg-blue-50/60 hover:bg-blue-100 text-blue-600 border border-blue-200/80 flex items-center justify-center transition-all cursor-pointer shadow-2xs"
-                          >
-                            <Edit3 className="size-3.5" />
-                          </button>
-
-                          {/* Xem */}
-                          <button
-                            title="Xem chi tiết bài viết"
-                            onClick={() => handleViewBlog(art)}
-                            className="size-8 rounded-lg bg-emerald-50/60 hover:bg-emerald-100 text-emerald-600 border border-emerald-200/80 flex items-center justify-center transition-all cursor-pointer shadow-2xs"
-                          >
-                            <Eye className="size-3.5" />
-                          </button>
-
-                          {/* Ghim */}
-                          <button
-                            title={isPinned ? 'Bỏ ghim' : 'Ghim bài viết'}
-                            onClick={() => handleTogglePin(blogId)}
-                            className={`size-8 rounded-lg border flex items-center justify-center transition-all cursor-pointer shadow-2xs ${
-                              isPinned
-                                ? 'bg-amber-100 text-amber-700 border-amber-300'
-                                : 'bg-amber-50/60 hover:bg-amber-100 text-amber-600 border-amber-200/80'
-                            }`}
-                          >
-                            <Pin className="size-3.5" />
-                          </button>
-
-                          {/* Xóa */}
-                          <button
-                            title="Xóa bài viết"
-                            onClick={() => handleDeleteBlog(blogId)}
-                            className="size-8 rounded-lg bg-rose-50/60 hover:bg-rose-100 text-rose-600 border border-rose-200/80 flex items-center justify-center transition-all cursor-pointer shadow-2xs"
-                          >
-                            <Trash2 className="size-3.5" />
-                          </button>
-                        </div>
+                        <RowActionMenu
+                          ariaLabel={`Thao tác bài viết ${art.title}`}
+                          items={[
+                            {
+                              label: 'Xem chi tiết bài viết',
+                              icon: <Eye className="size-3.5" />,
+                              onClick: () => handleViewBlog(art),
+                            },
+                            {
+                              label: 'Chỉnh sửa bài viết',
+                              icon: <Edit3 className="size-3.5" />,
+                              onClick: () => handleEditBlog(art),
+                            },
+                            {
+                              label: isPinned ? 'Bỏ ghim bài viết' : 'Ghim bài viết',
+                              icon: <Pin className="size-3.5" />,
+                              onClick: () => handleTogglePin(blogId),
+                            },
+                            {
+                              label: 'Xóa bài viết',
+                              icon: <Trash2 className="size-3.5" />,
+                              tone: 'danger',
+                              dividerBefore: true,
+                              onClick: () => handleDeleteBlog(blogId),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   )

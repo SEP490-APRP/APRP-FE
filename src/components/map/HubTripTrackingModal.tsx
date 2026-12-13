@@ -16,6 +16,7 @@ import {
   ZoomIn,
 } from 'lucide-react'
 import { ImagePreviewModal, type PreviewImageData } from '@/components/common/ImagePreviewModal'
+import { CustomSelect } from '@/components/common/CustomSelect'
 import { Client } from '@stomp/stompjs'
 import SockJS from 'sockjs-client'
 import L from 'leaflet'
@@ -1118,21 +1119,22 @@ export const HubTripTrackingModal: React.FC<HubTripTrackingModalProps> = ({
                       {simPlaying ? 'Dừng chạy thử' : 'Chạy thử Demo GPS'}
                     </button>
                     {waypoints.length > 0 && (
-                      <select
-                        aria-label="Chọn chặng Demo GPS"
-                        value={simLegIdx}
-                        onChange={(e) => {
-                          setSimPlaying(false)
-                          setSimLegIdx(Number(e.target.value))
-                        }}
-                        className="rounded-lg border border-[#e5e2da] bg-white px-2 py-1 text-[11px] font-bold text-[#1c2216]"
-                      >
-                        {waypoints.map((wp, idx) => (
-                          <option key={wp.label + idx} value={idx}>
-                            Chặng tới: {wp.kind === 'site' ? 'Điểm tập kết' : wp.label}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="min-w-[190px]">
+                        <CustomSelect<number>
+                          ariaLabel="Chọn chặng Demo GPS"
+                          size="sm"
+                          variant="outline"
+                          value={simLegIdx}
+                          onChange={(idx) => {
+                            setSimPlaying(false)
+                            setSimLegIdx(idx)
+                          }}
+                          options={waypoints.map((wp, idx) => ({
+                            value: idx,
+                            label: `Chặng tới: ${wp.kind === 'site' ? 'Điểm tập kết' : wp.label}`,
+                          }))}
+                        />
+                      </div>
                     )}
                     {gpsNotice && <span className="text-[11px] font-semibold text-rose-600">{gpsNotice}</span>}
                   </div>

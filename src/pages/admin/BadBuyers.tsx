@@ -24,6 +24,7 @@ import type { UserResponse } from '@/services'
 import { userService } from '@/services'
 import { useFetchUser, useSetUserActive, useUsersByRole } from '@/features/user'
 import Pagination, { PageInfo } from '@/components/ui/Pagination'
+import { CustomSelect } from '@/components/common/CustomSelect'
 import { globalShowAlert, globalShowConfirm } from '@/components/common/Popup'
 import { getErrorMessage, ENV } from '@/utils'
 
@@ -266,16 +267,21 @@ const BadBuyers: React.FC = () => {
               </div>
 
               {/* Lọc theo mức độ rủi ro */}
-              <select
-                value={riskFilter}
-                onChange={(e) => setRiskFilter(e.target.value as any)}
-                className="px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-600 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/20 hover:bg-gray-100 transition-colors"
-              >
-                <option value="ALL">Tất cả mức độ</option>
-                <option value="WARNING">Cảnh báo (1-2 lần)</option>
-                <option value="COD_BLOCKED">Tước COD (≥3 lần)</option>
-                <option value="LOCKED">Đã tạm khóa</option>
-              </select>
+              <div className="w-[185px] shrink-0">
+                <CustomSelect
+                  ariaLabel="Lọc theo mức độ rủi ro"
+                  size="sm"
+                  variant="outline"
+                  value={riskFilter}
+                  onChange={(val) => setRiskFilter(val as any)}
+                  options={[
+                    { value: 'ALL', label: 'Tất cả mức độ' },
+                    { value: 'WARNING', label: 'Cảnh báo (1-2 lần)' },
+                    { value: 'COD_BLOCKED', label: 'Tước COD (≥3 lần)' },
+                    { value: 'LOCKED', label: 'Đã tạm khóa' },
+                  ]}
+                />
+              </div>
             </div>
           </div>
 

@@ -46,6 +46,7 @@ import { authService, uploadService, type UserResponse } from '@/services'
 import { useAuth } from '@/stores'
 import { validate, STORAGE_KEYS, API_BASE_URL } from '@/utils'
 import { AuthInput, AuthAddressInput } from '@/components/ui/Input'
+import { CustomSelect } from '@/components/common/CustomSelect'
 
 interface AuthPageProps {
   initialMode?: 'login' | 'register' | 'kyc_pending'
@@ -92,6 +93,9 @@ export default function AuthPage({
     shopBankName,
     shopBankAccount,
     shopBankHolder,
+    dietPreference,
+    shipperVehicle,
+    licenseClass,
   } = useWatch({ control: registerForm.control })
   const [isCustomRegion, setIsCustomRegion] = useState(false)
   const [customRegionText, setCustomRegionText] = useState('')
@@ -968,10 +972,12 @@ export default function AuthPage({
                         placeholder="Địa chỉ vườn / Kho *"
                         accentColor="brown"
                       />
-                      <select
+                      <CustomSelect
+                        ariaLabel="Khu vực / vùng trồng"
+                        variant="outline"
                         value={isCustomRegion ? 'Khác' : shopRegion || 'Đà Lạt & Lâm Đồng'}
-                        onChange={(e) => {
-                          const val = e.target.value
+                        onChange={(v) => {
+                          const val = String(v)
                           if (val === 'Khác') {
                             setIsCustomRegion(true)
                             registerForm.setValue('shopRegion', customRegionText || '', { shouldValidate: true })
@@ -980,14 +986,14 @@ export default function AuthPage({
                             registerForm.setValue('shopRegion', val, { shouldValidate: true })
                           }
                         }}
-                        className="w-full px-3 py-2.5 rounded-2xl bg-[#f8faf6] border border-[#cfd6c7] hover:border-[#b2bca9] focus:border-[#8a4e1d] focus:ring-2 focus:ring-[#8a4e1d]/15 focus:bg-white text-xs font-semibold text-[#1e2319] outline-none transition-all"
-                      >
-                        <option value="Đà Lạt & Lâm Đồng">Đà Lạt &amp; Lâm Đồng</option>
-                        <option value="Miền Tây Nam Bộ">Miền Tây Nam Bộ</option>
-                        <option value="Tây Nguyên">Tây Nguyên</option>
-                        <option value="TP. Hồ Chí Minh">TP. Hồ Chí Minh</option>
-                        <option value="Khác">Khác</option>
-                      </select>
+                        options={[
+                          { value: 'Đà Lạt & Lâm Đồng', label: 'Đà Lạt & Lâm Đồng' },
+                          { value: 'Miền Tây Nam Bộ', label: 'Miền Tây Nam Bộ' },
+                          { value: 'Tây Nguyên', label: 'Tây Nguyên' },
+                          { value: 'TP. Hồ Chí Minh', label: 'TP. Hồ Chí Minh' },
+                          { value: 'Khác', label: 'Khác' },
+                        ]}
+                      />
                     </div>
 
                     {isCustomRegion && (
@@ -1012,10 +1018,13 @@ export default function AuthPage({
                       <label className="block text-[10px] font-bold text-[#697263]">
                         Phương thức canh tác chính:
                       </label>
-                      <select
+                      <CustomSelect
+                        ariaLabel="Phương thức canh tác chính"
+                        size="sm"
+                        variant="outline"
                         value={isCustomFarming ? 'Khác' : shopFarmingType || 'Hữu cơ Organic'}
-                        onChange={(e) => {
-                          const val = e.target.value
+                        onChange={(v) => {
+                          const val = String(v)
                           if (val === 'Khác') {
                             setIsCustomFarming(true)
                             registerForm.setValue('shopFarmingType', customFarmingText || '', { shouldValidate: true })
@@ -1024,18 +1033,14 @@ export default function AuthPage({
                             registerForm.setValue('shopFarmingType', val, { shouldValidate: true })
                           }
                         }}
-                        className="w-full px-3 py-2 rounded-xl bg-white border border-[#cfd6c7] text-xs font-bold text-[#1e2319] outline-none"
-                      >
-                        <option value="Hữu cơ Organic">
-                          Hữu cơ Organic (Không phân thuốc hóa học)
-                        </option>
-                        <option value="VietGAP">Tiêu chuẩn VietGAP / GlobalGAP</option>
-                        <option value="Vườn tự nhiên">
-                          Thu hoạch tự nhiên (Rau củ xấu mã lành tính)
-                        </option>
-                        <option value="Thủy canh">Thủy canh công nghệ cao</option>
-                        <option value="Khác">Khác</option>
-                      </select>
+                        options={[
+                          { value: 'Hữu cơ Organic', label: 'Hữu cơ Organic (Không phân thuốc hóa học)' },
+                          { value: 'VietGAP', label: 'Tiêu chuẩn VietGAP / GlobalGAP' },
+                          { value: 'Vườn tự nhiên', label: 'Thu hoạch tự nhiên (Rau củ xấu mã lành tính)' },
+                          { value: 'Thủy canh', label: 'Thủy canh công nghệ cao' },
+                          { value: 'Khác', label: 'Khác' },
+                        ]}
+                      />
                       {isCustomFarming && (
                         <div className="animate-in fade-in slide-in-from-top-1 duration-150">
                           <AuthInput
@@ -1245,14 +1250,20 @@ export default function AuthPage({
                           <label className="block text-[11px] font-bold text-[#44503e] mb-1">
                             🥗 Nhu cầu / Phong cách dinh dưỡng:
                           </label>
-                          <select
-                            {...registerForm.register('dietPreference')}
-                            className="w-full px-3 py-2 rounded-xl bg-white border border-[#cfd6c7] focus:border-[#326318] text-xs font-semibold text-[#1e2319] outline-none cursor-pointer"
-                          >
-                            <option value="NON_VEGETARIAN">Đa dạng (Ăn uống thông thường)</option>
-                            <option value="VEGETARIAN">Ăn chay (Không thịt cá)</option>
-                            <option value="VEGAN">Thuần chay hoàn toàn (Plant-based)</option>
-                          </select>
+                          <CustomSelect
+                            ariaLabel="Nhu cầu và phong cách dinh dưỡng"
+                            size="sm"
+                            variant="outline"
+                            value={dietPreference || 'NON_VEGETARIAN'}
+                            onChange={(val) =>
+                              registerForm.setValue('dietPreference', String(val), { shouldValidate: true })
+                            }
+                            options={[
+                              { value: 'NON_VEGETARIAN', label: 'Đa dạng (Ăn uống thông thường)' },
+                              { value: 'VEGETARIAN', label: 'Ăn chay (Không thịt cá)' },
+                              { value: 'VEGAN', label: 'Thuần chay hoàn toàn (Plant-based)' },
+                            ]}
+                          />
                         </div>
                       </>
                     )}
@@ -1288,27 +1299,37 @@ export default function AuthPage({
                           </p>
 
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            <select
-                              {...registerForm.register('shipperVehicle')}
-                              className="w-full px-3 py-2 rounded-xl bg-white border border-[#b2d5e0] focus:border-[#2d6f78] text-xs text-[#1e2319] outline-none cursor-pointer"
-                            >
-                              <option value="MOTORBIKE">Xe máy (Có thùng bảo ôn)</option>
-                              <option value="VAN">Xe ba gác / bán tải (~500 kg)</option>
-                              <option value="TRUCK_1T">Xe tải 1 tấn</option>
-                              <option value="TRUCK_2T">Xe tải 2 tấn</option>
-                              <option value="TRUCK_5T">Xe tải 5 tấn</option>
-                            </select>
+                            <CustomSelect
+                              ariaLabel="Loại phương tiện vận chuyển"
+                              size="sm"
+                              variant="outline"
+                              value={shipperVehicle || 'MOTORBIKE'}
+                              onChange={(val) =>
+                                registerForm.setValue('shipperVehicle', String(val), { shouldValidate: true })
+                              }
+                              options={[
+                                { value: 'MOTORBIKE', label: 'Xe máy (Có thùng bảo ôn)' },
+                                { value: 'VAN', label: 'Xe ba gác / bán tải (~500 kg)' },
+                                { value: 'TRUCK_1T', label: 'Xe tải 1 tấn' },
+                                { value: 'TRUCK_2T', label: 'Xe tải 2 tấn' },
+                                { value: 'TRUCK_5T', label: 'Xe tải 5 tấn' },
+                              ]}
+                            />
 
-                            <select
-                              aria-label="Hạng giấy phép lái xe"
-                              {...registerForm.register('licenseClass')}
-                              className="w-full px-3 py-2 rounded-xl bg-white border border-[#b2d5e0] focus:border-[#2d6f78] text-xs text-[#1e2319] outline-none cursor-pointer"
-                            >
-                              <option value="">Hạng giấy phép lái xe *</option>
-                              {ruleOf(registerForm.watch('shipperVehicle')).licenses.map((l) => (
-                                <option key={l} value={l}>Hạng {l}</option>
-                              ))}
-                            </select>
+                            <CustomSelect
+                              ariaLabel="Hạng giấy phép lái xe"
+                              size="sm"
+                              variant="outline"
+                              placeholder="Hạng giấy phép lái xe *"
+                              value={licenseClass || ''}
+                              onChange={(val) =>
+                                registerForm.setValue('licenseClass', String(val), { shouldValidate: true })
+                              }
+                              options={ruleOf(shipperVehicle).licenses.map((l) => ({
+                                value: l,
+                                label: `Hạng ${l}`,
+                              }))}
+                            />
 
                             <AuthInput
                               type="text"

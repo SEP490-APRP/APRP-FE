@@ -27,6 +27,7 @@ import {
   WalletTransactionList,
 } from '@/features/wallet'
 import { ShopPageHeader, useShopProfile } from '@/features/shop'
+import { CustomSelect } from '@/components/common/CustomSelect'
 import { VN_BANKS, formatVnd } from '@/services/wallet.service'
 
 interface WalletProps {
@@ -244,18 +245,18 @@ export default function Wallet({ onOpenWithdraw }: WalletProps) {
 
           {addingBank ? (
             <div className="space-y-2 bg-[#f8faf5] rounded-2xl p-3 border border-[#e3e8dd]">
-              <select
+              <CustomSelect
+                ariaLabel="Chọn ngân hàng"
+                size="sm"
+                variant="outline"
+                placeholder="-- Chọn ngân hàng --"
                 value={newBankName}
-                onChange={(e) => setNewBankName(e.target.value)}
-                className="w-full rounded-xl border border-[#d6dcce] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1c2216] outline-none focus:ring-2 focus:ring-[#2b5619]/30"
-              >
-                <option value="">-- Chọn ngân hàng --</option>
-                {VN_BANKS.map((b) => (
-                  <option key={b.code} value={b.name}>
-                    {b.name} ({b.code})
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setNewBankName(String(val))}
+                options={VN_BANKS.map((b) => ({
+                  value: b.name,
+                  label: `${b.name} (${b.code})`,
+                }))}
+              />
               <input
                 inputMode="numeric"
                 value={newBankNumber}
