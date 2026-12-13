@@ -241,9 +241,7 @@ export default function AuthPage({
             ? 'Chủ gian hàng nông sản'
             : mappedRole === 'admin'
               ? 'Quản trị viên hệ thống'
-              : mappedRole === 'shipper'
-                ? 'Đối tác giao vận'
-                : 'Thành viên CapNong',
+              : 'Thành viên CapNong',
       }
 
     // 4. Lưu vào Zustand Auth Store
@@ -267,9 +265,7 @@ export default function AuthPage({
         ? 'Đăng nhập Gian Hàng thành công! Đang chuyển đến bảng quản lý...'
         : mappedRole === 'admin'
           ? 'Đăng nhập Quản Trị Viên thành công! Đang chuyển đến Admin Portal...'
-          : mappedRole === 'shipper'
-            ? 'Đăng nhập Tài Xế thành công! Đang chuyển đến Cổng Giao Hàng...'
-            : 'Đăng nhập thành công! Đang chuyển hướng...',
+          : 'Đăng nhập thành công! Đang chuyển hướng...',
     )
 
     if (onLoginSuccess) {
@@ -277,7 +273,6 @@ export default function AuthPage({
     } else {
       if (mappedRole === 'admin') navigate('/admin', { replace: true })
       else if (mappedRole === 'shop') navigate('/shop', { replace: true })
-      else if (mappedRole === 'shipper') navigate('/shipper', { replace: true })
       else navigate('/', { replace: true })
     }
   }
