@@ -13,12 +13,14 @@ interface TopupDialogProps {
   suggestedAmount?: number
   /** Trang PayOS quay về sau khi trả tiền. Mặc định: tab ví của shipper */
   returnPath?: string
+  /** Mô tả hướng dẫn hiển thị trong modal */
+  description?: string
 }
 
 const QUICK_AMOUNTS = [100_000, 200_000, 500_000, 1_000_000]
 
-/** Nạp tiền vào ví qua PayOS (Shipper cần số dư để ký quỹ đơn COD) */
-export function TopupDialog({ open, onClose, suggestedAmount, returnPath = '/shipper?tab=wallet' }: TopupDialogProps) {
+/** Nạp tiền vào ví qua PayOS */
+export function TopupDialog({ open, onClose, suggestedAmount, returnPath = '/shipper?tab=wallet', description }: TopupDialogProps) {
   const mutation = useCreateTopup()
   const [amountText, setAmountText] = useState('')
   const [touched, setTouched] = useState(false)
@@ -58,8 +60,8 @@ export function TopupDialog({ open, onClose, suggestedAmount, returnPath = '/shi
     <Modal title="Nạp tiền vào ví" onClose={onClose}>
       <div className="space-y-4">
         <p className="text-sm text-ink-muted">
-          Thanh toán qua PayOS (chuyển khoản / QR). Tiền vào ví ngay khi thanh toán xong. Đơn COD cần số dư khả dụng ít nhất
-          bằng số tiền thu của khách.
+          {description ??
+            'Thanh toán qua PayOS (chuyển khoản / QR). Tiền vào ví ngay khi thanh toán xong. Đơn COD cần số dư khả dụng ít nhất bằng số tiền thu của khách.'}
         </p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {QUICK_AMOUNTS.map((v) => (
