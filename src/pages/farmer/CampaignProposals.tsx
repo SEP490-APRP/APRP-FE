@@ -6,6 +6,7 @@ import {
   CalendarRange,
   CheckCircle2,
   Clock,
+  FileSignature,
   GitCompare,
   ImagePlus,
   Loader2,
@@ -42,6 +43,8 @@ import { formatKg, formatVnd } from '@/features/campaign/utils'
 import { getErrorMessage } from '@/utils'
 import logoIcon from '@/assets/logo-icon.png'
 import { ProposalAdjustmentModal } from './ProposalAdjustmentModal'
+import { SupplyPolicyModal } from '@/features/campaign/components/SupplyPolicyModal'
+import { SignaturePad } from '@/components/common/SignaturePad'
 
 // Độ bền tính từ ngày kết thúc (chốt) chiến dịch
 const SHELF: { id: ShelfLifeTier; label: string; max: number }[] = [
@@ -159,6 +162,8 @@ export default function CampaignProposals({ onInfo, initialEditing }: { onInfo?:
   const [pinning, setPinning] = useState(false)
   const [proposalFilter, setProposalFilter] = useState<ProposalFilterKey>('ALL')
   const [viewingAdjustment, setViewingAdjustment] = useState<CampaignProposal | null>(null)
+  const [policyModal, setPolicyModal] = useState<'view' | 'accept' | null>(null)
+  const [policyAccepted, setPolicyAccepted] = useState(false)
   const refresh = () => {
     qc.invalidateQueries({ queryKey: keys.mine })
     qc.invalidateQueries({ queryKey: keys.invites })
@@ -203,15 +208,31 @@ export default function CampaignProposals({ onInfo, initialEditing }: { onInfo?:
             <li>Khi chiến dịch đăng lời kêu gọi, mọi shop đăng ký số kg như bình thường. Shop khởi xướng không có ưu đãi riêng.</li>
           </ol>
         </div>
-        <button
-          type="button"
-          disabled={!!open}
-          title={open ? 'Mỗi shop chỉ có 1 đơn đề xuất đang mở' : undefined}
-          onClick={() => { setEditErrors(undefined); setEditing('new') }}
-          className="mt-4 inline-flex shrink-0 items-center gap-2 rounded-full bg-[#326318] px-5 py-2.5 text-sm font-bold text-white shadow hover:bg-[#254d12] disabled:cursor-not-allowed disabled:opacity-50 sm:mt-0"
-        >
-          <Pencil size={15} /> Tạo đề xuất
-        </button>
+        <div className="mt-4 flex flex-wrap items-center gap-2 sm:mt-0 sm:shrink-0">
+          <button
+            type="button"
+            onClick={() => setPolicyModal('view')}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#c8dac0] bg-white px-4 py-2.5 text-sm font-bold text-[#326318] transition hover:bg-[#eef5e9]"
+          >
+            <ShieldCheck size={15} /> Chính sách hàng hóa
+          </button>
+          <button
+            type="button"
+            disabled={!!open}
+            title={open ? 'Mỗi shop chỉ có 1 đơn đề xuất đang mở' : undefined}
+            onClick={() => {
+              if (!policyAccepted) {
+                setPolicyModal('accept')
+                return
+              }
+              setEditErrors(undefined)
+              setEditing('new')
+            }}
+            className="inline-flex items-center gap-2 rounded-full bg-[#326318] px-5 py-2.5 text-sm font-bold text-white shadow hover:bg-[#254d12] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Pencil size={15} /> Tạo đề xuất
+          </button>
+        </div>
       </div>
 
       {!profile.isLoading && !hasPin && (
@@ -326,6 +347,18 @@ export default function CampaignProposals({ onInfo, initialEditing }: { onInfo?:
       {inviting && <NearbyDialog p={inviting} onClose={() => setInviting(null)} onInvited={(n) => { refresh(); onInfo?.(`Đã gửi lời mời tới ${n} shop.`) }}
         onSubmitted={() => { setInviting(null); refresh(); onInfo?.('Đã gửi đề xuất. CapNong sẽ xem xét và phản hồi.') }} />}
       {pinning && <PinDialog onClose={() => setPinning(false)} onSaved={() => { setPinning(false); onInfo?.('Đã ghim vị trí vườn.') }} />}
+      {policyModal && (
+        <SupplyPolicyModal
+          requireAccept={policyModal === 'accept'}
+          onClose={() => setPolicyModal(null)}
+          onAccept={() => {
+            setPolicyAccepted(true)
+            setPolicyModal(null)
+            setEditErrors(undefined)
+            setEditing('new')
+          }}
+        />
+      )}
       {viewingAdjustment && (
         <ProposalAdjustmentModal
           proposal={viewingAdjustment}
@@ -738,6 +771,9 @@ function ProposalForm({ p, initialErrors, onClose, onSaved }: {
     lng: p?.siteLongitude ?? undefined,
   })
   const [uploading, setUploading] = useState(false)
+  const [step, setStep] = useState<'form' | 'contract'>('form')
+  const [shopSignature, setShopSignature] = useState<string | null>(p?.shopSignature ?? null)
+  const [contractAgreed, setContractAgreed] = useState<boolean>(!!p?.shopSignature)
   const fileRef = useRef<HTMLInputElement>(null)
   useEscape(onClose)
   const set = (k: keyof typeof f) => (v: string) => setF((s) => ({ ...s, [k]: v }))
@@ -761,6 +797,7 @@ function ProposalForm({ p, initialErrors, onClose, onSaved }: {
         siteAddress: site.address.trim(),
         siteLatitude: site.lat ?? null,
         siteLongitude: site.lng ?? null,
+        shopSignature,
       }
       return p ? campaignProposalService.update(p.proposalId, body) : campaignProposalService.create(body)
     },
@@ -809,8 +846,105 @@ function ProposalForm({ p, initialErrors, onClose, onSaved }: {
     }
   }
 
+  const estKg = Number(f.estimatedKg || 0)
+  const estPrice = Number(f.desired || 0)
+  const estNetVnd = Math.round(estKg * estPrice * 0.7)
+  const shelfLabelText = SHELF.find((s) => s.id === f.shelf)?.label ?? '3 – 4 ngày'
+
   return (
-    <Dialog title={p ? `Sửa đề xuất ${p.code}` : 'Đề xuất mở chiến dịch giải cứu'} onClose={onClose}>
+    <Dialog
+      title={
+        step === 'contract'
+          ? 'Hợp đồng cam kết cung ứng & Tiêu chuẩn chất lượng'
+          : p
+            ? `Sửa đề xuất ${p.code}`
+            : 'Đề xuất mở chiến dịch giải cứu'
+      }
+      onClose={onClose}
+    >
+      {step === 'contract' ? (
+        <div className="space-y-4 overflow-y-auto p-5 text-xs text-[#2c3428]">
+          <div className="rounded-2xl border border-[#e4ede0] bg-[#f6faf2] p-4">
+            <p className="flex items-center gap-1.5 text-sm font-black text-[#326318]">
+              <FileSignature size={16} /> BIÊN BẢN CAM KẾT CUNG ỨNG NÔNG SẢN (BÊN B)
+            </p>
+            <p className="mt-1 text-[11.5px] text-[#5d6657]">
+              Vui lòng đọc kỹ thông tin lô hàng và các điều kiện chất lượng đầu vào trước khi ký điện tử và mời các shop lân cận.
+            </p>
+          </div>
+
+          <div className="grid gap-3 rounded-2xl border border-[#e4ede0] bg-[#fbfdf9] p-4 sm:grid-cols-2">
+            <div>
+              <p className="font-bold text-[#326318]">THÔNG TIN LÔ HÀNG ĐỀ XUẤT</p>
+              <p className="mt-1">Nông sản: <b>{f.productName.trim() || '—'}</b></p>
+              <p>Sản lượng dự kiến: <b>{estKg > 0 ? formatKg(estKg) : '—'}</b></p>
+              <p>Thu hoạch: <b>{fmtRange(f.harvestFrom, f.harvestTo)}</b></p>
+              <p>Bảo quản: <b>{shelfLabelText}</b></p>
+            </div>
+            <div>
+              <p className="font-bold text-[#326318]">ĐIỂM TẬP KẾT & TÀI CHÍNH</p>
+              <p className="mt-1">Điểm tập kết: <b>{site.name || '—'}</b></p>
+              <p className="line-clamp-2">Địa chỉ: {site.address || '—'}</p>
+              <p>Giá mong muốn: <b>{estPrice > 0 ? `${formatVnd(estPrice)}/kg` : '—'}</b></p>
+              <p>Ước tính thực nhận (70%): <b className="text-[#326318]">{estNetVnd > 0 ? formatVnd(estNetVnd) : 'Theo giá chốt'}</b></p>
+            </div>
+          </div>
+
+          <div className="space-y-2 rounded-2xl border border-[#e4ede0] bg-white p-4 leading-relaxed">
+            <p className="text-xs font-black text-[#1c2216]">Điều kiện kiểm tra chất lượng đầu vào & Nghiệm thu:</p>
+            <ul className="list-disc space-y-1.5 pl-4 text-[11.5px] text-[#4c5746]">
+              <li><b>Nguồn gốc & An toàn:</b> Giao đúng chủng loại và vườn đã đăng ký; đảm bảo hết thời gian cách ly phân bón, thuốc BVTV; không lẫn đất đá, tạp chất hay mùi hóa chất.</li>
+              <li><b>Độ chín & Bảo quản:</b> Đạt độ chín thương mại phù hợp với gói bảo quản (<b>{shelfLabelText}</b>) để chịu được trung chuyển ra Hub và giao tới khách; không giao hàng quá non hoặc chín nhũn, héo úa.</li>
+              <li><b>Cảm quan & Dung sai dập nát:</b> Tuyệt đối không lẫn hàng dập nát chảy nước, thối nhũn, nấm mốc hoặc sâu đục. Khuyết tật nhẹ ngoài vỏ không quá <b>3%–5%</b> trọng lượng lô.</li>
+              <li><b>Đóng gói & Thanh toán:</b> Đóng sọt nhựa/thùng thoáng khí, không chất đè gây dập. Tại điểm tập kết, CapNong cân thực tế và tách phần hư hỏng; chỉ thanh toán trên sản lượng đạt chuẩn (tối đa theo phân bổ) × giá chốt × 70%.</li>
+            </ul>
+          </div>
+
+          <div className="rounded-2xl border border-[#e4ede0] bg-[#fbfdf9] p-4">
+            <SignaturePad
+              label="Chữ ký điện tử Bên B (Nhà vườn khởi xướng)"
+              hint="Ký tay vào khung dưới đây để xác nhận cam kết hợp đồng"
+              value={shopSignature}
+              onChange={setShopSignature}
+              height={120}
+            />
+          </div>
+
+          <label className="flex cursor-pointer items-start gap-2 text-xs font-semibold text-[#1c2216]">
+            <input
+              type="checkbox"
+              checked={contractAgreed}
+              onChange={(e) => setContractAgreed(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-[#326318]"
+            />
+            <span>Tôi đã đọc toàn bộ hợp đồng, đồng ý với điều kiện kiểm tra chất lượng đầu vào và ký điện tử xác nhận.</span>
+          </label>
+
+          {save.isError && (
+            <p className="text-xs font-semibold text-[#b3261e]">{getErrorMessage(save.error, 'Chưa lưu được đề xuất.')}</p>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => setStep('form')}
+              disabled={save.isPending}
+              className="rounded-full border border-gray-200 bg-white px-4 py-2.5 text-xs font-bold text-gray-700 hover:bg-gray-50"
+            >
+              Quay lại sửa thông tin
+            </button>
+            <button
+              type="button"
+              disabled={!shopSignature || !contractAgreed || save.isPending}
+              onClick={() => save.mutate()}
+              className="inline-flex items-center gap-2 rounded-full bg-[#326318] px-5 py-2.5 text-sm font-bold text-white shadow hover:bg-[#254d12] disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              {save.isPending ? <Loader2 size={15} className="animate-spin" /> : <FileSignature size={15} />}
+              {p ? 'Ký hợp đồng & Lưu thay đổi' : 'Ký hợp đồng & Qua bước rủ shop'}
+            </button>
+          </div>
+        </div>
+      ) : (
       <form
         className="grid gap-4 overflow-y-auto p-5 sm:grid-cols-2"
         onSubmit={(e) => {
@@ -821,7 +955,7 @@ function ProposalForm({ p, initialErrors, onClose, onSaved }: {
             requestAnimationFrame(() => e.currentTarget.querySelector('[data-field-error]')?.scrollIntoView({ block: 'center', behavior: 'smooth' }))
             return
           }
-          save.mutate()
+          setStep('contract')
         }}
       >
         <p className="rounded-2xl bg-[#f6faf2] px-4 py-3 text-xs text-[#2b5619] sm:col-span-2">
@@ -912,9 +1046,10 @@ function ProposalForm({ p, initialErrors, onClose, onSaved }: {
           </p>
         )}
         <button type="submit" disabled={save.isPending || uploading} className="inline-flex items-center justify-center gap-2 rounded-full bg-[#326318] px-4 py-3 text-sm font-bold text-white disabled:opacity-50 sm:col-span-2">
-          {save.isPending && <Loader2 size={16} className="animate-spin" />} {p ? 'Lưu thay đổi' : 'Lưu và qua bước rủ shop'}
+          <FileSignature size={16} /> Tiếp tục: Xem & Ký hợp đồng
         </button>
       </form>
+      )}
     </Dialog>
   )
 }

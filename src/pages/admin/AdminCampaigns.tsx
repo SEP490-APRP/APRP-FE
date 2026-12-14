@@ -4,6 +4,8 @@ import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { HubTripTrackingModal } from '@/components/map/HubTripTrackingModal'
 import Pagination from '@/components/ui/Pagination'
+import { getDefaultAdminSignature } from '@/utils/adminSignature'
+import { openFarmContractPdf } from '@/utils/farmContractPdf'
 import {
   AlertTriangle,
   ArrowLeft,
@@ -1339,7 +1341,7 @@ function FarmTable({
   const [viewing, setViewing] = useState<FarmRegistrationResponse | null>(null)
   const review = useMutation({
     mutationFn: ({ r, ok }: { r: FarmRegistrationResponse; ok: boolean }) =>
-      ok ? adminCampaignService.approve(r.registrationId)
+      ok ? adminCampaignService.approve(r.registrationId, undefined, getDefaultAdminSignature())
         : adminCampaignService.reject(r.registrationId, 'Không phù hợp chiến dịch'),
     onSuccess: onChanged,
     onError: (e) => onError(getErrorMessage(e, 'Không duyệt được đăng ký.')),
@@ -1370,8 +1372,8 @@ function FarmTable({
                 </p>
                 <span className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-[#326318]"><Eye size={12} /> Xem đơn & ảnh lô hàng</span>
               </div>
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${r.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-800' : r.status === 'REJECTED' ? 'bg-red-100 text-red-700' : r.status === 'CANCELLED' ? 'bg-gray-100 text-gray-600' : 'bg-amber-100 text-amber-800'}`}>
-                {r.status === 'APPROVED' ? 'Đã duyệt' : r.status === 'REJECTED' ? 'Từ chối' : r.status === 'CANCELLED' ? 'Huỷ theo chiến dịch' : 'Chờ duyệt'}
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${r.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-800' : r.status === 'AWAITING_SIGNATURE' ? 'bg-sky-100 text-sky-800' : r.status === 'REJECTED' ? 'bg-red-100 text-red-700' : r.status === 'CANCELLED' ? 'bg-gray-100 text-gray-600' : 'bg-amber-100 text-amber-800'}`}>
+                {r.status === 'APPROVED' ? 'Đã duyệt' : r.status === 'AWAITING_SIGNATURE' ? 'Chờ Shop ký HĐ' : r.status === 'REJECTED' ? 'Từ chối' : r.status === 'CANCELLED' ? 'Huỷ theo chiến dịch' : 'Chờ duyệt'}
               </span>
             </button>
 
@@ -1401,6 +1403,21 @@ function FarmTable({
             {r.status === 'APPROVED' && c.status === 'FULFILLING' && !r.paidOutAt && Number(r.allocatedVolumeKg ?? 0) > 0 && (
               <button type="button" onClick={() => onIntake(r)} className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-sm font-bold sm:min-h-0 sm:w-fit ${intaken ? 'border border-gray-200 text-gray-700 hover:border-[#326318]' : 'bg-[#326318] text-white hover:bg-[#254d12]'}`}>
                 <Scale size={16} /> {intaken ? 'Sửa số cân' : 'Cân nhận hàng'}
+              </button>
+            )}
+            {(r.status === 'APPROVED' || r.status === 'PENDING' || r.status === 'AWAITING_SIGNATURE') && (
+              <button
+                type="button"
+                onClick={() => void openFarmContractPdf({
+                  ...r,
+                  campaignTitle: r.campaignTitle || c.title,
+                  collectionSiteName: r.collectionSiteName ?? c.collectionSiteName,
+                  collectionSiteAddress: r.collectionSiteAddress ?? c.collectionSiteAddress,
+                  deliveryDate: r.deliveryDate ?? c.startDate ?? c.deliveryDate,
+                })}
+                className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-bold text-gray-700 transition hover:border-[#326318] hover:bg-[#f7faf4] hover:text-[#326318] sm:min-h-0 sm:w-fit"
+              >
+                <FileText size={14} /> {r.status === 'PENDING' ? 'Xem cam kết PDF' : 'Xem hợp đồng PDF'}
               </button>
             )}
             {r.paidOutAt && <p className="text-xs font-bold text-[#326318]">Đã chi trả {formatVnd(r.payoutAmount)}</p>}
@@ -1980,6 +1997,7 @@ function CreateDialog({ onClose, onCreated, prefill, editing }: { onClose: () =>
     }
   }
   const [note, setNote] = useState('')
+  const adminSignature = useMemo(() => (prefill ? getDefaultAdminSignature() : ''), [prefill])
   const [publishNow, setPublishNow] = useState(true)
   const [formError, setFormError] = useState<string | null>(null)
   useEscape(onClose)
@@ -2008,7 +2026,7 @@ function CreateDialog({ onClose, onCreated, prefill, editing }: { onClose: () =>
       const res = editing
         ? await adminCampaignService.update(editing.campaignId, body)
         : prefill
-          ? await campaignProposalService.approve(prefill.proposalIds, body, note.trim() || undefined)
+          ? await campaignProposalService.approve(prefill.proposalIds, body, note.trim() || undefined, adminSignature || undefined)
           : await adminCampaignService.create(body)
       if (publishNow && !editing?.callPostedAt && res?.campaignId) {
         await adminCampaignService.action(res.campaignId, 'call')
@@ -2252,15 +2270,26 @@ function CreateDialog({ onClose, onCreated, prefill, editing }: { onClose: () =>
             </label>
           </fieldset>
           {prefill && (
-            <label htmlFor="cd-note" className="flex flex-col gap-1.5 text-sm font-bold text-gray-700 sm:col-span-2">
-              Ghi chú gửi shop đề xuất (không bắt buộc)
-              <input id="cd-note" value={note} onChange={(e) => setNote(e.target.value)} className="rounded-xl border border-gray-200 px-3 py-2 text-sm font-normal" />
-            </label>
+            <>
+              <label htmlFor="cd-note" className="flex flex-col gap-1.5 text-sm font-bold text-gray-700 sm:col-span-2">
+                Ghi chú gửi shop đề xuất (không bắt buộc)
+                <input id="cd-note" value={note} onChange={(e) => setNote(e.target.value)} className="rounded-xl border border-gray-200 px-3 py-2 text-sm font-normal" />
+              </label>
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#e4ede0] bg-[#fbfdf9] px-4 py-2.5 sm:col-span-2">
+                <div>
+                  <p className="text-xs font-bold text-[#1c2216]">Chữ ký & con dấu Bên A (CapNong)</p>
+                  <p className="text-[11px] text-[#5d6657]">Hệ thống tự động đính kèm mẫu chữ ký điện tử CapNong khi duyệt gửi về Shop.</p>
+                </div>
+                {adminSignature && (
+                  <img src={adminSignature} alt="Chữ ký mẫu CapNong" className="h-12 w-auto shrink-0 rounded-lg border border-gray-200 bg-white px-1.5 py-0.5 object-contain" />
+                )}
+              </div>
+            </>
           )}
           {formError && <p className="text-sm font-semibold text-red-600 sm:col-span-2">{formError}</p>}
           {create.isError && <p className="text-sm font-semibold text-red-600 sm:col-span-2">{getErrorMessage(create.error, editing ? 'Không lưu được thay đổi.' : 'Không tạo được chiến dịch.')}</p>}
           <button type="submit" disabled={create.isPending} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#326318] px-4 py-3 text-sm font-bold text-white disabled:opacity-50 sm:col-span-2">
-            {create.isPending ? <Loader2 size={16} className="animate-spin" /> : editing ? <Check size={16} /> : <Plus size={16} />} {editing ? 'Lưu thay đổi' : prefill ? 'Duyệt & tạo chiến dịch' : 'Tạo chiến dịch'}
+            {create.isPending ? <Loader2 size={16} className="animate-spin" /> : editing ? <Check size={16} /> : <Plus size={16} />} {editing ? 'Lưu thay đổi' : prefill ? 'Duyệt & ký hợp đồng gửi Shop' : 'Tạo chiến dịch'}
           </button>
         </form>
       </div>
@@ -2274,6 +2303,7 @@ function CreateDialog({ onClose, onCreated, prefill, editing }: { onClose: () =>
 const SHELF_LABEL: Record<string, string> = { DAYS_2_3: '2 – 3 ngày sau chốt', DAYS_3_4: '3 – 4 ngày sau chốt', DAYS_5_6: '5 – 6 ngày sau chốt' }
 const REG_STATUS: Record<string, { label: string; tone: string }> = {
   PENDING: { label: 'Chờ duyệt', tone: 'bg-amber-100 text-amber-800' },
+  AWAITING_SIGNATURE: { label: 'Chờ Shop ký HĐ', tone: 'bg-sky-100 text-sky-800' },
   APPROVED: { label: 'Đã duyệt', tone: 'bg-emerald-100 text-emerald-800' },
   REJECTED: { label: 'Từ chối', tone: 'bg-red-100 text-red-700' },
   CANCELLED: { label: 'Huỷ theo chiến dịch', tone: 'bg-gray-100 text-gray-600' },

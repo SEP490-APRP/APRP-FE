@@ -83,8 +83,8 @@ export const campaignProposalService = {
     return unwrap(await axiosInstance.get(`${ADMIN}/${id}`))
   },
   /** Duyệt 1 đơn hoặc gộp nhiều đơn gần nhau thành 1 chiến dịch nháp */
-  async approve(proposalIds: number[], campaign: CampaignUpsertRequest, note?: string): Promise<CampaignResponse> {
-    return unwrap(await axiosInstance.post(`${ADMIN}/approve`, { proposalIds, campaign, note }))
+  async approve(proposalIds: number[], campaign: CampaignUpsertRequest, note?: string, adminSignature?: string): Promise<CampaignResponse> {
+    return unwrap(await axiosInstance.post(`${ADMIN}/approve`, { proposalIds, campaign, note, adminSignature }))
   },
   async requestChanges(id: number, note: string): Promise<CampaignProposal> {
     return unwrap(await axiosInstance.post(`${ADMIN}/${id}/request-changes`, { note }))
