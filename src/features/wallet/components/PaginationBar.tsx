@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { CustomSelect } from '@/components/common/CustomSelect'
 
 interface PaginationBarProps {
   /** Trang hiện tại (0-based) */
@@ -60,20 +61,19 @@ export function PaginationBar({
         </span>
 
         {onPageSizeChange && totalItems > 0 && (
-          <label className="inline-flex items-center gap-1.5">
+          <div className="inline-flex items-center gap-1.5">
             <span className="text-gray-400">Mỗi trang:</span>
-            <select
-              value={pageSize}
-              onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              className="rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs font-semibold text-gray-700 outline-none focus:border-[#326318] cursor-pointer"
-            >
-              {pageSizeOptions.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt}
-                </option>
-              ))}
-            </select>
-          </label>
+            <div className="w-[70px]">
+              <CustomSelect<number>
+                ariaLabel="Số bản ghi mỗi trang"
+                size="sm"
+                variant="outline"
+                value={pageSize}
+                onChange={onPageSizeChange}
+                options={pageSizeOptions.map((opt) => ({ value: opt, label: String(opt) }))}
+              />
+            </div>
+          </div>
         )}
       </div>
 

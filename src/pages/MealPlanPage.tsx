@@ -12,12 +12,12 @@ import {
   Trash2,
   RefreshCw,
   ChefHat,
-  ChevronDown,
   AlertTriangle,
   Store,
   ArrowLeftRight,
   ShieldAlert,
 } from 'lucide-react'
+import { CustomSelect } from '@/components/common/CustomSelect'
 import {
   useMyPlans,
   useMealPlanDetail,
@@ -434,21 +434,16 @@ export default function MealPlanPage() {
             <div className="flex flex-col gap-4 border-b border-line pb-4 sm:flex-row sm:items-center sm:justify-between">
               {/* Switcher danh sách Plans (Việt hóa trạng thái) */}
               <div className="flex flex-wrap items-center gap-3">
-                <div className="relative">
-                  <select
-                    value={selectedPlanId || ''}
-                    onChange={(e) => setSelectedPlanId(Number(e.target.value))}
-                    className="appearance-none rounded-xl border border-line-strong bg-paper py-2.5 pl-4 pr-10 text-sm font-bold text-ink transition hover:border-leaf-600 focus:border-leaf-600 focus:outline-hidden"
-                  >
-                    {plansPage.content.map((p) => (
-                      <option key={p.planId} value={p.planId}>
-                        {p.planName} ({p.numberOfDays} ngày · {PLAN_STATUS_LABELS[p.status] || p.status})
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown
-                    size={16}
-                    className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-muted"
+                <div className="min-w-[260px] max-w-full">
+                  <CustomSelect<number | string>
+                    ariaLabel="Chọn kế hoạch ăn uống"
+                    variant="outline"
+                    value={selectedPlanId ?? ''}
+                    onChange={(val) => setSelectedPlanId(Number(val))}
+                    options={plansPage.content.map((p) => ({
+                      value: p.planId,
+                      label: `${p.planName} (${p.numberOfDays} ngày · ${PLAN_STATUS_LABELS[p.status] || p.status})`,
+                    }))}
                   />
                 </div>
 

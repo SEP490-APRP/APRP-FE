@@ -27,6 +27,7 @@ import {
   List,
   Search,
 } from 'lucide-react'
+import { CustomSelect } from '@/components/common/CustomSelect'
 import {
   voucherService,
   type VoucherResponse,
@@ -1137,29 +1138,31 @@ export default function VoucherManagement() {
                   <label className="block text-xs font-bold text-gray-700 mb-1">
                     Loại giảm giá
                   </label>
-                  <select
+                  <CustomSelect<VoucherType>
+                    ariaLabel="Loại giảm giá"
+                    variant="outline"
                     value={voucherType}
-                    onChange={(e) => {
-                      setVoucherType(e.target.value as VoucherType)
-                    }}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#15803d]"
-                  >
-                    <option value="FIXED_AMOUNT">Số tiền cố định (VNĐ)</option>
-                    <option value="PERCENTAGE">Phần trăm (%)</option>
-                  </select>
+                    onChange={setVoucherType}
+                    options={[
+                      { value: 'FIXED_AMOUNT', label: 'Số tiền cố định (VNĐ)' },
+                      { value: 'PERCENTAGE', label: 'Phần trăm (%)' },
+                    ]}
+                  />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">
                     Mục tiêu áp dụng
                   </label>
-                  <select
+                  <CustomSelect<VoucherTarget>
+                    ariaLabel="Mục tiêu áp dụng"
+                    variant="outline"
                     value={voucherTarget}
-                    onChange={(e) => setVoucherTarget(e.target.value as VoucherTarget)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#15803d]"
-                  >
-                    <option value="ORDER">Toàn bộ đơn hàng (ORDER)</option>
-                    <option value="SHIPPING">Phí vận chuyển (SHIPPING)</option>
-                  </select>
+                    onChange={setVoucherTarget}
+                    options={[
+                      { value: 'ORDER', label: 'Toàn bộ đơn hàng (ORDER)' },
+                      { value: 'SHIPPING', label: 'Phí vận chuyển (SHIPPING)' },
+                    ]}
+                  />
                 </div>
               </div>
 

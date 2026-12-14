@@ -25,6 +25,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react'
+import { CustomSelect } from '@/components/common/CustomSelect'
 import {
   campaignProposalService,
   uploadService,
@@ -865,9 +866,15 @@ function ProposalForm({ p, initialErrors, onClose, onSaved }: {
         </Field>
         <Field label="Độ bền sau khi kết thúc chiến dịch" error={errorOf('shelfLifeTier')}
           hint={freshUntil ? `Hàng còn tươi tới khoảng ${freshUntil}` : undefined}>
-          <select value={f.shelf} onChange={(e) => set('shelf')(e.target.value)} className={inputCls}>
-            {SHELF.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-          </select>
+          <CustomSelect
+            ariaLabel="Độ bền sau khi kết thúc chiến dịch"
+            size="sm"
+            variant="outline"
+            error={Boolean(errorOf('shelfLifeTier'))}
+            value={f.shelf}
+            onChange={(val) => set('shelf')(String(val))}
+            options={SHELF.map((s) => ({ value: s.id, label: s.label }))}
+          />
         </Field>
         <Field label="Thu hoạch từ ngày" error={errorOf('harvestFrom')}>
           <input type="date" min={minHarvest} value={f.harvestFrom} onChange={(e) => set('harvestFrom')(e.target.value)} className={inputCls} />
@@ -1066,10 +1073,17 @@ function CategoryPicker({ list, loading, failed, value, onChange, error }: {
       error={stale ? 'Danh mục đã chọn trước đây không còn, hãy chọn lại' : error}
       hint={empty ? (failed ? 'Chưa tải được danh mục, thử mở lại form.' : 'Hệ thống chưa có danh mục nào, admin cần thêm danh mục trước.') : undefined}
     >
-      <select value={stale ? '' : value} onChange={(e) => onChange(e.target.value)} disabled={loading || empty} className={inputCls}>
-        <option value="">{loading ? 'Đang tải danh mục…' : 'Chọn danh mục'}</option>
-        {(list ?? []).map((c) => <option key={c.categoryId} value={c.categoryId}>{c.name}</option>)}
-      </select>
+      <CustomSelect
+        ariaLabel="Danh mục"
+        size="sm"
+        variant="outline"
+        error={Boolean(stale || error)}
+        disabled={loading || empty}
+        placeholder={loading ? 'Đang tải danh mục…' : 'Chọn danh mục'}
+        value={stale ? '' : value}
+        onChange={(val) => onChange(String(val))}
+        options={(list ?? []).map((c) => ({ value: String(c.categoryId), label: c.name }))}
+      />
     </Field>
   )
 }

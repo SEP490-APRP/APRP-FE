@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { formatVnd, parseBackendDate } from '@/services/wallet.service'
 import type { OverviewPeriod, PlatformOverviewPartner, PlatformOverviewResponse } from '@/services/wallet.types'
+import { CustomSelect } from '@/components/common/CustomSelect'
 import { PaginationBar } from './PaginationBar'
 
 export const OVERVIEW_PERIODS: { key: OverviewPeriod; label: string }[] = [
@@ -372,19 +373,24 @@ export function AdminWalletOverview({ data: o, period, isLoading }: AdminWalletO
             </div>
           </div>
 
-          <label className="inline-flex items-center gap-2 text-xs text-gray-500">
+          <div className="inline-flex items-center gap-2 text-xs text-gray-500">
             <span>Sắp xếp:</span>
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as PartnerSort)}
-              className="rounded-xl border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-700 outline-none focus:border-[#326318] cursor-pointer"
-            >
-              <option value="HELD_DESC">Đang tạm giữ cao nhất</option>
-              <option value="BALANCE_DESC">Số dư rút được cao nhất</option>
-              <option value="ORDERS_DESC">Nhiều đơn chờ hoàn tất</option>
-              <option value="COD_DESC">COD chưa nộp cao nhất</option>
-            </select>
-          </label>
+            <div className="w-[210px]">
+              <CustomSelect<PartnerSort>
+                ariaLabel="Sắp xếp đối tác"
+                size="sm"
+                variant="outline"
+                value={sortBy}
+                onChange={setSortBy}
+                options={[
+                  { value: 'HELD_DESC', label: 'Đang tạm giữ cao nhất' },
+                  { value: 'BALANCE_DESC', label: 'Số dư rút được cao nhất' },
+                  { value: 'ORDERS_DESC', label: 'Nhiều đơn chờ hoàn tất' },
+                  { value: 'COD_DESC', label: 'COD chưa nộp cao nhất' },
+                ]}
+              />
+            </div>
+          </div>
         </div>
 
         <div className="overflow-x-auto">
