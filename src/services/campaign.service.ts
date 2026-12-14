@@ -377,6 +377,10 @@ export const adminHubService = {
   async confirmFailedReturn(hubId: number, preOrderId: number): Promise<PreOrderResponse> {
     return unwrap(await axiosInstance.put(`/admin/hubs/${hubId}/orders/${preOrderId}/confirm-return`))
   },
+  /** Từ chối xác nhận hàng hoàn (yêu cầu shipper kiểm tra/bàn giao lại) */
+  async rejectFailedReturn(hubId: number, preOrderId: number, note?: string): Promise<PreOrderResponse> {
+    return unwrap(await axiosInstance.put(`/admin/hubs/${hubId}/orders/${preOrderId}/reject-return`, { note }))
+  },
   /** Hàng chiến dịch ở một hub kèm mã QR thùng */
   async orders(hubId: number): Promise<PreOrderResponse[]> {
     return unwrap(await axiosInstance.get(`/admin/hubs/${hubId}/orders`))

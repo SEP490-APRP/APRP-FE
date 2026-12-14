@@ -217,6 +217,8 @@ export interface DamageClaim {
   preOrderCode: string
   campaignId: number
   campaignTitle?: string | null
+  hubId?: number | null
+  hubName?: string | null
   buyerName?: string | null
   buyerPhone?: string | null
   orderKg: number
@@ -355,6 +357,8 @@ export interface PreOrderResponse {
   cancelReason?: string | null
   failReason?: string | null
   returnToHubRequired?: boolean | null
+  returnHandedOverAt?: string | null
+  returnRejectedNote?: string | null
   returnedToHubAt?: string | null
   returnedToHubBy?: string | null
   /** Số thùng ban đầu, chỉ có khi đơn bị giảm thùng do thiếu hàng */
