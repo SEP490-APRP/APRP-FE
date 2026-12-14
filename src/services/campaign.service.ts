@@ -126,6 +126,11 @@ export const campaignService = {
     const res = await axiosInstance.get('/shop/campaigns/my')
     return unwrap<FarmRegistrationResponse[]>(res)
   },
+
+  async signRegistrationContract(registrationId: number, signature: string): Promise<FarmRegistrationResponse> {
+    const res = await axiosInstance.put(`/shop/campaigns/registrations/${registrationId}/sign`, { signature })
+    return unwrap<FarmRegistrationResponse>(res)
+  },
 }
 
 /** Admin vận hành chiến dịch: /admin/campaigns/* (chỉ ROLE_ADMIN) */
@@ -193,8 +198,8 @@ export const adminCampaignService = {
   async rejectDamage(claimId: number, note: string): Promise<DamageClaim> {
     return normalizeDates(unwrap<DamageClaim>(await axiosInstance.post(`/admin/campaigns/damage-claims/${claimId}/reject`, { note })))
   },
-  async approve(registrationId: number, note?: string): Promise<FarmRegistrationResponse> {
-    return unwrap(await axiosInstance.post(`/admin/campaigns/registrations/${registrationId}/approve`, { note }))
+  async approve(registrationId: number, note?: string, adminSignature?: string): Promise<FarmRegistrationResponse> {
+    return unwrap(await axiosInstance.post(`/admin/campaigns/registrations/${registrationId}/approve`, { note, adminSignature }))
   },
   async reject(registrationId: number, note?: string): Promise<FarmRegistrationResponse> {
     return unwrap(await axiosInstance.post(`/admin/campaigns/registrations/${registrationId}/reject`, { note }))

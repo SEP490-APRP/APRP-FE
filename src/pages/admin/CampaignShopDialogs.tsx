@@ -24,6 +24,7 @@ import { getErrorMessage } from '@/utils'
 const RADII = [5, 10, 20, 30, 50]
 const REG_LABEL: Record<FarmRegistrationStatus, { label: string; tone: string }> = {
   PENDING: { label: 'Chờ duyệt', tone: 'bg-amber-100 text-amber-800' },
+  AWAITING_SIGNATURE: { label: 'Chờ Shop ký HĐ', tone: 'bg-sky-100 text-sky-800' },
   APPROVED: { label: 'Đã duyệt', tone: 'bg-emerald-100 text-emerald-800' },
   REJECTED: { label: 'Đã từ chối', tone: 'bg-gray-100 text-gray-600' },
   CANCELLED: { label: 'Đã huỷ', tone: 'bg-gray-100 text-gray-600' },
