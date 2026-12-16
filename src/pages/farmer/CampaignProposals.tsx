@@ -66,7 +66,7 @@ const RADII = [5, 10, 20, 30, 50]
 const MIN_LEAD_DAYS = 3
 
 const STATUS: Record<CampaignProposal['status'], { label: string; tone: string }> = {
-  DRAFT: { label: 'Nháp · đang rủ shop', tone: 'bg-[#f4f7f1] text-[#326318]' },
+  DRAFT: { label: 'Nháp', tone: 'bg-[#f4f7f1] text-[#326318]' },
   SUBMITTED: { label: 'Đã gửi · chờ CapNong duyệt', tone: 'bg-amber-100 text-amber-800' },
   NEEDS_CHANGES: { label: 'Cần bổ sung', tone: 'bg-orange-100 text-orange-800' },
   APPROVED: { label: 'Đã duyệt thành chiến dịch', tone: 'bg-emerald-100 text-emerald-800' },
@@ -76,7 +76,8 @@ const STATUS: Record<CampaignProposal['status'], { label: string; tone: string }
 
 const PROPOSAL_FILTERS = [
   { id: 'ALL', label: 'Tất cả' },
-  { id: 'OPEN', label: 'Chờ duyệt ' },
+  { id: 'DRAFT', label: 'Nháp' },
+  { id: 'OPEN', label: 'Chờ duyệt' },
   { id: 'APPROVED', label: 'Đã duyệt' },
   { id: 'REJECTED', label: 'Bị từ chối' },
   { id: 'WITHDRAWN', label: 'Đã rút' },
@@ -178,7 +179,8 @@ export default function CampaignProposals({ onInfo, initialEditing }: { onInfo?:
     const list = mine.data ?? []
     return {
       ALL: list.length,
-      OPEN: list.filter((p) => ['DRAFT', 'SUBMITTED', 'NEEDS_CHANGES'].includes(p.status)).length,
+      DRAFT: list.filter((p) => p.status === 'DRAFT').length,
+      OPEN: list.filter((p) => ['SUBMITTED', 'NEEDS_CHANGES'].includes(p.status)).length,
       APPROVED: list.filter((p) => p.status === 'APPROVED').length,
       REJECTED: list.filter((p) => p.status === 'REJECTED').length,
       WITHDRAWN: list.filter((p) => p.status === 'WITHDRAWN').length,
@@ -187,7 +189,8 @@ export default function CampaignProposals({ onInfo, initialEditing }: { onInfo?:
 
   const filteredMine = useMemo(() => {
     const list = mine.data ?? []
-    if (proposalFilter === 'OPEN') return list.filter((p) => ['DRAFT', 'SUBMITTED', 'NEEDS_CHANGES'].includes(p.status))
+    if (proposalFilter === 'DRAFT') return list.filter((p) => p.status === 'DRAFT')
+    if (proposalFilter === 'OPEN') return list.filter((p) => ['SUBMITTED', 'NEEDS_CHANGES'].includes(p.status))
     if (proposalFilter === 'APPROVED') return list.filter((p) => p.status === 'APPROVED')
     if (proposalFilter === 'REJECTED') return list.filter((p) => p.status === 'REJECTED')
     if (proposalFilter === 'WITHDRAWN') return list.filter((p) => p.status === 'WITHDRAWN')
@@ -1002,8 +1005,9 @@ function ProposalForm({ p, initialErrors, onClose, onSaved }: {
           hint={freshUntil ? `Hàng còn tươi tới khoảng ${freshUntil}` : undefined}>
           <CustomSelect
             ariaLabel="Độ bền sau khi kết thúc chiến dịch"
-            size="sm"
+            size="md"
             variant="outline"
+            className="[&>button]:rounded-xl [&>button]:border-[#d6dcce] [&>button]:px-3 [&>button]:py-2 [&>button]:text-sm [&>button]:font-normal"
             error={Boolean(errorOf('shelfLifeTier'))}
             value={f.shelf}
             onChange={(val) => set('shelf')(String(val))}
@@ -1210,8 +1214,9 @@ function CategoryPicker({ list, loading, failed, value, onChange, error }: {
     >
       <CustomSelect
         ariaLabel="Danh mục"
-        size="sm"
+        size="md"
         variant="outline"
+        className="[&>button]:rounded-xl [&>button]:border-[#d6dcce] [&>button]:px-3 [&>button]:py-2 [&>button]:text-sm [&>button]:font-normal"
         error={Boolean(stale || error)}
         disabled={loading || empty}
         placeholder={loading ? 'Đang tải danh mục…' : 'Chọn danh mục'}

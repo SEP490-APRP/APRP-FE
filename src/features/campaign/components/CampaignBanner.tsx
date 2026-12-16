@@ -54,18 +54,18 @@ export const BANNER_THEMES: Record<BannerTheme, {
     glow: 'radial-gradient(circle, rgba(255,226,112,.62) 0%, rgba(255,136,36,.38) 48%, transparent 74%)',
   },
   GREEN: {
-    name: 'Xanh nhà vườn',
-    bg: 'radial-gradient(120% 70% at 50% 0%, #e3f7c8 0%, #8cc95a 36%, #4a7c2f 70%, #1f4210 100%)',
+    name: 'Xanh ngọc nhà vườn',
+    bg: 'radial-gradient(120% 70% at 50% 0%, #ccfbf1 0%, #34d399 36%, #0f766e 70%, #134e4a 100%)',
     rays: 'rgba(255,255,255,.45)',
-    shadow: '#1a3a0c',
-    tile: '#1a3a0c',
-    tileMid: '#0f2507',
-    burst: '#f26a1b',
-    head: 'linear-gradient(90deg, #326318, #5e9440)',
-    accent: '#326318',
-    soft: '#e3f1da',
-    border: '#cfe6c4',
-    glow: 'radial-gradient(circle, rgba(163,230,53,.45) 0%, rgba(74,124,47,.32) 50%, transparent 74%)',
+    shadow: '#115e59',
+    tile: '#134e4a',
+    tileMid: '#042f2e',
+    burst: '#ea580c',
+    head: 'linear-gradient(90deg, #0f766e, #14b8a6)',
+    accent: '#0f766e',
+    soft: '#e6fffa',
+    border: '#99f6e4',
+    glow: 'radial-gradient(circle, rgba(45,212,191,.48) 0%, rgba(15,118,110,.34) 50%, transparent 74%)',
   },
   RED: {
     name: 'Đỏ khẩn cấp',
@@ -163,6 +163,8 @@ export const BANNER_KEYFRAMES = `
 @keyframes csShine{0%,56%{transform:translateX(-160%) skewX(-24deg);opacity:0}64%{opacity:.9}88%{transform:translateX(260%) skewX(-24deg);opacity:.9}100%{transform:translateX(260%) skewX(-24deg);opacity:0}}
 @keyframes csImgSheen{0%,72%{transform:translateX(-150%) skewX(-22deg);opacity:0}80%{opacity:.5}96%{transform:translateX(240%) skewX(-22deg);opacity:.5}100%{transform:translateX(240%) skewX(-22deg);opacity:0}}
 @keyframes csFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes csBannerBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+@keyframes csHeroBreathe{0%,100%{transform:scale(1) translateY(0)}50%{transform:scale(1.08) translateY(-3px)}}
 @keyframes csArrowNudge{0%,70%,100%{transform:translateX(0)}82%{transform:translateX(3px)}92%{transform:translateX(1px)}}
 @keyframes csDotPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.45);opacity:.45}}
 .cs-pop{animation:csPop .48s cubic-bezier(.16,1,.3,1) both}
@@ -170,15 +172,17 @@ export const BANNER_KEYFRAMES = `
 .cs-bub{animation:csBub .42s ease-out both}
 .cs-glow{animation:csGlow 3.6s ease-in-out infinite}
 .cs-sparkle{animation:csSparkle 2.8s ease-in-out infinite}
-.cs-float{animation:csFloat 5.5s ease-in-out infinite}
+.cs-float{animation:csFloat 3.6s ease-in-out infinite}
+.cs-banner-bob{animation:csBannerBob 2.6s ease-in-out infinite;will-change:transform}
+.cs-hero-breathe{animation:csHeroBreathe 3.2s ease-in-out infinite;will-change:transform}
 .cs-dot-pulse{animation:csDotPulse 1.8s ease-in-out infinite}
-.cs-arrow-nudge{animation:csArrowNudge 2.8s ease-in-out infinite}
+.cs-arrow-nudge{animation:csArrowNudge 2.2s ease-in-out infinite}
 .cs-cta-shine{position:relative;overflow:hidden}
 .cs-cta-shine::after{content:'';position:absolute;inset:0;width:42%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.68),transparent);pointer-events:none;animation:csShine 3.4s ease-in-out infinite}
 .cs-img-sheen{position:relative;overflow:hidden}
-.cs-img-sheen::after{content:'';position:absolute;inset:0;width:36%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.38),transparent);pointer-events:none;animation:csImgSheen 5.6s ease-in-out infinite}
+.cs-img-sheen::after{content:'';position:absolute;inset:0;width:36%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.38),transparent);pointer-events:none;animation:csImgSheen 4.2s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){
-  .cs-pop,.cs-up,.cs-bub,.cs-glow,.cs-sparkle,.cs-float,.cs-dot-pulse,.cs-arrow-nudge{animation:none!important}
+  .cs-pop,.cs-up,.cs-bub,.cs-glow,.cs-sparkle,.cs-dot-pulse,.cs-arrow-nudge{animation:none!important}
   .cs-cta-shine::after,.cs-img-sheen::after{animation:none!important;opacity:0!important}
 }
 `
@@ -218,6 +222,222 @@ interface Nav {
 }
 
 /* ───────────── Popup lớn ───────────── */
+
+const WAVE_PALETTES: Record<'CLEAN' | 'ORANGE' | 'GREEN' | 'RED', {
+  sparkleTone: 'green' | 'gold'
+  border: string
+  topBg: string
+  decorPrimary: string
+  decorSecondary: string
+  decorLight: string
+  countdownCls: string
+  badgeBg: string
+  badgeText: string
+  paperBorder: string
+  vegBg: string
+  waveColor: string
+  bottomBg: string
+  priceText: string
+  ctaCls: string
+}> = {
+  CLEAN: {
+    sparkleTone: 'green',
+    border: '#dcecd2',
+    topBg: 'linear-gradient(180deg, #ffffff 0%, #f3faee 58%, #e4f3da 100%)',
+    decorPrimary: '#4a7c2f',
+    decorSecondary: '#326318',
+    decorLight: '#8bc56b',
+    countdownCls: 'border-[#cfe5c0] bg-white/90 text-[#2b5619]',
+    badgeBg: '#326318',
+    badgeText: '#ffea79',
+    paperBorder: '#d6e9c9',
+    vegBg: '#eef6e7',
+    waveColor: '#2f6017',
+    bottomBg: 'linear-gradient(180deg, #2f6017 0%, #1b3d0c 100%)',
+    priceText: '#ffea79',
+    ctaCls: 'bg-white text-[#2b5619] hover:bg-[#f4f9ef]',
+  },
+  ORANGE: {
+    sparkleTone: 'gold',
+    border: '#f7d6a8',
+    topBg: 'linear-gradient(180deg, #fffdf8 0%, #fff3df 58%, #ffe3bd 100%)',
+    decorPrimary: '#d97706',
+    decorSecondary: '#ea580c',
+    decorLight: '#fbbf24',
+    countdownCls: 'border-[#f5cfa0] bg-white/95 text-[#b45309]',
+    badgeBg: '#d95409',
+    badgeText: '#fff6cc',
+    paperBorder: '#f5cfa0',
+    vegBg: '#fff3e0',
+    waveColor: '#e85d04',
+    bottomBg: 'linear-gradient(180deg, #e85d04 0%, #9a3412 100%)',
+    priceText: '#fff08a',
+    ctaCls: 'bg-gradient-to-b from-[#fff8d6] to-[#ffe169] text-[#7c2d12] hover:brightness-105',
+  },
+  GREEN: {
+    sparkleTone: 'green',
+    border: '#99f6e4',
+    topBg: 'linear-gradient(180deg, #f4fffd 0%, #dffcf6 58%, #bdf5ea 100%)',
+    decorPrimary: '#0d9488',
+    decorSecondary: '#0f766e',
+    decorLight: '#2dd4bf',
+    countdownCls: 'border-[#99f6e4] bg-white/95 text-[#0f766e]',
+    badgeBg: '#ea580c',
+    badgeText: '#ffffff',
+    paperBorder: '#99f6e4',
+    vegBg: '#e6fffa',
+    waveColor: '#0f766e',
+    bottomBg: 'linear-gradient(180deg, #0f766e 0%, #134e4a 100%)',
+    priceText: '#fde047',
+    ctaCls: 'bg-gradient-to-b from-[#fef08a] to-[#facc15] text-[#134e4a] hover:brightness-105',
+  },
+  RED: {
+    sparkleTone: 'gold',
+    border: '#f7c5c2',
+    topBg: 'linear-gradient(180deg, #fffafa 0%, #ffeded 58%, #ffd8d6 100%)',
+    decorPrimary: '#dc2626',
+    decorSecondary: '#b91c1c',
+    decorLight: '#fb923c',
+    countdownCls: 'border-[#f5b8b4] bg-white/95 text-[#991b1b]',
+    badgeBg: '#b91c1c',
+    badgeText: '#ffea79',
+    paperBorder: '#f5c2be',
+    vegBg: '#ffe8e6',
+    waveColor: '#c62828',
+    bottomBg: 'linear-gradient(180deg, #c62828 0%, #7a1111 100%)',
+    priceText: '#ffea79',
+    ctaCls: 'bg-gradient-to-b from-[#fff5d6] to-[#ffd54f] text-[#6e0f0f] hover:brightness-105',
+  },
+}
+
+function BannerModernWave({
+  c, b, countdown, closeBtn, glowHalo, hero, pct, many, nav, cta,
+}: {
+  c: CampaignResponse
+  b: BannerConfig
+  countdown: string
+  closeBtn: ReactNode
+  glowHalo: ReactNode
+  hero: string
+  pct: number
+  many: boolean
+  nav?: Nav
+  cta: (className: string, children: ReactNode) => ReactNode
+}) {
+  const wp = WAVE_PALETTES[b.theme === 'RIBBON' ? 'CLEAN' : b.theme]
+  return (
+    <div className="cs-banner-bob relative">
+      {glowHalo}
+      <PopupAmbientSparkles tone={wp.sparkleTone} />
+      {closeBtn}
+      <div
+        className="relative overflow-hidden rounded-[22px] border shadow-[0_24px_60px_rgba(0,0,0,.28)]"
+        style={{ borderColor: wp.border, background: wp.topBg }}
+      >
+        {/* Hoa văn chấm bi & lá cây tinh tế ở nền sáng */}
+        <svg aria-hidden className="cs-float pointer-events-none absolute right-0 top-0 h-44 w-44 opacity-10" style={{ color: wp.decorPrimary }} viewBox="0 0 180 180" fill="none">
+          <circle cx="140" cy="36" r="64" fill="currentColor" />
+          <path d="M126 12C154 22 170 50 162 82C132 76 116 46 126 12Z" fill={wp.decorSecondary} fillOpacity=".22" />
+          <path d="M96 34C116 32 134 48 134 70C112 72 96 56 96 34Z" fill={wp.decorLight} fillOpacity=".3" />
+        </svg>
+        <svg aria-hidden className="pointer-events-none absolute left-3 top-14 h-20 w-20 opacity-15" style={{ color: wp.decorPrimary }} viewBox="0 0 80 80" fill="currentColor">
+          {[0, 1, 2, 3].flatMap((r) => [0, 1, 2, 3].map((col) => (
+            <circle key={`${r}-${col}`} cx={10 + col * 18} cy={10 + r * 18} r="2.2" />
+          )))}
+        </svg>
+
+        <div className="relative px-5 pb-3 pt-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-extrabold shadow-2xs ${wp.countdownCls}`}>
+              <Leaf size={12} /> Còn {countdown}
+            </span>
+            <div className="flex items-center gap-1.5">
+              {b.badge.trim() && (
+                <span
+                  className="rounded-full px-2.5 py-1 text-[10.5px] font-black shadow-xs"
+                  style={{ background: wp.badgeBg, color: wp.badgeText }}
+                >
+                  {b.badge}
+                </span>
+              )}
+              {many && (
+                <span className="rounded-full bg-[#1c2216]/80 px-2 py-1 text-[10.5px] font-bold text-white">
+                  {nav!.index + 1}/{nav!.total}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="relative mt-3 flex items-center justify-center">
+            {hero ? (
+              <div className="cs-img-sheen w-full rounded-2xl border-2 border-white shadow-[0_10px_24px_rgba(0,0,0,.14)]">
+                <img
+                  src={hero}
+                  alt=""
+                  className="cs-hero-breathe block h-[138px] w-full object-cover"
+                />
+              </div>
+            ) : (
+              <img src={vegImg} alt="" className="cs-float h-[136px] object-contain drop-shadow-[0_10px_14px_rgba(0,0,0,.18)]" />
+            )}
+            {hero && (
+              <img
+                src={vegImg}
+                alt=""
+                aria-hidden
+                className="cs-float pointer-events-none absolute -bottom-2 -right-1 h-16 w-16 rounded-full border-2 border-white object-contain p-1 shadow-md"
+                style={{ background: wp.vegBg }}
+              />
+            )}
+          </div>
+
+          {/* Thẻ giấy trắng nghiêng nhẹ chứa tiêu đề */}
+          <div
+            className="relative -mt-3 mx-0.5 -rotate-1 rounded-2xl border bg-white px-4 py-3 text-center shadow-[0_10px_28px_rgba(0,0,0,.12)]"
+            style={{ borderColor: wp.paperBorder }}
+          >
+            <h2 className="text-balance text-[18px] font-extrabold leading-snug text-[#1c2216]">
+              {b.headline}
+            </h2>
+            {b.subline && <p className="mt-1 text-[12px] font-medium text-[#5d6657]">{b.subline}</p>}
+          </div>
+        </div>
+
+        {/* Sóng hữu cơ chuyển sang nền màu chủ đạo */}
+        <svg aria-hidden viewBox="0 0 400 22" preserveAspectRatio="none" className="-mb-px block h-5 w-full" style={{ color: wp.waveColor }}>
+          <path d="M0,14 C100,26 260,0 400,12 L400,22 L0,22 Z" fill="currentColor" />
+        </svg>
+
+        <div className="px-5 pb-4 pt-2 text-white" style={{ background: wp.bottomBg }}>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-center backdrop-blur-xs">
+              <p className="text-[10.5px] font-medium text-white/75">Giá giải cứu</p>
+              <p className="text-[16px] font-black tabular-nums" style={{ color: wp.priceText }}>
+                {formatVnd(c.rescuePricePerKg)}/kg
+              </p>
+            </div>
+            <div className="rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-center backdrop-blur-xs">
+              <p className="text-[10.5px] font-medium text-white/75">Đã đặt · Thùng</p>
+              <p className="text-[16px] font-black tabular-nums">{pct}% · 5–50kg</p>
+            </div>
+          </div>
+
+          <div className="mt-3 flex items-center gap-2">
+            {many && <NavBtn dir="prev" onClick={nav!.onPrev} light />}
+            {cta(
+              `cs-cta-shine flex flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-[14px] font-extrabold shadow-md transition hover:scale-[1.015] ${wp.ctaCls}`,
+              <>{b.ctaText} <ChevronRight size={17} strokeWidth={2.5} className="cs-arrow-nudge" /></>,
+            )}
+            {many && <NavBtn dir="next" onClick={nav!.onNext} light />}
+          </div>
+          <p className="mt-2 text-center text-[10.5px] text-white/80">
+            Hoàn 100% tiền cọc về ví nếu chưa đủ ngưỡng khi chốt
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 export function BannerPopupCard({
   c, b, countdown, onClose, cta, nav,
@@ -278,122 +498,22 @@ export function BannerPopupCard({
 
   const hero = heroOf(c, b)
   const pct = thresholdPct(c)
-  // Phần to bắt đầu từ từ cuối cùng có chữ số (vd "CÒN 31 GIỜ" -> "31 GIỜ"), không có số thì là từ cuối
-  const words = b.badge.trim().split(/\s+/)
-  let cut = words.length - 1
-  for (let i = words.length - 1; i >= 0; i--) if (/\d/.test(words[i])) { cut = i; break }
-  const badgeBig = words.slice(cut).join(' ')
-  const badgeSmall = words.slice(0, cut).join(' ')
 
-  // Mẫu 1 (CLEAN): Nền trắng xanh thanh lịch, hoa văn lá & chấm bi + sóng hữu cơ + thẻ giấy nghiêng + ảnh rổ rau góc
-  if (b.theme === 'CLEAN') {
+  // Các mẫu sóng hữu cơ hiện đại (CLEAN, ORANGE, GREEN, RED)
+  if (b.theme !== 'RIBBON') {
     return (
-      <div className="relative">
-        {glowHalo}
-        <PopupAmbientSparkles tone="green" />
-        {closeBtn}
-        <div
-          className="relative overflow-hidden rounded-[22px] border border-[#dcecd2] shadow-[0_24px_60px_rgba(0,0,0,.28)]"
-          style={{ background: 'linear-gradient(180deg, #ffffff 0%, #f3faee 58%, #e4f3da 100%)' }}
-        >
-          {/* Hoa văn chấm bi & lá cây tinh tế ở nền sáng */}
-          <svg aria-hidden className="cs-float pointer-events-none absolute right-0 top-0 h-44 w-44 text-[#4a7c2f]/10" viewBox="0 0 180 180" fill="none">
-            <circle cx="140" cy="36" r="64" fill="currentColor" />
-            <path d="M126 12C154 22 170 50 162 82C132 76 116 46 126 12Z" fill="#326318" fillOpacity=".14" />
-            <path d="M96 34C116 32 134 48 134 70C112 72 96 56 96 34Z" fill="#8bc56b" fillOpacity=".22" />
-          </svg>
-          <svg aria-hidden className="pointer-events-none absolute left-3 top-14 h-20 w-20 text-[#4a7c2f]/15" viewBox="0 0 80 80" fill="currentColor">
-            {[0, 1, 2, 3].flatMap((r) => [0, 1, 2, 3].map((col) => (
-              <circle key={`${r}-${col}`} cx={10 + col * 18} cy={10 + r * 18} r="2.2" />
-            )))}
-          </svg>
-
-          <div className="relative px-5 pb-3 pt-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#cfe5c0] bg-white/90 px-3 py-1 text-[11px] font-extrabold text-[#2b5619] shadow-2xs">
-                <Leaf size={12} /> Còn {countdown}
-              </span>
-              <div className="flex items-center gap-1.5">
-                {b.badge.trim() && (
-                  <span className="rounded-full bg-[#326318] px-2.5 py-1 text-[10.5px] font-black text-[#ffea79] shadow-xs">
-                    {b.badge}
-                  </span>
-                )}
-                {many && (
-                  <span className="rounded-full bg-[#1c2216]/80 px-2 py-1 text-[10.5px] font-bold text-white">
-                    {nav!.index + 1}/{nav!.total}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="relative mt-3 flex items-center justify-center">
-              {hero ? (
-                <div className="cs-img-sheen w-full rounded-2xl border-2 border-white shadow-[0_10px_24px_rgba(30,77,18,.15)]">
-                  <img
-                    src={hero}
-                    alt=""
-                    className="block h-[138px] w-full object-cover transition-transform duration-500 hover:scale-[1.03]"
-                  />
-                </div>
-              ) : (
-                <img src={vegImg} alt="" className="cs-float h-[136px] object-contain drop-shadow-[0_10px_14px_rgba(30,77,18,.18)]" />
-              )}
-              {hero && (
-                <img
-                  src={vegImg}
-                  alt=""
-                  aria-hidden
-                  className="cs-float pointer-events-none absolute -bottom-2 -right-1 h-16 w-16 rounded-full border-2 border-white bg-[#eef6e7] object-contain p-1 shadow-md"
-                />
-              )}
-            </div>
-
-            {/* Thẻ giấy trắng nghiêng nhẹ chứa tiêu đề & giá */}
-            <div className="relative -mt-3 mx-0.5 -rotate-1 rounded-2xl border border-[#d6e9c9] bg-white px-4 py-3 text-center shadow-[0_10px_28px_rgba(30,77,18,.12)]">
-              <h2 className="text-balance text-[18px] font-extrabold leading-snug text-[#1c2216]">
-                {b.headline}
-              </h2>
-              {b.subline && <p className="mt-1 text-[12px] font-medium text-[#5d6657]">{b.subline}</p>}
-              <div className="mt-2 inline-flex items-baseline gap-1.5 rounded-full bg-[#eef6e7] px-3.5 py-1 text-[#2b5619]">
-                <span className="text-[11px] font-bold text-[#4a7c2f]">Giá giải cứu</span>
-                <span className="text-[20px] font-black leading-none">{formatVnd(c.rescuePricePerKg)}</span>
-                <span className="text-[11px] font-bold">/kg</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Sóng hữu cơ chuyển sang nền xanh nhà vườn */}
-          <svg aria-hidden viewBox="0 0 400 22" preserveAspectRatio="none" className="-mb-px block h-5 w-full text-[#2f6017]">
-            <path d="M0,14 C100,26 260,0 400,12 L400,22 L0,22 Z" fill="currentColor" />
-          </svg>
-
-          <div className="bg-gradient-to-b from-[#2f6017] to-[#1b3d0c] px-5 pb-4 pt-2 text-white">
-            <div className="grid grid-cols-2 gap-2">
-              <div className="rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-center backdrop-blur-xs">
-                <p className="text-[10.5px] font-medium text-white/75">Đã đặt trước</p>
-                <p className="text-[15px] font-black text-[#ffea79] tabular-nums">{pct}% · {formatKg(c.minThresholdKg)}</p>
-              </div>
-              <div className="rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-center backdrop-blur-xs">
-                <p className="text-[10.5px] font-medium text-white/75">Đóng thùng chuẩn</p>
-                <p className="text-[15px] font-black tabular-nums">5 – 50 kg</p>
-              </div>
-            </div>
-
-            <div className="mt-3 flex items-center gap-2">
-              {many && <NavBtn dir="prev" onClick={nav!.onPrev} light />}
-              {cta(
-                'cs-cta-shine flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-[14px] font-extrabold text-[#2b5619] shadow-md transition hover:scale-[1.015] hover:bg-[#f4f9ef]',
-                <>{b.ctaText} <ChevronRight size={17} strokeWidth={2.5} className="cs-arrow-nudge" /></>,
-              )}
-              {many && <NavBtn dir="next" onClick={nav!.onNext} light />}
-            </div>
-            <p className="mt-2 text-center text-[10.5px] text-white/80">
-              Hoàn 100% tiền cọc về ví nếu chưa đủ ngưỡng khi chốt
-            </p>
-          </div>
-        </div>
-      </div>
+      <BannerModernWave
+        c={c}
+        b={b}
+        countdown={countdown}
+        closeBtn={closeBtn}
+        glowHalo={glowHalo}
+        hero={hero}
+        pct={pct}
+        many={many}
+        nav={nav}
+        cta={cta}
+      />
     )
   }
 
@@ -498,85 +618,7 @@ export function BannerPopupCard({
     )
   }
 
-  // 3 mẫu truyền thống (ORANGE, GREEN, RED): Bố cục thoáng, ánh hào quang dịu + lấp lánh nhẹ quanh khung ảnh & nút đặt trước
-  return (
-    <div className="relative">
-      {glowHalo}
-      <PopupAmbientSparkles tone={b.theme === 'GREEN' ? 'green' : 'gold'} />
-      {closeBtn}
-      <div
-        className="relative overflow-hidden rounded-[22px] border border-white/25 p-5 text-white shadow-[0_24px_60px_rgba(0,0,0,.36)]"
-        style={{ background: t.bg }}
-      >
-        {/* Vòng sáng dịu chuyển động chậm ở nền */}
-        <svg aria-hidden className="cs-float pointer-events-none absolute -right-10 -top-10 h-48 w-48 text-white/12" viewBox="0 0 200 200" fill="currentColor">
-          <circle cx="100" cy="100" r="88" />
-        </svg>
-        <svg aria-hidden className="cs-float pointer-events-none absolute -bottom-8 -left-8 h-40 w-40 text-black/10" style={{ animationDelay: '2.2s' }} viewBox="0 0 160 160" fill="currentColor">
-          <circle cx="80" cy="80" r="72" />
-        </svg>
-
-        <div className="relative flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11px] font-extrabold shadow-xs" style={{ color: t.accent }}>
-            <span className="cs-dot-pulse size-1.5 rounded-full" style={{ background: t.accent }} />
-            <Clock3 size={12} /> Còn {countdown}
-          </span>
-          <div className="flex items-center gap-1.5">
-            {b.badge.trim() && (
-              <span className="rounded-full bg-[#1c2216]/80 px-3 py-1 text-[11px] font-black text-[#ffea79] shadow-xs backdrop-blur-xs">
-                {b.badge}
-              </span>
-            )}
-            {many && (
-              <span className="rounded-full bg-black/35 px-2.5 py-1 text-[11px] font-bold text-white">
-                {nav!.index + 1}/{nav!.total}
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className="relative mt-3.5 flex items-center justify-center">
-          {hero ? (
-            <div className="cs-img-sheen w-full rounded-2xl border-2 border-white/90 shadow-[0_12px_28px_rgba(0,0,0,.25)]">
-              <img src={hero} alt="" className="block h-[146px] w-full object-cover transition-transform duration-500 hover:scale-[1.03]" />
-            </div>
-          ) : (
-            <img src={vegImg} alt="" className="cs-float h-[146px] object-contain drop-shadow-[0_10px_18px_rgba(0,0,0,.3)]" />
-          )}
-        </div>
-
-        <div className="relative mt-3.5 px-1 text-center">
-          <h2 className="text-balance text-[20px] font-extrabold leading-snug tracking-tight text-white drop-shadow-[0_1px_2px_rgba(120,38,0,.3)]">
-            {b.headline}
-          </h2>
-          {b.subline && <p className="mt-1.5 text-[12.5px] font-medium leading-relaxed text-white/95 drop-shadow-[0_1px_1px_rgba(120,38,0,.22)]">{b.subline}</p>}
-        </div>
-
-        <div className="relative mt-3.5 grid grid-cols-2 gap-2">
-          <div className="rounded-xl border border-white/30 bg-black/15 px-3 py-2 text-center backdrop-blur-xs transition-colors hover:bg-black/20">
-            <p className="text-[10.5px] font-medium text-white/85">Giá giải cứu</p>
-            <p className="text-[16px] font-black text-[#fff38a] tabular-nums">{formatVnd(c.rescuePricePerKg)}/kg</p>
-          </div>
-          <div className="rounded-xl border border-white/30 bg-black/15 px-3 py-2 text-center backdrop-blur-xs transition-colors hover:bg-black/20">
-            <p className="text-[10.5px] font-medium text-white/85">Đã đặt · Thùng</p>
-            <p className="text-[16px] font-black tabular-nums">{pct}% · 5–50kg</p>
-          </div>
-        </div>
-
-        <div className="relative mt-3.5 flex items-center gap-2">
-          {many && <NavBtn dir="prev" onClick={nav!.onPrev} light />}
-          {cta(
-            'cs-cta-shine flex flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-b from-[#fff57a] to-[#ffd017] px-4 py-2.5 text-[14.5px] font-black text-[#5c2200] shadow-[0_6px_20px_rgba(255,215,40,.45)] transition hover:scale-[1.02] hover:brightness-105',
-            <>{b.ctaText} <ChevronRight size={17} strokeWidth={2.5} className="cs-arrow-nudge" /></>,
-          )}
-          {many && <NavBtn dir="next" onClick={nav!.onNext} light />}
-        </div>
-        <p className="relative mt-2.5 text-center text-[10.5px] text-white/85">
-          Hoàn 100% cọc về ví nếu chưa đủ {formatKg(c.minThresholdKg)} khi chốt
-        </p>
-      </div>
-    </div>
-  )
+  return null
 }
 
 /* ───────────── Thẻ góc ───────────── */
@@ -656,31 +698,57 @@ export function BannerCornerCard({
 
 /* ───────────── Viên thuốc thu nhỏ ───────────── */
 
-export function BannerPill({ c, b, countdown, onClick, className = '', style }: {
+export function BannerPill({ c, b, countdown, onClick, className = '', style, alwaysExpanded = false }: {
   c: CampaignResponse
   b: BannerConfig
   countdown: string
   onClick?: () => void
   className?: string
   style?: CSSProperties
+  alwaysExpanded?: boolean
 }) {
   const t = BANNER_THEMES[b.theme]
   const thumb = b.imageUrl || c.coverImageUrl || vegImg
+  const [peeking, setPeeking] = useState(false)
+  const [hovered, setHovered] = useState(false)
+
+  // Mặc định thu gọn như icon nút chat; mỗi 10s đổi trạng thái mở/thu (10s gọn, 10s kéo dài)
+  useEffect(() => {
+    if (alwaysExpanded) return
+    const interval = window.setInterval(() => {
+      setPeeking((p) => !p)
+    }, 10000)
+    return () => window.clearInterval(interval)
+  }, [alwaysExpanded])
+
+  const expanded = alwaysExpanded || peeking || hovered
+
   return (
     <button
       type="button"
       onClick={onClick}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
       aria-label={`Mở chiến dịch ${b.headline}`}
-      className={`flex items-center gap-2 rounded-full border-2 border-white py-1.5 pl-1.5 pr-3.5 text-white shadow-[0_6px_16px_rgba(0,0,0,.3)] ${className}`}
+      title={`${b.headline} — Còn ${countdown}`}
+      className={`group flex h-14 items-center rounded-full border-2 border-white py-1.5 pl-1.5 text-white shadow-lg transition-[padding,box-shadow,transform] duration-700 ease-in-out hover:shadow-2xl active:scale-95 ${
+        expanded ? 'pr-4' : 'pr-1.5'
+      } ${className}`}
       style={{ background: t.head, ...style }}
     >
-      <span className="relative grid size-9 place-items-center rounded-full bg-white/95">
-        <img src={thumb} alt="" className="size-8 rounded-full object-cover" />
-        <span className="absolute -left-2 -top-2 rounded-full border-2 border-white bg-[#d32f2f] px-1.5 py-px text-[9px] font-black">MỚI</span>
+      <span className="relative grid size-10 shrink-0 place-items-center rounded-full bg-white/95">
+        <img src={thumb} alt="" className="size-9 rounded-full object-cover transition-transform duration-200 group-hover:scale-105" />
+        <span className="absolute -left-2 -top-2 rounded-full border-2 border-white bg-[#d32f2f] px-1.5 py-px text-[9px] font-black leading-none shadow-sm">
+          MỚI
+        </span>
       </span>
-      <span className="flex flex-col items-start leading-tight">
-        <span className="hidden max-w-[150px] truncate text-[11px] font-bold sm:block">{b.headline}</span>
-        <span className="flex items-center gap-1 text-[12px] font-black tabular-nums text-[#ffea79]">
+      <span
+        className={`flex flex-col items-start overflow-hidden leading-tight transition-[max-width,margin-left,opacity] duration-700 ease-in-out ${
+          expanded ? 'ml-2.5 max-w-[180px] opacity-100' : 'ml-0 max-w-0 opacity-0'
+        }`}
+      >
+        <span className="hidden max-w-[165px] truncate text-[11px] font-bold sm:block">{b.headline}</span>
+        <span className="flex items-center gap-1 whitespace-nowrap text-[12px] font-black tabular-nums text-[#ffea79]">
           <Clock3 size={12} /> {countdown}
         </span>
       </span>

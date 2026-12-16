@@ -61,38 +61,39 @@ export default function CampaignsPage() {
 
   return (
     <div className="bg-[#fcf9f1]">
-      {/* 1. Banner đầu trang (cùng kiểu với Nông sản tươi / Combo) */}
-      <div className="relative w-full h-72 sm:h-84 md:h-96 lg:h-[380px] overflow-hidden flex items-center justify-center text-center shadow-lg">
+      {/* 1. Banner đầu trang (đồng nhất phong cách tối giản với Nông sản tươi) */}
+      <div className="relative flex h-72 w-full items-center justify-center overflow-hidden text-center shadow-lg sm:h-84 md:h-96 lg:h-[380px]">
         <img
           src={bannerImg}
           alt="Các nhà vườn cùng giơ thùng nông sản trong chiến dịch giải cứu"
           fetchPriority="high"
-          className="absolute inset-0 w-full h-full object-cover object-center scale-105 transition-transform duration-700"
+          className="absolute inset-0 h-full w-full scale-105 object-cover object-center transition-transform duration-700"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/40" aria-hidden />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/55 to-black/35" aria-hidden />
 
-        <div className="relative z-10 flex flex-col items-center gap-3 px-4 max-w-3xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-[#ffea79] text-xs font-bold uppercase tracking-wider shadow-sm">
-            <Flame size={13} aria-hidden />
-            <span>Mỗi thùng bạn đặt · Một mùa vụ không bị bỏ lại</span>
-          </div>
+        <div className="relative z-10 mx-auto flex max-w-3xl flex-col items-center gap-3 px-4">
+          <nav aria-label="Breadcrumb" className="text-caption font-medium text-white/85 sm:text-sm">
+            <ol className="flex items-center gap-2">
+              <li>
+                <a href="/" className="rounded hover:text-sun-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sun-300">
+                  Trang chủ
+                </a>
+              </li>
+              <li aria-hidden>›</li>
+              <li aria-current="page" className="font-bold text-sun-300">
+                Chiến dịch giải cứu
+              </li>
+            </ol>
+          </nav>
 
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-white tracking-tight drop-shadow-lg leading-tight">
+          <h1 className="text-3xl font-black leading-tight tracking-tight text-white drop-shadow-lg sm:text-4xl md:text-5xl">
             Chiến Dịch Giải Cứu Nông Sản
           </h1>
 
-          <p className="text-xs sm:text-sm md:text-base text-white/85 font-normal max-w-xl mx-auto leading-relaxed drop-shadow">
+          <p className="max-w-xl text-xs leading-relaxed text-white/85 drop-shadow sm:text-sm md:text-base">
             Mỗi thùng bạn đặt trước là một phần mùa vụ không phải đổ bỏ: nhà vườn bán được giá, còn bạn nhận nông sản
             tươi tận gốc.
           </p>
-
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-black/35 backdrop-blur-md border border-white/20 text-xs sm:text-sm text-white/90 font-medium mt-1 shadow-sm">
-            <a href="/" className="hover:text-[#ffea79] transition-colors">
-              Trang chủ
-            </a>
-            <span className="text-white/40">›</span>
-            <span className="text-[#ffea79] font-bold">Chiến dịch giải cứu</span>
-          </div>
         </div>
       </div>
 
