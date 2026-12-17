@@ -29,6 +29,7 @@ import {
 } from '@/features/shop'
 import { useMyProducts, useMyCombos } from '@/features/product'
 import { useMyMysteryBoxes } from '@/features/mystery-box'
+import { useShopReport } from '@/features/review'
 import { formatMealType } from '@/services/combo.types'
 import { globalShowConfirm } from '@/components/common/Popup'
 import { getErrorMessage } from '@/utils'
@@ -98,6 +99,7 @@ export default function Dashboard({ onNavigate, onOpenAddProduct, onInfo }: Dash
   const { data: myCombosData, isLoading: isLoadingCombos } = useMyCombos({ page: 1, size: 100 })
   const { data: myBoxesData, isLoading: isLoadingBoxes } = useMyMysteryBoxes(1, 100)
   const { data: shopProfile } = useShopProfile()
+  const { data: shopReport } = useShopReport()
 
   // Real orders list (filter out AWAITING_PAYMENT)
   const realOrders = (shopOrdersData?.content || []).filter((o) => o.status !== 'AWAITING_PAYMENT')
@@ -328,7 +330,11 @@ export default function Dashboard({ onNavigate, onOpenAddProduct, onInfo }: Dash
           <div className="my-3">
             <div className="flex items-center gap-2">
               <span className="text-3xl sm:text-4xl font-black text-[#ca8a04]">
-                {Number(shopProfile?.rating || 4.8).toFixed(1)}
+                {Number(
+                  shopProfile?.ratingAverage && shopProfile.ratingAverage > 0
+                    ? shopProfile.ratingAverage
+                    : (shopReport?.averageRating ?? 0),
+                ).toFixed(1)}
               </span>
               <Star size={24} className="text-[#eab308] fill-[#eab308]" />
               <span className="text-sm font-bold text-[#6b7280]">/ 5.0</span>

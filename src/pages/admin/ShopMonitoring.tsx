@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   Search,
   Star,
@@ -22,10 +23,12 @@ import {
   Clock,
   RefreshCw,
   Award,
+  MessageSquare,
 } from 'lucide-react'
 import type { UserResponse, ShopRiskFlagResponse } from '@/services'
 import { userService } from '@/services'
 import { useFetchUser, useSetUserActive, useUsersByRole } from '@/features/user'
+import { useChatStore } from '@/stores/useChatStore'
 import Pagination, { PageInfo } from '@/components/ui/Pagination'
 import { globalShowAlert, globalShowConfirm } from '@/components/common/Popup'
 import { getErrorMessage, ENV } from '@/utils'
@@ -70,7 +73,9 @@ const formatImageUrl = (path?: string | null): string | null => {
 }
 
 const ShopMonitoring: React.FC = () => {
+  const navigate = useNavigate()
   const [searchTerm, setSearchTerm] = useState('')
+  const [startingChat, setStartingChat] = useState(false)
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL')
   const [page, setPage] = useState(0)
   const [selectedShop, setSelectedShop] = useState<UserResponse | null>(null)
@@ -201,7 +206,7 @@ const ShopMonitoring: React.FC = () => {
   const avgRating =
     shopsWithRating.length > 0
       ? (shopsWithRating.reduce((sum, s) => sum + (s.ratingAverage || 0), 0) / shopsWithRating.length).toFixed(1)
-      : '5.0'
+      : '0.0'
 
   // Stat cards matching User Report (Image 2)
   const statCards = [
@@ -478,7 +483,7 @@ const ShopMonitoring: React.FC = () => {
                             <span className="text-xs font-black text-gray-700">#{shop.id}</span>
                             <div className="flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200/60">
                               <Star className="size-3 fill-amber-500 text-amber-500" />
-                              <span>{shop.ratingAverage ? shop.ratingAverage.toFixed(1) : '5.0'}</span>
+                              <span>{typeof shop.ratingAverage === 'number' && shop.ratingAverage > 0 ? shop.ratingAverage.toFixed(1) : '0.0'}</span>
                             </div>
                           </div>
 
@@ -643,6 +648,7 @@ const ShopMonitoring: React.FC = () => {
 
                 <button
                   type="button"
+                  aria-label="Đóng"
                   onClick={() => setSelectedShop(null)}
                   className="size-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 hover:text-gray-800 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
                   title="Đóng bảng chi tiết"
@@ -907,6 +913,26 @@ const ShopMonitoring: React.FC = () => {
                       GHI CHÚ & QUYẾT ĐỊNH ADMIN
                     </span>
 
+                    <button
+                      type="button"
+                      disabled={startingChat}
+                      onClick={async () => {
+                        setStartingChat(true)
+                        try {
+                          const conv = await useChatStore.getState().startChatWithUser(selectedShop.id)
+                          navigate(`/admin/messages?chatId=${conv.id}`)
+                        } catch (err) {
+                          void globalShowAlert(getErrorMessage(err, 'Không thể mở hội thoại với cửa hàng này.'), 'Lỗi', 'error')
+                        } finally {
+                          setStartingChat(false)
+                        }
+                      }}
+                      className="w-full py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-black rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      {startingChat ? <Loader2 className="size-3.5 animate-spin" /> : <MessageSquare className="size-3.5" />}
+                      Nhắn tin với cửa hàng
+                    </button>
+
                     {selectedShop.status === 'ACTIVE' ? (
                       <div className="bg-[#dcfce7] border border-emerald-200 rounded-2xl p-3.5 space-y-3">
                         <div>
@@ -959,6 +985,8 @@ const ShopMonitoring: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
           <div className="relative max-w-2xl w-full bg-white rounded-3xl overflow-hidden shadow-2xl p-5 animate-in fade-in zoom-in-95 duration-200">
             <button
+              type="button"
+              aria-label="Đóng"
               onClick={() => {
                 setPreviewImage(null)
                 setImageLoadError(false)

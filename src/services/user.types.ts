@@ -23,6 +23,7 @@ export interface UserResponse {
   managedCampaignCode?: string | null
   managedCampaignTitle?: string | null
   shopName?: string
+  shopActive?: boolean
   address?: string
   createdAt?: string
   createAt?: string
@@ -58,6 +59,24 @@ export interface UserResponse {
   codBlocked?: boolean
   suspendedUntil?: string
   activeRiskFlags?: number
+}
+
+export interface PublicShopResponse {
+  id: number
+  shopName?: string
+  fullName?: string
+  phoneNumber?: string
+  phone?: string
+  address?: string
+  status: 'ACTIVE' | 'PENDING' | 'INACTIVE' | 'REJECTED'
+  shopActive?: boolean
+  ratingAverage?: number
+  description?: string
+  logoUrl?: string
+  avatar?: string
+  achievement?: string
+  createAt?: string
+  createdAt?: string
 }
 
 export interface ShopRiskFlagResponse {

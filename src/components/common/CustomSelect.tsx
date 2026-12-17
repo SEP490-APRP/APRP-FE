@@ -17,7 +17,7 @@ interface CustomSelectProps<T = string | number> {
   options: SelectOption<T>[]
   placeholder?: string
   className?: string
-  size?: 'md' | 'sm'
+  size?: 'md' | 'sm' | 'field'
   variant?: 'filled' | 'outline'
   menuMinWidth?: number
   disabled?: boolean
@@ -118,7 +118,9 @@ export function CustomSelect<T extends string | number>({
   const triggerSizing =
     size === 'sm'
       ? 'px-2.5 py-1.5 rounded-xl text-[11px] gap-1.5'
-      : 'px-3.5 py-2.5 rounded-2xl text-xs gap-2'
+      : size === 'field'
+        ? 'px-3 py-2 rounded-xl text-sm gap-2'
+        : 'px-3.5 py-2.5 rounded-2xl text-xs gap-2'
 
   const surfaceClasses =
     error
@@ -149,7 +151,7 @@ export function CustomSelect<T extends string | number>({
           </span>
         </span>
         <ChevronDown
-          size={size === 'sm' ? 13 : 15}
+          size={size === 'sm' ? 13 : size === 'field' ? 16 : 15}
           className={`shrink-0 text-[#7e8779] transition-transform duration-200 ${
             isOpen ? 'rotate-180 text-[#326318]' : ''
           }`}
@@ -187,7 +189,7 @@ export function CustomSelect<T extends string | number>({
                       onChange(opt.value)
                       setIsOpen(false)
                     }}
-                    className={`mb-0.5 flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold transition-all last:mb-0 ${
+                    className={`mb-0.5 flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left ${size === 'field' ? 'text-sm' : 'text-xs'} font-semibold transition-all last:mb-0 ${
                       isSelected
                         ? 'bg-[#326318]/15 font-bold text-[#326318]'
                         : 'text-[#353d2f] hover:bg-[#326318]/10 hover:text-[#326318]'

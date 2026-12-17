@@ -22,7 +22,9 @@ export function useShopOrders(params: FetchOrdersParams = {}) {
   return useQuery({
     queryKey: [SHOP_ORDERS_KEY, params],
     queryFn: () => orderService.fetchShopOrders(params),
-    refetchInterval: 20_000,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
   })
 }
 

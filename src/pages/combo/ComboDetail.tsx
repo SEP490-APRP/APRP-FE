@@ -33,7 +33,7 @@ import {
   useMysteryBoxReviews,
   useReactToReview,
 } from '@/features/review'
-import { useUser } from '@/features/user'
+import { usePublicShop } from '@/features/user'
 import { comboService, mysteryBoxService, type BuildCombo, type MysteryBox } from '@/services'
 import { useAuth } from '@/stores'
 import { useChatStore } from '@/stores/useChatStore'
@@ -190,7 +190,7 @@ export default function ComboDetail() {
     ? mysteryData?.shopName || 'Nhà vườn CapNong'
     : comboData?.shop?.shopName || 'Nhà vườn CapNong'
   const shopReviews = useShopReviews(shopId).data ?? []
-  const shopOwner = useUser(shopId, { enabled: isAuthenticated && !!shopId }).data ?? null
+  const shopOwner = usePublicShop(shopId, { enabled: !!shopId }).data ?? null
 
   // Đánh giá trung bình
   const avgRating =
@@ -234,6 +234,10 @@ export default function ComboDetail() {
   }
 
   const handleAddToCart = async (buyNow = false) => {
+    if (shopOwner && (shopOwner.status !== 'ACTIVE' || shopOwner.shopActive === false)) {
+      globalShowAlert('Cửa hàng hiện đang tạm nghỉ bán, chưa thể đặt mua sản phẩm.', 'Thông báo', 'info')
+      return
+    }
     if (numericId <= 0) return
     if (!isAuthenticated) {
       navigate('/login', { state: { from: location } })

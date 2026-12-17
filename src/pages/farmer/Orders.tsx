@@ -201,7 +201,7 @@ export default function Orders({ onOpenOrderPrep, onInfo }: OrdersProps) {
       case 'PAID':
         return (
           <span className="px-3 py-1 rounded-full text-[11px] font-black bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1.5">
-            <CheckCircle2 size={12} /> Đã thanh toán QR (Cần duyệt)
+            <CheckCircle2 size={12} /> Đã thanh toán (Cần duyệt)
           </span>
         )
       case 'CONFIRMED':
@@ -397,7 +397,25 @@ export default function Orders({ onOpenOrderPrep, onInfo }: OrdersProps) {
             const isPending = ord.status === 'PENDING' || ord.status === 'PAID'
             const isConfirmed = ord.status === 'CONFIRMED'
             const isReady = ord.status === 'READY'
-            const isPaid = ord.status === 'PAID' || ord.paymentMethod === 'PAYOS'
+            const rawMethod = (ord.paymentMethod || '').toUpperCase()
+            const isOnlinePaid =
+              ord.status === 'PAID' || rawMethod === 'PAYOS' || rawMethod === 'WALLET' || rawMethod === 'TRANSFER'
+            const paymentBadgeLabel =
+              rawMethod === 'PAYOS'
+                ? 'VietQR PayOS'
+                : rawMethod === 'WALLET'
+                  ? 'Ví CapNong'
+                  : rawMethod === 'TRANSFER'
+                    ? 'Chuyển khoản'
+                    : ord.status === 'PAID'
+                      ? 'Đã thanh toán QR'
+                      : 'Thu COD'
+            const paidBannerText =
+              rawMethod === 'WALLET'
+                ? 'Khách đã thanh toán qua Ví CapNong!'
+                : rawMethod === 'TRANSFER'
+                  ? 'Khách đã chuyển khoản thanh toán!'
+                  : 'Khách đã thanh toán qua VietQR!'
 
             return (
               <div
@@ -413,12 +431,12 @@ export default function Orders({ onOpenOrderPrep, onInfo }: OrdersProps) {
                     </span>
                     {renderStatusBadge(ord.status)}
                     <span
-                      className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase ${ord.paymentMethod === 'PAYOS'
+                      className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase ${isOnlinePaid
                           ? 'bg-[#f1f8ec] text-[#326318] border border-[#cfe6c4]'
                           : 'bg-gray-50 text-gray-700 border border-gray-200'
                         }`}
                     >
-                      {ord.paymentMethod === 'PAYOS' ? 'VietQR PayOS' : 'Thu COD'}
+                      {paymentBadgeLabel}
                     </span>
                   </div>
 
@@ -585,11 +603,11 @@ export default function Orders({ onOpenOrderPrep, onInfo }: OrdersProps) {
                       {/* FLOW A: PENDING / PAID (Chờ xác nhận) */}
                       {isPending && (
                         <div className="space-y-2.5">
-                          {isPaid && (
+                          {isOnlinePaid && (
                             <div className="p-2 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-800 flex items-center gap-2">
                               <CheckCircle2 size={15} className="text-blue-600 shrink-0" />
                               <span>
-                                <strong>Khách đã thanh toán qua VietQR!</strong> Shop chỉ cần bấm
+                                <strong>{paidBannerText}</strong> Shop chỉ cần bấm
                                 xác nhận và chuẩn bị hàng.
                               </span>
                             </div>
@@ -903,6 +921,7 @@ export default function Orders({ onOpenOrderPrep, onInfo }: OrdersProps) {
                 </div>
                 <button
                   type="button"
+                  aria-label="Đóng"
                   onClick={() => setSelectedOrder(null)}
                   className="size-7 rounded-lg bg-[#f4f7f1] hover:bg-[#eaf0e6] flex items-center justify-center text-[#555d4e] cursor-pointer"
                 >

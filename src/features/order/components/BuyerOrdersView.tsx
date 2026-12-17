@@ -274,7 +274,11 @@ export const BuyerOrdersView: React.FC = () => {
       (o) =>
         String(o.orderId || o.id).includes(kw) ||
         (o.shopName && o.shopName.toLowerCase().includes(kw)) ||
-        (o.items && o.items.some((it) => it.productName && it.productName.toLowerCase().includes(kw))),
+        (o.items &&
+          o.items.some((it) => {
+            const name = it.itemName || it.productName
+            return name && name.toLowerCase().includes(kw)
+          })),
     )
   }, [orders, searchKeyword])
 

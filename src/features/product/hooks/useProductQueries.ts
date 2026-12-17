@@ -90,7 +90,7 @@ export type ProductDetailData = { product: ProductResponse | null; related: Prod
 
 /**
  * Chi tiết sản phẩm theo id số hoặc slug catalog, kèm gallery ảnh và tối đa 4 sản phẩm liên quan
- * (ưu tiên cùng shop). Không tìm thấy thì lấy sản phẩm đầu tiên, giống bản cũ.
+ * (ưu tiên cùng shop). Trả về product = null nếu không tìm thấy hoặc không khả dụng.
  */
 export function useProductDetail(idOrSlug: string) {
   return useQuery({
@@ -98,22 +98,25 @@ export function useProductDetail(idOrSlug: string) {
     enabled: idOrSlug !== '',
     queryFn: async (): Promise<ProductDetailData> => {
       const idNum = Number(idOrSlug)
+      const isNumericId = !isNaN(idNum) && idNum > 0
       let found: ProductResponse | null = null
 
-      if (!isNaN(idNum) && idNum > 0) {
+      if (isNumericId) {
         try {
           const res = await productService.getById(idNum)
           if (res.result) found = res.result
         } catch {
-          /* fallback to list */
+          return { product: null, related: [] }
         }
       }
 
       const products = await fetchForBuyer()
       if (!found) {
-        const targetId =
-          !isNaN(idNum) && idNum > 0 ? idNum : SLUG_TO_ID[idOrSlug.toLowerCase()] || 701
-        found = products.find((p) => p.id === targetId || String(p.id) === idOrSlug) ?? products[0]
+        const mappedId = !isNumericId ? SLUG_TO_ID[idOrSlug.toLowerCase()] : undefined
+        const targetId = isNumericId ? idNum : mappedId
+        if (targetId != null) {
+          found = products.find((p) => p.id === targetId || String(p.id) === idOrSlug) ?? null
+        }
       }
       if (!found) return { product: null, related: [] }
 
@@ -163,6 +166,8 @@ export function useCreateProduct() {
     mutationFn: (request: ProductCreationRequest) => productService.createProduct(request),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: productKeys.all })
+      queryClient.invalidateQueries({ queryKey: ['combos'] })
+      queryClient.invalidateQueries({ queryKey: ['mystery-boxes'] })
     },
   })
 }
@@ -176,6 +181,8 @@ export function useUpdateProduct() {
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: productKeys.all })
       queryClient.invalidateQueries({ queryKey: productKeys.detail(String(variables.id)) })
+      queryClient.invalidateQueries({ queryKey: ['combos'] })
+      queryClient.invalidateQueries({ queryKey: ['mystery-boxes'] })
     },
   })
 }
@@ -187,6 +194,8 @@ export function useDeleteProduct() {
     mutationFn: (id: number) => productService.deleteProduct(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: productKeys.all })
+      queryClient.invalidateQueries({ queryKey: ['combos'] })
+      queryClient.invalidateQueries({ queryKey: ['mystery-boxes'] })
     },
   })
 }
@@ -238,6 +247,8 @@ export function useUploadProductImage() {
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: productKeys.images(variables.productId) })
       queryClient.invalidateQueries({ queryKey: productKeys.all })
+      queryClient.invalidateQueries({ queryKey: ['combos'] })
+      queryClient.invalidateQueries({ queryKey: ['mystery-boxes'] })
     },
   })
 }
@@ -251,6 +262,8 @@ export function useSetPrimaryProductImage() {
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: productKeys.images(variables.productId) })
       queryClient.invalidateQueries({ queryKey: productKeys.all })
+      queryClient.invalidateQueries({ queryKey: ['combos'] })
+      queryClient.invalidateQueries({ queryKey: ['mystery-boxes'] })
     },
   })
 }
@@ -269,6 +282,8 @@ export function useDeleteProductImage() {
       )
       queryClient.invalidateQueries({ queryKey: productKeys.images(variables.productId) })
       queryClient.invalidateQueries({ queryKey: productKeys.all })
+      queryClient.invalidateQueries({ queryKey: ['combos'] })
+      queryClient.invalidateQueries({ queryKey: ['mystery-boxes'] })
     },
   })
 }
@@ -277,7 +292,11 @@ export function useApproveProduct() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (productId: number) => productService.approveProduct(productId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: productKeys.all }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: productKeys.all })
+      queryClient.invalidateQueries({ queryKey: ['combos'] })
+      queryClient.invalidateQueries({ queryKey: ['mystery-boxes'] })
+    },
   })
 }
 
@@ -286,7 +305,11 @@ export function useRejectProduct() {
   return useMutation({
     mutationFn: ({ productId, reason }: { productId: number; reason: string }) =>
       productService.rejectProduct(productId, reason),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: productKeys.all }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: productKeys.all })
+      queryClient.invalidateQueries({ queryKey: ['combos'] })
+      queryClient.invalidateQueries({ queryKey: ['mystery-boxes'] })
+    },
   })
 }
 
@@ -300,6 +323,8 @@ export function useApproveProductImage() {
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: productKeys.images(variables.productId) })
       queryClient.invalidateQueries({ queryKey: productKeys.all })
+      queryClient.invalidateQueries({ queryKey: ['combos'] })
+      queryClient.invalidateQueries({ queryKey: ['mystery-boxes'] })
     },
   })
 }

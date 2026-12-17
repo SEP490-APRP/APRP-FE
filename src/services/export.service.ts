@@ -118,4 +118,49 @@ export const exportService = {
     document.body.removeChild(link)
     URL.revokeObjectURL(url)
   },
+
+  async exportShopRevenueExcel(
+    periodLabel: string,
+    stats: {
+      revenueStr: string
+      ordersCount: string
+      ratingStr: string
+      rescueKgStr: string
+    },
+    orders: import('@/types/order.types').OrderResponse[],
+  ): Promise<void> {
+    const summaryRows = [
+      `BÁO CÁO DOANH THU GIAN HÀNG CAPNONG (${periodLabel})`,
+      `Ngày xuất,"${new Date().toLocaleString('vi-VN')}"`,
+      `Doanh thu,"${stats.revenueStr}"`,
+      `Số đơn,"${stats.ordersCount}"`,
+      `Đánh giá,"${stats.ratingStr}"`,
+      `Sản lượng,"${stats.rescueKgStr}"`,
+      '',
+    ].join('\n')
+
+    const headers = 'Mã Đơn,Khách Hàng,Phương Thức TT,Tiền Hàng (VNĐ),Phí Giao (VNĐ),Tổng Thanh Toán (VNĐ),Trạng Thái,Thời Gian Đặt\n'
+    const rows = orders.map((o) => {
+      const id = o.orderId ?? o.id ?? ''
+      const cust = `"${(o.recipientName || '').replace(/"/g, '""')}"`
+      const pay = o.paymentMethod || 'COD'
+      const itemsSubtotal = (o.items || []).reduce((s, it) => s + Number(it.subtotal ?? (it.quantity || 0) * (it.unitPrice || 0)), 0)
+      const ship = Number(o.shippingFee || 0)
+      const total = Number(o.totalAmount || 0)
+      const status = o.status || ''
+      const date = o.createdAt ? new Date(o.createdAt).toLocaleString('vi-VN') : ''
+      return `#ORD-${id},${cust},${pay},${itemsSubtotal},${ship},${total},${status},"${date}"`
+    }).join('\n')
+
+    const csvContent = `\uFEFF${summaryRows}\n${headers}${rows}`
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.setAttribute('href', url)
+    link.setAttribute('download', `Bao_cao_doanh_thu_CapNong_${new Date().toISOString().slice(0, 10)}.csv`)
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+  },
 }

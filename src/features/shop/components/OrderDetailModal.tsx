@@ -86,6 +86,8 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
             </p>
           </div>
           <button
+            type="button"
+            aria-label="Đóng"
             onClick={onClose}
             className="size-8 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors"
           >
@@ -151,12 +153,17 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
             }, 0)
             const shippingFee = Number(order.shippingFee ?? 0)
             const voucherDiscount = Number(order.voucherDiscountAmount ?? 0)
+            const rawMethod = (order.paymentMethod ?? '').toUpperCase()
             const paymentLabel =
-              (order.paymentMethod ?? '').toUpperCase() === 'PAYOS'
+              rawMethod === 'PAYOS'
                 ? 'Chuyển khoản VietQR (PayOS)'
-                : (order.paymentMethod ?? '').toUpperCase() === 'WALLET'
+                : rawMethod === 'WALLET'
                   ? 'Ví CapNong'
-                  : 'Thanh toán tiền mặt (COD)'
+                  : rawMethod === 'TRANSFER'
+                    ? 'Chuyển khoản ngân hàng'
+                    : order.status === 'PAID'
+                      ? 'Đã thanh toán online'
+                      : 'Thanh toán tiền mặt (COD)'
             return (
               <div className="bg-emerald-50/80 border border-emerald-100 rounded-2xl px-4 py-3 space-y-1.5 text-xs">
                 <div className="flex justify-between items-center text-gray-600">

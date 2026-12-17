@@ -42,7 +42,7 @@ const COMBO_TYPE_OPTIONS: { value: string; label: string }[] = [
 
 const COMBO_REGION_OPTIONS: { value: string; label: string }[] = [
   { value: 'MIEN_BAC', label: 'Miền Bắc' },
-  { value: 'MIEN_TRUNG', label: 'Miền Trung (gồm Đà Lạt & Tây Nguyên)' },
+  { value: 'MIEN_TRUNG', label: 'Miền Trung ' },
   { value: 'MIEN_NAM', label: 'Miền Nam' },
   { value: 'MIEN_TAY', label: 'Miền Tây' },
 ]
@@ -426,6 +426,7 @@ export default function ComboBuilder({ initialCombo: rawInitialCombo, onAddCombo
           </div>
           <button
             type="button"
+            aria-label="Đóng"
             onClick={onClose}
             className="p-1.5 rounded-full hover:bg-gray-100 text-gray-400 hover:text-gray-700 transition-colors cursor-pointer"
           >

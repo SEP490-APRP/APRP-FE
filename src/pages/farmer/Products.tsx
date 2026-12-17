@@ -510,7 +510,7 @@ export default function Products({
                 : 'border-transparent text-[#7e8779] hover:text-[#1c2216]'
             }`}
           >
-            Tất Cả Mặt Hàng ({displayItems.length})
+            Tất Cả Mặt Hàng ({itemsByStatus.length})
           </button>
           <button
             type="button"

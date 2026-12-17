@@ -13,6 +13,7 @@ export const userKeys = {
   all: ['users'] as const,
   list: () => [...userKeys.all, 'list'] as const,
   detail: (id: number) => [...userKeys.all, 'detail', id] as const,
+  publicShop: (id: number) => [...userKeys.all, 'public-shop', id] as const,
   report: (params: UserReportParams) => [...userKeys.all, 'report', params] as const,
   byRole: (roles: string[], status: string | null, page: number, size: number) =>
     [...userKeys.all, 'by-role', { roles, status, page, size }] as const,
@@ -55,6 +56,15 @@ export function useUser(id: number | undefined, options: { enabled?: boolean } =
     queryKey: userKeys.detail(id ?? 0),
     queryFn: async () => (await userService.getUserById(id!)).result ?? null,
     enabled: id != null && (options.enabled ?? true),
+  })
+}
+
+/** Thông tin gian hàng công khai cho Guest / Buyer (không yêu cầu đăng nhập). */
+export function usePublicShop(id: number | undefined, options: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: userKeys.publicShop(id ?? 0),
+    queryFn: async () => (await userService.getPublicShopById(id!)).result ?? null,
+    enabled: id != null && id > 0 && (options.enabled ?? true),
   })
 }
 
@@ -112,6 +122,24 @@ export function useSetUserActive() {
         active ? { status: 'ACTIVE', lockedAt: undefined } : { status: 'INACTIVE' },
       )
       void queryClient.invalidateQueries({ queryKey: userKeys.all })
+    },
+  })
+}
+
+/** Shop tự bật/tắt trạng thái mở bán (ĐANG BÁN / TẠM NGHỈ). */
+export function useToggleMyShopActive() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (active: boolean) => userService.updateMyShopActive(active),
+    onSuccess: (res) => {
+      const updated = res.result
+      if (updated) {
+        patchCachedUser(queryClient, updated.id, { shopActive: updated.shopActive })
+      }
+      void queryClient.invalidateQueries({ queryKey: userKeys.all })
+      void queryClient.invalidateQueries({ queryKey: ['products'] })
+      void queryClient.invalidateQueries({ queryKey: ['combos'] })
+      void queryClient.invalidateQueries({ queryKey: ['mystery-boxes'] })
     },
   })
 }

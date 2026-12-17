@@ -174,8 +174,10 @@ const ShopVouchers: React.FC<ShopVouchersProps> = ({ shopId: propShopId, onBack:
                     </div>
                     <h3 className="mt-1 text-2xl font-black text-gray-900">{discountLabel}</h3>
                     <p className="mt-1 text-sm font-bold text-gray-500">
-                      Tối đa {formatMoney(Number(voucher.maxDiscount || 0))} · Đơn từ{' '}
-                      {formatMoney(Number(voucher.minOrderValue || 0))}
+                      {voucher.voucherType === 'PERCENTAGE' && Number(voucher.maxDiscount || 0) > 0
+                        ? `Tối đa ${formatMoney(Number(voucher.maxDiscount))} · `
+                        : ''}
+                      Đơn từ {formatMoney(Number(voucher.minOrderValue || 0))}
                     </p>
                   </div>
                   <button

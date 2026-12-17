@@ -49,7 +49,7 @@ const SORT_BY_OPTIONS = [
 import { useShopMysteryBoxes } from '@/features/mystery-box'
 import { useShopProducts, useShopCombos } from '@/features/product'
 import { useReactToReview, useShopReviews } from '@/features/review'
-import { useUser } from '@/features/user'
+import { usePublicShop } from '@/features/user'
 import { useReceiveVoucher, useShopVouchers } from '@/features/voucher'
 import { globalShowAlert } from '@/components/common/Popup'
 import { useChatStore } from '@/stores/useChatStore'
@@ -89,13 +89,15 @@ const ShopProducts: React.FC<ShopProductsProps> = ({
   })
 
   const productsQuery = useShopProducts(shopId)
-  const shopQuery = useUser(shopId)
+  const shopQuery = usePublicShop(shopId)
   const reviewsQuery = useShopReviews(shopId)
   const boxesQuery = useShopMysteryBoxes(shopId)
   const combosQuery = useShopCombos(shopId)
 
   const products = productsQuery.data ?? []
   const shopInfo = shopQuery.data ?? null
+  const isShopOpen = shopInfo ? (shopInfo.status === 'ACTIVE' && shopInfo.shopActive !== false) : true
+  const isShopPaused = Boolean(shopInfo && !isShopOpen)
   const reviews = reviewsQuery.data ?? []
   const mysteryBoxes = boxesQuery.data ?? []
   const combos = combosQuery.data ?? []
@@ -142,6 +144,10 @@ const ShopProducts: React.FC<ShopProductsProps> = ({
   }, [])
 
   const handleAddToCart = async (productId: number) => {
+    if (isShopPaused) {
+      globalShowAlert('Cửa hàng hiện đang tạm nghỉ bán, chưa thể thêm sản phẩm vào giỏ.', 'Thông báo', 'info')
+      return
+    }
     if (!isAuthenticated) {
       onOpenLogin()
       return
@@ -162,6 +168,10 @@ const ShopProducts: React.FC<ShopProductsProps> = ({
   }
 
   const handleAddBoxToCart = async (boxId: number) => {
+    if (isShopPaused) {
+      globalShowAlert('Cửa hàng hiện đang tạm nghỉ bán, chưa thể thêm túi mù vào giỏ.', 'Thông báo', 'info')
+      return
+    }
     if (!isAuthenticated) {
       onOpenLogin()
       return
@@ -186,6 +196,10 @@ const ShopProducts: React.FC<ShopProductsProps> = ({
   }
 
   const handleAddComboToCart = async (comboId: number) => {
+    if (isShopPaused) {
+      globalShowAlert('Cửa hàng hiện đang tạm nghỉ bán, chưa thể thêm combo vào giỏ.', 'Thông báo', 'info')
+      return
+    }
     if (!isAuthenticated) {
       onOpenLogin()
       return
@@ -440,10 +454,12 @@ const ShopProducts: React.FC<ShopProductsProps> = ({
                       Đã xác thực
                     </span>
                   )}
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-sun-100 text-soil-700 border border-sun-300/40">
-                    <Award className="size-3" />
-                    Chuẩn VietGAP
-                  </span>
+                  {/vietgap/i.test(shopInfo?.achievement || '') && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-sun-100 text-soil-700 border border-sun-300/40">
+                      <Award className="size-3" />
+                      Chuẩn VietGAP
+                    </span>
+                  )}
                 </div>
 
                 {/* Chi tiết liên hệ & địa chỉ */}
@@ -460,15 +476,9 @@ const ShopProducts: React.FC<ShopProductsProps> = ({
                       <span>Hotline: <strong className="text-ink font-semibold">{shopInfo.phoneNumber || shopInfo.phone}</strong></span>
                     </p>
                   )}
-                  {shopInfo?.email && (
-                    <p className="flex items-center gap-1 font-medium">
-                      <Mail className="size-3 text-leaf-700 shrink-0" />
-                      <span>{shopInfo.email}</span>
-                    </p>
-                  )}
-                  <p className="flex items-center gap-1 font-medium text-leaf-700">
-                    <Clock className="size-3 text-leaf-600 shrink-0" />
-                    <span>{shopInfo?.status === 'ACTIVE' ? 'Đang mở cửa đón khách' : 'Tạm nghỉ'}</span>
+                  <p className={`flex items-center gap-1 font-medium ${isShopOpen ? 'text-leaf-700' : 'text-amber-700'}`}>
+                    <Clock className={`size-3 shrink-0 ${isShopOpen ? 'text-leaf-600' : 'text-amber-600'}`} />
+                    <span>{isShopOpen ? 'Đang mở cửa đón khách' : 'Tạm nghỉ'}</span>
                   </p>
                 </div>
 
@@ -620,7 +630,11 @@ const ShopProducts: React.FC<ShopProductsProps> = ({
               </div>
               <div className="min-w-0">
                 <p className="text-sm font-bold text-ink leading-tight">
-                  {reviews.length > 0 ? averageRating : '5.0'}
+                  {shopInfo?.ratingAverage && shopInfo.ratingAverage > 0
+                    ? shopInfo.ratingAverage.toFixed(1)
+                    : reviews.length > 0
+                      ? averageRating
+                      : '0.0'}
                   <span className="text-[11px] text-ink-muted font-normal ml-1">
                     ({reviews.length})
                   </span>
@@ -839,6 +853,8 @@ const ShopProducts: React.FC<ShopProductsProps> = ({
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-leaf-50 text-leaf-700 border border-leaf-200">
                       {selectedCategory}
                       <button
+                        type="button"
+                        aria-label="Đóng"
                         onClick={() => setSelectedCategory(null)}
                         className="cursor-pointer hover:text-leaf-900"
                       >
@@ -981,9 +997,9 @@ const ShopProducts: React.FC<ShopProductsProps> = ({
 
                               <button
                                 onClick={() => handleAddToCart(product.id)}
-                                disabled={isOutOfStock || isAddingItem('PRODUCT', product.id)}
+                                disabled={isOutOfStock || isShopPaused || isAddingItem('PRODUCT', product.id)}
                                 className="p-1.5 bg-leaf-700 hover:bg-leaf-800 text-white rounded-lg transition-all shadow-2xs disabled:bg-line disabled:text-ink-muted cursor-pointer disabled:cursor-not-allowed hover:scale-105 active:scale-95 shrink-0"
-                                title="Thêm vào giỏ hàng"
+                                title={isShopPaused ? 'Cửa hàng đang tạm nghỉ' : 'Thêm vào giỏ hàng'}
                               >
                                 {isAddingItem('PRODUCT', product.id) ? (
                                   <Loader2 className="size-3.5 animate-spin" />
@@ -1204,7 +1220,7 @@ const ShopProducts: React.FC<ShopProductsProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleAddComboToCart(comboId)}
-                                  disabled={isAdding || isOutOfStock}
+                                  disabled={isAdding || isOutOfStock || isShopPaused}
                                   className="flex-1 inline-flex items-center justify-center gap-1.5 h-8 px-2 rounded-lg bg-[#326318] hover:bg-[#254b12] text-white text-xs font-bold transition-all shadow-sm hover:shadow active:scale-[0.98] disabled:bg-[#d6dccf] disabled:text-[#838d7b] disabled:cursor-not-allowed disabled:shadow-none text-center cursor-pointer"
                                 >
                                   {isAdding ? (
@@ -1212,7 +1228,7 @@ const ShopProducts: React.FC<ShopProductsProps> = ({
                                   ) : (
                                     <ShoppingCart className="size-3.5 shrink-0" />
                                   )}
-                                  <span className="truncate">{isOutOfStock ? 'Hết hàng' : 'Thêm giỏ'}</span>
+                                  <span className="truncate">{isShopPaused ? 'Tạm nghỉ' : isOutOfStock ? 'Hết hàng' : 'Thêm giỏ'}</span>
                                 </button>
                               </div>
                             </div>
@@ -1326,7 +1342,7 @@ const ShopProducts: React.FC<ShopProductsProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleAddBoxToCart(boxId)}
-                                  disabled={isAdding || isOutOfStock}
+                                  disabled={isAdding || isOutOfStock || isShopPaused}
                                   className="flex-1 inline-flex items-center justify-center gap-1.5 h-8 px-2 rounded-lg bg-[#326318] hover:bg-[#254b12] text-white text-xs font-bold transition-all shadow-sm hover:shadow active:scale-[0.98] disabled:bg-[#d6dccf] disabled:text-[#838d7b] disabled:cursor-not-allowed disabled:shadow-none text-center cursor-pointer"
                                 >
                                   {isAdding ? (
@@ -1334,7 +1350,7 @@ const ShopProducts: React.FC<ShopProductsProps> = ({
                                   ) : (
                                     <ShoppingCart className="size-3.5 shrink-0" />
                                   )}
-                                  <span className="truncate">{isOutOfStock ? 'Hết hàng' : 'Thêm giỏ'}</span>
+                                  <span className="truncate">{isShopPaused ? 'Tạm nghỉ' : isOutOfStock ? 'Hết hàng' : 'Thêm giỏ'}</span>
                                 </button>
                               </div>
                             </div>

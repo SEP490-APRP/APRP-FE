@@ -162,12 +162,12 @@ export const CancelOrderModal: React.FC<CancelOrderModalProps> = ({
                     <div key={idx} className="flex items-center gap-3">
                       <img
                         src={it.imageUrl || '/images/default-produce.png'}
-                        alt={it.productName || 'Nông sản'}
+                        alt={it.itemName || it.productName || 'Nông sản'}
                         className="w-11 h-11 rounded-lg object-cover border border-[#d6e0cc] shrink-0 bg-white"
                       />
                       <div className="flex-1 min-w-0">
                         <p className="text-xs font-bold text-[#1c2216] truncate">
-                          {it.productName || it.mysteryBoxType || 'Sản phẩm nông sản'}
+                          {it.itemName || it.productName || it.mysteryBoxType || 'Sản phẩm nông sản'}
                         </p>
                         <p className="text-[11px] text-stone-500">
                           Số lượng: <strong className="text-stone-700">{it.quantity}</strong>
