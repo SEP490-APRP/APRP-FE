@@ -10,15 +10,15 @@ interface ShippingTipsCardProps {
 
 export const ShippingTipsCard: React.FC<ShippingTipsCardProps> = ({ tips }) => {
   const navigate = useNavigate()
-  const toggleOpen = useChatbotStore((s) => s.toggleOpen)
+  const setOpen = useChatbotStore((s) => s.setOpen)
 
   const handleOpenCart = () => {
-    toggleOpen()
+    setOpen(false)
     navigate('/cart')
   }
 
   const handleOpenVouchers = () => {
-    toggleOpen()
+    setOpen(false)
     navigate('/my-vouchers?tab=SHIPPING')
   }
 

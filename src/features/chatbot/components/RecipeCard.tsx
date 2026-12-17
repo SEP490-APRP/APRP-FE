@@ -5,9 +5,10 @@ import { useChatbotStore } from '../stores/useChatbotStore'
 
 interface RecipeCardProps {
   recipe: RecipeSuggestionDto
+  isHistory?: boolean
 }
 
-export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe }) => {
+export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe, isHistory = false }) => {
   const selectOption = useChatbotStore((s) => s.selectOption)
   const isLoading = useChatbotStore((s) => s.isLoading)
 
@@ -70,8 +71,9 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe }) => {
                   <button
                     type="button"
                     onClick={() => selectOption(item, 1)}
-                    disabled={isLoading}
-                    className="flex items-center gap-0.5 px-2 py-1 rounded bg-orange-500 hover:bg-orange-600 text-white text-[11px] font-bold active:scale-95 transition-all"
+                    disabled={isLoading || isHistory}
+                    title={isHistory ? 'Hỏi lại để cập nhật giá & tồn kho mới nhất' : 'Thêm nguyên liệu vào giỏ'}
+                    className="flex items-center gap-0.5 px-2 py-1 rounded bg-orange-500 hover:bg-orange-600 text-white text-[11px] font-bold active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
                   >
                     <Plus className="w-3 h-3" />
                     <span>Lấy thêm</span>

@@ -15,26 +15,27 @@ import { useChatbotStore } from '../stores/useChatbotStore'
 
 interface MysteryBoxQaCardProps {
   mysteryBox: MysteryBoxQaDto
+  isHistory?: boolean
 }
 
-export const MysteryBoxQaCard: React.FC<MysteryBoxQaCardProps> = ({ mysteryBox }) => {
+export const MysteryBoxQaCard: React.FC<MysteryBoxQaCardProps> = ({ mysteryBox, isHistory = false }) => {
   const navigate = useNavigate()
-  const toggleOpen = useChatbotStore((s) => s.toggleOpen)
+  const setOpen = useChatbotStore((s) => s.setOpen)
   const selectOption = useChatbotStore((s) => s.selectOption)
   const isLoading = useChatbotStore((s) => s.isLoading)
 
   const handleViewDetail = () => {
-    toggleOpen()
-    navigate('/combo-tui-mu')
+    setOpen(false)
+    navigate(mysteryBox.boxItem?.itemId ? `/mystery-box/${mysteryBox.boxItem.itemId}` : '/combo-tui-mu')
   }
 
   const handleNavigateFresh = () => {
-    toggleOpen()
+    setOpen(false)
     navigate('/nong-san-tuoi')
   }
 
   const handleNavigateCombos = () => {
-    toggleOpen()
+    setOpen(false)
     navigate('/combo-tui-mu')
   }
 
@@ -194,7 +195,8 @@ export const MysteryBoxQaCard: React.FC<MysteryBoxQaCardProps> = ({ mysteryBox }
             <button
               type="button"
               onClick={() => selectOption(mysteryBox.boxItem!, 1)}
-              disabled={isLoading}
+              disabled={isLoading || isHistory}
+              title={isHistory ? 'Hỏi lại để cập nhật hộp bí ẩn hôm nay' : 'Thêm hộp bí ẩn vào giỏ'}
               className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 active:scale-95 text-white text-xs font-semibold shadow-sm transition-all cursor-pointer disabled:opacity-50 whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />

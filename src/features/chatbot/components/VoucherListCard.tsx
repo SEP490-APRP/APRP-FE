@@ -28,11 +28,12 @@ const VOUCHER_LIMIT_REACHED = 9005
 
 interface VoucherListCardProps {
   vouchers: VoucherItemDto[]
+  isHistory?: boolean
 }
 
-export const VoucherListCard: React.FC<VoucherListCardProps> = ({ vouchers }) => {
+export const VoucherListCard: React.FC<VoucherListCardProps> = ({ vouchers, isHistory = false }) => {
   const navigate = useNavigate()
-  const toggleOpen = useChatbotStore((s) => s.toggleOpen)
+  const setOpen = useChatbotStore((s) => s.setOpen)
 
   const [claimedMap, setClaimedMap] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {}
@@ -58,7 +59,7 @@ export const VoucherListCard: React.FC<VoucherListCardProps> = ({ vouchers }) =>
   }
 
   const handleViewDetail = (voucher: VoucherItemDto) => {
-    toggleOpen()
+    setOpen(false)
     if (voucher.shopId) {
       navigate(`/cua-hang/${voucher.shopId}/voucher`)
       return
@@ -131,7 +132,7 @@ export const VoucherListCard: React.FC<VoucherListCardProps> = ({ vouchers }) =>
         <button
           type="button"
           onClick={() => {
-            toggleOpen()
+            setOpen(false)
             navigate('/my-vouchers')
           }}
           className="text-[11px] text-[#2f5c1b] hover:text-[#1e3b0e] hover:underline flex items-center gap-0.5 cursor-pointer font-semibold"
@@ -142,7 +143,7 @@ export const VoucherListCard: React.FC<VoucherListCardProps> = ({ vouchers }) =>
         </button>
       </div>
 
-      <div className="space-y-2 max-h-72 overflow-y-auto pr-1 no-scrollbar">
+      <div className="space-y-2 max-h-72 overflow-y-auto pr-1 scrollbar-none">
         {vouchers.map((v) => {
           const isClaimed = !!claimedMap[v.code]
           const isOutOfStock = !!v.isOutOfStock && !isClaimed
@@ -175,7 +176,7 @@ export const VoucherListCard: React.FC<VoucherListCardProps> = ({ vouchers }) =>
                         <button
                           type="button"
                           onClick={() => {
-                            toggleOpen()
+                            setOpen(false)
                             if (v.shopId) navigate(`/cua-hang/${v.shopId}/voucher`)
                           }}
                           className="text-[10px] text-soil-500 hover:text-emerald-800 flex items-center gap-0.5 truncate max-w-[120px] hover:underline cursor-pointer"
@@ -307,7 +308,7 @@ export const VoucherListCard: React.FC<VoucherListCardProps> = ({ vouchers }) =>
             <button
               type="button"
               onClick={() => {
-                toggleOpen()
+                setOpen(false)
                 if (v.shopId) navigate(`/cua-hang/${v.shopId}/voucher`)
               }}
               className="text-[10px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 px-1.5 py-0.5 rounded border border-amber-200 flex items-center gap-0.5 truncate max-w-[130px] transition-colors cursor-pointer"
@@ -360,10 +361,10 @@ export const VoucherListCard: React.FC<VoucherListCardProps> = ({ vouchers }) =>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    disabled={isLoadingThis}
+                    disabled={isLoadingThis || isHistory}
                     onClick={() => handleCollect(v)}
                     className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#2f5c1b] hover:bg-[#254b12] text-white text-xs font-bold shadow-2xs active:scale-95 transition-all cursor-pointer disabled:opacity-60"
-                    title="Lưu mã giảm giá vào ví"
+                    title={isHistory ? 'Hỏi lại để kiểm tra voucher mới nhất' : 'Lưu mã giảm giá vào ví'}
                   >
                     {isLoadingThis ? (
                       <>
@@ -409,7 +410,7 @@ export const VoucherListCard: React.FC<VoucherListCardProps> = ({ vouchers }) =>
       <button
         type="button"
         onClick={() => {
-          toggleOpen()
+          setOpen(false)
           navigate('/my-vouchers')
         }}
         className="w-full mt-2 py-2 px-3 rounded-xl bg-white hover:bg-emerald-50/80 border border-emerald-200 active:scale-[0.98] text-[#2f5c1b] text-xs font-bold flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer"

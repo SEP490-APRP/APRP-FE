@@ -6,7 +6,7 @@ import { DEFAULT_TITLE, type RouteHandle } from '../router/routeMeta'
 const SECTIONED = ['/nong-san-tuoi', '/combo-tui-mu']
 
 import { CapNongLoading } from '@/components/ui/Loading'
-import { ChatbotFloatingWidget } from '@/features/chatbot'
+import { ChatbotFloatingWidget, useChatbotStore } from '@/features/chatbot'
 import { useAuth, useNotificationStore } from '@/stores'
 
 /** Loading indicator khi chuyển trang / tải lazy chunk */
@@ -39,6 +39,29 @@ export default function RootLayout() {
     pathname.startsWith('/meal-plan') ||
     pathname.startsWith('/meal-planner') ||
     pathname.startsWith('/thuc-don')
+  const isP2pChatPage =
+    pathname.startsWith('/tin-nhan') ||
+    pathname.startsWith('/messages') ||
+    pathname.startsWith('/chat') ||
+    pathname.startsWith('/admin/messages') ||
+    (pathname.startsWith('/shop') && new URLSearchParams(search).get('tab') === 'messages')
+  const isUtilityRoute =
+    pathname.startsWith('/truy-xuat') ||
+    pathname.startsWith('/oauth-success') ||
+    pathname.startsWith('/ref/') ||
+    pathname.startsWith('/shipper')
+  const shouldHideChatbot = isMealPlanPage || isP2pChatPage || isUtilityRoute
+
+  const scopeKey = `${user?.id || 'guest'}:${user?.role || 'guest'}:${user?.managedHubId ?? ''}:${user?.managedCampaignId ?? ''}`
+  useEffect(() => {
+    void useChatbotStore.getState().syncScope(scopeKey, user?.id)
+  }, [scopeKey, user?.id])
+
+  useEffect(() => {
+    if (shouldHideChatbot) {
+      useChatbotStore.getState().setOpen(false)
+    }
+  }, [shouldHideChatbot])
 
   // 0. Kết nối WebSocket Notification và tải thông báo ban đầu
   useEffect(() => {
@@ -106,8 +129,8 @@ export default function RootLayout() {
       <Suspense fallback={<PageLoading />}>
         <Outlet />
       </Suspense>
-      {/* Trợ lý AI Copilot xuất hiện trên các phân hệ có quyền (ẩn với Sub-Admin và trang Thực đơn AI vốn có AI Đồng Hành chuyên biệt) */}
-      {!isSubAdmin && !isMealPlanPage && <ChatbotFloatingWidget />}
+      {/* Trợ lý AI Copilot hiển thị theo đúng vai trò (ẩn trên trang Thực đơn AI vốn có AI Đồng Hành và trang Chat P2P để không che nút gửi) */}
+      {!shouldHideChatbot && <ChatbotFloatingWidget />}
     </div>
   )
 }

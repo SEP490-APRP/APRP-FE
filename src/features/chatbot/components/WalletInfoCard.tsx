@@ -3,6 +3,7 @@ import { Wallet, Coins, ArrowRight, ShieldAlert, CreditCard, Clock } from 'lucid
 import { Link } from 'react-router-dom'
 import type { WalletInfoDto } from '@/services/chatbot.service'
 import { useChatbotStore } from '../stores/useChatbotStore'
+import { formatWalletStatusLabel } from '../utils/chatbotLabels'
 
 interface WalletInfoCardProps {
   wallet: WalletInfoDto
@@ -19,19 +20,19 @@ const formatDate = (iso?: string) => {
 }
 
 export const WalletInfoCard: React.FC<WalletInfoCardProps> = ({ wallet }) => {
-  const toggleOpen = useChatbotStore((s) => s.toggleOpen)
+  const setOpen = useChatbotStore((s) => s.setOpen)
   const balance = wallet.balance ?? 0
   const transactions = wallet.recentTransactions ?? []
 
   return (
-    <div className="mt-3 p-3.5 rounded-xl bg-gradient-to-br from-violet-50/90 via-purple-50/60 to-indigo-50 border border-purple-200 shadow-xs space-y-3">
+    <div className="mt-3 w-full min-w-0 overflow-hidden p-3.5 rounded-xl bg-gradient-to-br from-violet-50/90 via-purple-50/60 to-indigo-50 border border-purple-200 shadow-xs space-y-3">
       <div className="flex items-center gap-2 border-b border-purple-200/80 pb-2">
-        <div className="p-1.5 rounded-lg bg-purple-600 text-white shadow-2xs">
+        <div className="p-1.5 rounded-lg bg-purple-600 text-white shadow-2xs shrink-0">
           <Wallet className="w-4 h-4" />
         </div>
-        <div>
+        <div className="min-w-0">
           <h4 className="text-xs font-bold text-soil-900">Ví CapNong</h4>
-          <span className="text-[10px] text-purple-700 font-semibold">Trạng thái: {wallet.walletStatus}</span>
+          <span className="text-[10px] text-purple-700 font-semibold">Trạng thái: {formatWalletStatusLabel(wallet.walletStatus)}</span>
         </div>
       </div>
 
@@ -97,7 +98,7 @@ export const WalletInfoCard: React.FC<WalletInfoCardProps> = ({ wallet }) => {
 
       <Link
         to={wallet.navigationUrl || '/my-wallet'}
-        onClick={() => toggleOpen()}
+        onClick={() => setOpen(false)}
         className="w-full py-2 px-3 text-xs font-bold text-white bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 rounded-lg shadow-2xs flex items-center justify-center gap-1.5 transition-all"
       >
         <span>{wallet.navigationLabel || 'Mở Ví của tôi'}</span>
