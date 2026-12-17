@@ -123,12 +123,7 @@ type WebLedgerEntry =
 /** Phân loại giao dịch theo màu và loại ví */
 export function getTransactionCategory(tx: WalletTransactionResponse): TransactionCategory {
   const typeStr = String(tx.type || '')
-  if (
-    typeStr === 'REFERRAL_COMMISSION' ||
-    (tx.walletType as string) === 'REFERRAL' ||
-    tx.description?.toLowerCase().includes('hoa hồng') ||
-    tx.description?.toLowerCase().includes('tiếp thị liên kết')
-  ) {
+  if (typeStr === 'REFERRAL_COMMISSION') {
     return 'COMMISSION'
   }
   if (tx.reserve === true || typeStr.includes('RESERVE')) {
@@ -139,6 +134,13 @@ export function getTransactionCategory(tx: WalletTransactionResponse): Transacti
   }
   if (typeStr.includes('WITHDRAW')) {
     return 'WITHDRAW'
+  }
+  if (
+    !typeStr &&
+    (tx.description?.toLowerCase().includes('hoa hồng') ||
+      tx.description?.toLowerCase().includes('tiếp thị liên kết'))
+  ) {
+    return 'COMMISSION'
   }
   return 'MAIN'
 }

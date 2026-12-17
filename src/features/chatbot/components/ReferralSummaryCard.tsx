@@ -3,6 +3,7 @@ import { Share2, ArrowRight, Copy, Check } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import type { ReferralSummaryDto } from '@/services/chatbot.service'
 import { useUiStore } from '@/stores/useUiStore'
+import { buildReferralShareUrl, copyToClipboard } from '@/utils'
 import { useChatbotStore } from '../stores/useChatbotStore'
 
 interface ReferralSummaryCardProps {
@@ -19,13 +20,13 @@ export const ReferralSummaryCard: React.FC<ReferralSummaryCardProps> = ({ data }
     v !== undefined && v !== null ? new Intl.NumberFormat('vi-VN').format(v) + '\u00A0đ' : '0\u00A0đ'
 
   const copyCode = async (code: string) => {
-    const link = `${window.location.origin}/ref/${code}`
-    try {
-      await navigator.clipboard?.writeText(link)
+    const link = buildReferralShareUrl(code)
+    const ok = await copyToClipboard(link)
+    if (ok) {
       setCopiedCode(code)
       showToast(`Đã sao chép link giới thiệu ${code}`, 'success')
       setTimeout(() => setCopiedCode((prev) => (prev === code ? null : prev)), 2000)
-    } catch {
+    } else {
       showToast('Không thể sao chép liên kết. Vui lòng thử lại.', 'error')
     }
   }

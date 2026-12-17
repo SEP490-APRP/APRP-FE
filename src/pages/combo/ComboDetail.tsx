@@ -42,6 +42,7 @@ import Pagination from '@/components/ui/Pagination'
 import { globalShowAlert } from '@/components/common/Popup'
 import { ProductShopCard } from '@/pages/product/components/ProductShopCard'
 import { ProductSharePopover } from '@/pages/product/components/ProductSharePopover'
+import { getPublicWebOrigin } from '@/utils'
 
 export default function ComboDetail() {
   const { id } = useParams<{ id: string }>()
@@ -219,7 +220,7 @@ export default function ComboDetail() {
 
   const handleStartChat = async () => {
     if (!isAuthenticated) {
-      navigate('/login')
+      navigate('/login', { state: { from: location } })
       return
     }
     if (shopId) {
@@ -235,7 +236,7 @@ export default function ComboDetail() {
   const handleAddToCart = async (buyNow = false) => {
     if (numericId <= 0) return
     if (!isAuthenticated) {
-      navigate('/login')
+      navigate('/login', { state: { from: location } })
       return
     }
     try {
@@ -382,7 +383,7 @@ export default function ComboDetail() {
             isOpen={showShareMenu}
             onClose={() => setShowShareMenu(false)}
             productUrl={window.location.href}
-            shopUrl={shopId ? `${window.location.origin}/cua-hang/${shopId}` : null}
+            shopUrl={shopId ? `${getPublicWebOrigin()}/cua-hang/${shopId}` : null}
             shopId={shopId ? Number(shopId) : undefined}
             comboId={!isMystery ? numericId : undefined}
             mysteryBoxId={isMystery ? numericId : undefined}
@@ -998,7 +999,7 @@ export default function ComboDetail() {
               shopOwner={shopOwner}
               resolvedShopId={shopId ? Number(shopId) : undefined}
               shopReviews={shopReviews}
-              shopUrl={shopId ? `${window.location.origin}/cua-hang/${shopId}` : null}
+              shopUrl={shopId ? `${getPublicWebOrigin()}/cua-hang/${shopId}` : null}
               isAuthenticated={isAuthenticated}
               onNavigateToShop={handleNavigateToShop}
               onStartChat={handleStartChat}

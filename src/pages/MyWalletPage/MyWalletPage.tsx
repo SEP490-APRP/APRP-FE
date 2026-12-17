@@ -7,6 +7,7 @@ import {
   Gift,
   Link2,
   MousePointer,
+  Package,
   PackageCheck,
   Plus,
   RefreshCw,
@@ -23,6 +24,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   MyWithdrawalList,
+  PaginationBar,
   TopupDialog,
   useConfirmTopup,
   useMyWallet,
@@ -31,6 +33,7 @@ import {
   WalletTransactionList,
   WithdrawDialog,
 } from '@/features/wallet'
+import { buildReferralShareUrl, copyToClipboard } from '@/utils'
 import { getErrorMessage } from '@/utils/errors'
 import {
   useMyReferralCommissions,
@@ -38,13 +41,28 @@ import {
   useReferralDashboard,
 } from '@/features/referral'
 import { formatVnd } from '@/services/wallet.service'
+import type { ReferralTargetType } from '@/services'
 
 const PAGE_SIZE = 10
 
 const formatRate = (rate?: number) => {
-  if (rate == null) return '2.0%'
+  if (rate == null) return '2%'
   const pct = rate > 1 ? rate : rate * 100
-  return `${pct.toFixed(1)}%`
+  return `${Number(pct.toFixed(1))}%`
+}
+
+const getTargetMeta = (targetType: ReferralTargetType, targetId: number) => {
+  switch (targetType) {
+    case 'PRODUCT':
+      return { label: 'Sản phẩm', path: `/san-pham/${targetId}`, Icon: ShoppingBag }
+    case 'BUILD_COMBO':
+      return { label: 'Combo', path: `/combo/${targetId}`, Icon: Package }
+    case 'MYSTERY_BOX':
+      return { label: 'Túi mù', path: `/mystery-box/${targetId}`, Icon: Gift }
+    case 'SHOP':
+    default:
+      return { label: 'Nhà vườn', path: `/cua-hang/${targetId}`, Icon: Store }
+  }
 }
 
 const formatDateText = (dateVal?: unknown) => {
@@ -63,24 +81,25 @@ const STEPS = [
   {
     icon: ShoppingBag,
     title: 'Chia sẻ nông sản',
-    text: 'Sao chép link tiếp thị tại trang chi tiết sản phẩm hoặc gian hàng bạn yêu thích.',
+    text: 'Sao chép link tiếp thị tại trang sản phẩm, combo, túi mù hoặc nhà vườn bạn yêu thích.',
   },
   {
     icon: Link2,
     title: 'Gửi link cho bạn bè',
-    text: 'Chia sẻ qua Zalo, Facebook, tin nhắn hoặc quét mã QR.',
+    text: 'Chia sẻ qua Zalo, Facebook, Messenger hoặc tin nhắn cho bạn bè.',
   },
   {
     icon: Users,
     title: 'Nhận hoa hồng tự động',
-    text: 'Khi bạn bè mua hàng thành công, hoa hồng 2% được tự động ghi nhận và cộng vào ví này.',
+    text: 'Khi bạn bè mua hàng thành công và hết hạn đổi trả, hoa hồng được tự động cộng vào ví này.',
   },
 ] as const
 
 export default function MyWalletPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [activeTab, setActiveTab] = useState<'overview' | 'affiliate'>('overview')
+  const initialTab = searchParams.get('tab') === 'affiliate' ? 'affiliate' : 'overview'
+  const [activeTab, setActiveTabState] = useState<'overview' | 'affiliate'>(initialTab)
   const [page, setPage] = useState(0)
   const [linksPage, setLinksPage] = useState(0)
   const [commissionsPage, setCommissionsPage] = useState(0)
@@ -90,6 +109,26 @@ export default function MyWalletPage() {
   const [copiedCode, setCopiedCode] = useState<string | null>(null)
   const confirmTopup = useConfirmTopup()
   const handledOrderCode = useRef<string | null>(null)
+
+  useEffect(() => {
+    const tabParam = searchParams.get('tab')
+    if (tabParam === 'affiliate' && activeTab !== 'affiliate') {
+      setActiveTabState('affiliate')
+    } else if (tabParam !== 'affiliate' && activeTab !== 'overview') {
+      setActiveTabState('overview')
+    }
+  }, [searchParams]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const setActiveTab = (tab: 'overview' | 'affiliate') => {
+    setActiveTabState(tab)
+    const next = new URLSearchParams(searchParams)
+    if (tab === 'affiliate') {
+      next.set('tab', 'affiliate')
+    } else {
+      next.delete('tab')
+    }
+    setSearchParams(next, { replace: true })
+  }
 
   useEffect(() => {
     const orderCode = searchParams.get('orderCode')
@@ -146,19 +185,13 @@ export default function MyWalletPage() {
   }
 
   const handleCopyLink = async (code: string, shareUrl: string) => {
-    try {
-      let finalUrl = shareUrl
-      try {
-        const parsed = new URL(shareUrl)
-        finalUrl = `${window.location.origin}${parsed.pathname}`
-      } catch {
-        finalUrl = `${window.location.origin}/ref/${code}`
-      }
-      await navigator.clipboard.writeText(finalUrl)
+    const finalUrl = buildReferralShareUrl(code, shareUrl)
+    const ok = await copyToClipboard(finalUrl)
+    if (ok) {
       setCopiedCode(code)
       setTimeout(() => setCopiedCode(null), 2000)
-    } catch {
-      // ignore
+    } else {
+      setNotice('Không thể sao chép liên kết. Vui lòng thử lại.')
     }
   }
 
@@ -407,13 +440,26 @@ export default function MyWalletPage() {
             </div>
           </div>
 
+          {dashboardQuery.isError && (
+            <div className="flex items-center justify-between rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-xs text-red-700">
+              <span>Không tải được thống kê tiếp thị liên kết.</span>
+              <button
+                type="button"
+                onClick={() => void dashboardQuery.refetch()}
+                className="font-bold underline cursor-pointer"
+              >
+                Thử lại
+              </button>
+            </div>
+          )}
+
           {/* Section: My Referral Links */}
           <div className="rounded-3xl border border-[#e8ece3] bg-white p-6 shadow-sm">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-black text-[#1c2216]">Liên kết tiếp thị của tôi</h2>
                 <p className="text-xs text-[#6e7767]">
-                  Các sản phẩm và gian hàng bạn đã tạo link để chia sẻ.
+                  Các sản phẩm, combo, túi mù và nhà vườn bạn đã tạo link để chia sẻ.
                 </p>
               </div>
               <button
@@ -428,67 +474,118 @@ export default function MyWalletPage() {
 
             {linksQuery.isLoading ? (
               <div className="py-8 text-center text-sm text-[#6e7767]">Đang tải danh sách liên kết...</div>
+            ) : linksQuery.isError ? (
+              <div className="rounded-2xl border border-red-100 bg-red-50 p-6 text-center text-xs text-red-700">
+                <p>Không tải được danh sách liên kết tiếp thị.</p>
+                <button
+                  type="button"
+                  onClick={() => void linksQuery.refetch()}
+                  className="mt-2 rounded-lg bg-white px-3 py-1.5 font-bold text-red-700 border border-red-200 cursor-pointer"
+                >
+                  Thử lại
+                </button>
+              </div>
             ) : !links?.content || links.content.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-[#e8ece3] p-8 text-center">
                 <Share2 className="mx-auto h-10 w-10 text-[#858f7e]" />
                 <p className="mt-2 text-sm font-bold text-[#1c2216]">Bạn chưa tạo liên kết nào</p>
                 <p className="mt-1 text-xs text-[#6e7767]">
-                  Vào trang chi tiết sản phẩm hoặc gian hàng bất kỳ và bấm nút Chia sẻ để nhận hoa hồng 2%.
+                  Vào trang sản phẩm, combo, túi mù hoặc nhà vườn bất kỳ và bấm nút Chia sẻ để nhận hoa hồng{' '}
+                  {formatRate(d?.defaultCommissionRate)}.
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                {links.content.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex flex-col justify-between rounded-2xl border border-[#f1f4ed] bg-[#fbfcfb] p-4 transition hover:border-[#326318]"
-                  >
-                    <div className="flex gap-3">
-                      {item.targetImageUrl ? (
-                        <img
-                          src={item.targetImageUrl}
-                          alt={item.targetName}
-                          className="h-16 w-16 rounded-xl object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-[#eaf5e1] text-[#326318]">
-                          {item.targetType === 'PRODUCT' ? <ShoppingBag size={24} /> : <Store size={24} />}
+              <>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  {links.content.map((item) => {
+                    const meta = getTargetMeta(item.targetType, item.targetId)
+                    const TargetIcon = meta.Icon
+                    return (
+                      <div
+                        key={item.id}
+                        className="flex flex-col justify-between rounded-2xl border border-[#f1f4ed] bg-[#fbfcfb] p-4 transition hover:border-[#326318]"
+                      >
+                        <div className="flex gap-3">
+                          {item.targetImageUrl ? (
+                            <img
+                              src={item.targetImageUrl}
+                              alt={item.targetName}
+                              className="h-16 w-16 shrink-0 rounded-xl object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-[#eaf5e1] text-[#326318]">
+                              <TargetIcon size={24} />
+                            </div>
+                          )}
+                          <div className="flex-1 overflow-hidden">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="rounded bg-[#e8ece3] px-1.5 py-0.5 text-[10px] font-bold text-[#326318]">
+                                {meta.label}
+                              </span>
+                              <span className="rounded bg-[#eaf5e1] px-1.5 py-0.5 text-[10px] font-bold text-[#326318]">
+                                {formatRate(item.commissionRate ?? d?.defaultCommissionRate)}
+                              </span>
+                              {!item.isActive && (
+                                <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700">
+                                  Tạm ngưng
+                                </span>
+                              )}
+                            </div>
+                            <h4 className="mt-1 break-words text-sm font-bold leading-snug text-[#1c2216]">
+                              {item.targetName}
+                            </h4>
+                            <div className="mt-1 flex items-center gap-3 text-[11px] text-[#6e7767]">
+                              <span>Click: <strong className="text-[#1c2216]">{item.clicksCount}</strong></span>
+                              <span>Tạo: {formatDateText(item.createdAt)}</span>
+                            </div>
+                          </div>
                         </div>
-                      )}
-                      <div className="flex-1 overflow-hidden">
-                        <span className="rounded bg-[#e8ece3] px-1.5 py-0.5 text-[10px] font-bold text-[#326318]">
-                          {item.targetType === 'PRODUCT' ? 'Sản phẩm' : 'Gian hàng'}
-                        </span>
-                        <h4 className="mt-1 break-words text-sm font-bold leading-snug text-[#1c2216]">{item.targetName}</h4>
-                        <div className="mt-1 flex items-center gap-3 text-[11px] text-[#6e7767]">
-                          <span>Click: <strong className="text-[#1c2216]">{item.clicksCount}</strong></span>
+
+                        <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#f1f4ed] pt-2">
+                          <span className="font-mono text-xs font-bold text-[#326318]">{item.referralCode}</span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => navigate(meta.path)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#e8ece3] bg-white px-2.5 py-1 text-xs font-bold text-[#1c2216] hover:bg-[#f3f6ef] cursor-pointer"
+                              title="Mở trang đối tượng"
+                            >
+                              <ExternalLink size={12} />
+                              Xem
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleCopyLink(item.referralCode, item.shareUrl)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#326318] px-2.5 py-1 text-xs font-bold text-[#326318] hover:bg-[#eaf5e1] cursor-pointer"
+                            >
+                              {copiedCode === item.referralCode ? (
+                                <>
+                                  <Check size={12} className="text-[#326318]" />
+                                  Đã chép
+                                </>
+                              ) : (
+                                <>
+                                  <Copy size={12} />
+                                  Sao chép link
+                                </>
+                              )}
+                            </button>
+                          </div>
                         </div>
                       </div>
-                    </div>
-
-                    <div className="mt-3 flex items-center justify-between border-t border-[#f1f4ed] pt-2">
-                      <span className="font-mono text-xs font-bold text-[#326318]">{item.referralCode}</span>
-                      <button
-                        type="button"
-                        onClick={() => handleCopyLink(item.referralCode, item.shareUrl)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#326318] px-2.5 py-1 text-xs font-bold text-[#326318] hover:bg-[#eaf5e1]"
-                      >
-                        {copiedCode === item.referralCode ? (
-                          <>
-                            <Check size={12} className="text-[#326318]" />
-                            Đã chép
-                          </>
-                        ) : (
-                          <>
-                            <Copy size={12} />
-                            Sao chép link
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                    )
+                  })}
+                </div>
+                <div className="mt-3">
+                  <PaginationBar
+                    page={linksPage}
+                    totalItems={links.totalElements ?? links.content.length}
+                    pageSize={PAGE_SIZE}
+                    onPageChange={setLinksPage}
+                    itemLabel="liên kết"
+                  />
+                </div>
+              </>
             )}
           </div>
 
@@ -506,66 +603,88 @@ export default function MyWalletPage() {
 
             {commissionsQuery.isLoading ? (
               <div className="py-8 text-center text-sm text-[#6e7767]">Đang tải lịch sử hoa hồng...</div>
+            ) : commissionsQuery.isError ? (
+              <div className="rounded-2xl border border-red-100 bg-red-50 p-6 text-center text-xs text-red-700">
+                <p>Không tải được lịch sử hoa hồng.</p>
+                <button
+                  type="button"
+                  onClick={() => void commissionsQuery.refetch()}
+                  className="mt-2 rounded-lg bg-white px-3 py-1.5 font-bold text-red-700 border border-red-200 cursor-pointer"
+                >
+                  Thử lại
+                </button>
+              </div>
             ) : !commissions?.content || commissions.content.length === 0 ? (
               <div className="p-8 text-center text-xs text-[#6e7767]">
                 Chưa có hoa hồng phát sinh. Hãy tiếp tục chia sẻ link để kiếm thêm thu nhập!
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-[#f1f4ed] text-[11px] font-bold uppercase tracking-wider text-[#7c8676]">
-                      <th className="pb-3">Mã đơn / Thời gian</th>
-                      <th className="pb-3">Sản phẩm</th>
-                      <th className="pb-3 text-right">Giá tính hoa hồng</th>
-                      <th className="pb-3 text-right">Tỷ lệ</th>
-                      <th className="pb-3 text-right">Hoa hồng</th>
-                      <th className="pb-3 text-center">Trạng thái</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#f8faf6]">
-                    {commissions.content.map((c) => (
-                      <tr key={c.id} className="hover:bg-[#fafbfa]">
-                        <td className="py-3 font-medium">
-                          <div className="font-bold text-[#1c2216]">#{c.orderId}</div>
-                          <div className="text-[10px] text-[#858f7e]">
-                            {formatDateText(c.createdAt)}
-                          </div>
-                        </td>
-                        <td className="py-3">
-                          <span className="font-bold text-[#1c2216] leading-snug break-words">{c.productName}</span>
-                        </td>
-                        <td className="py-3 text-right font-mono text-[#6e7767]">
-                          {formatVnd(c.baseAmount)}
-                        </td>
-                        <td className="py-3 text-right font-medium text-[#6e7767]">
-                          {formatRate(c.commissionRate)}
-                        </td>
-                        <td className="py-3 text-right font-mono font-bold text-[#326318]">
-                          +{formatVnd(c.commissionAmount)}
-                        </td>
-                        <td className="py-3 text-center">
-                          {c.status === 'COMPLETED' && (
-                            <span className="inline-flex rounded-full bg-[#eaf5e1] px-2 py-0.5 text-[10px] font-bold text-[#326318]">
-                              Đã vào ví
-                            </span>
-                          )}
-                          {c.status === 'PENDING' && (
-                            <span className="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                              Chờ quyết toán
-                            </span>
-                          )}
-                          {c.status === 'CANCELLED' && (
-                            <span className="inline-flex rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700">
-                              Đã hủy
-                            </span>
-                          )}
-                        </td>
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[#f1f4ed] text-[11px] font-bold uppercase tracking-wider text-[#7c8676]">
+                        <th className="pb-3">Mã đơn / Thời gian</th>
+                        <th className="pb-3">Sản phẩm</th>
+                        <th className="pb-3 text-right">Giá tính hoa hồng</th>
+                        <th className="pb-3 text-right">Tỷ lệ</th>
+                        <th className="pb-3 text-right">Hoa hồng</th>
+                        <th className="pb-3 text-center">Trạng thái</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-[#f8faf6]">
+                      {commissions.content.map((c) => (
+                        <tr key={c.id} className="hover:bg-[#fafbfa]">
+                          <td className="py-3 font-medium">
+                            <div className="font-bold text-[#1c2216]">#{c.orderId}</div>
+                            <div className="text-[10px] text-[#858f7e]">
+                              {formatDateText(c.createdAt)}
+                            </div>
+                          </td>
+                          <td className="py-3">
+                            <span className="font-bold text-[#1c2216] leading-snug break-words">{c.productName}</span>
+                          </td>
+                          <td className="py-3 text-right font-mono text-[#6e7767]">
+                            {formatVnd(c.baseAmount)}
+                          </td>
+                          <td className="py-3 text-right font-medium text-[#6e7767]">
+                            {formatRate(c.commissionRate)}
+                          </td>
+                          <td className="py-3 text-right font-mono font-bold text-[#326318]">
+                            +{formatVnd(c.commissionAmount)}
+                          </td>
+                          <td className="py-3 text-center">
+                            {c.status === 'COMPLETED' && (
+                              <span className="inline-flex rounded-full bg-[#eaf5e1] px-2 py-0.5 text-[10px] font-bold text-[#326318]">
+                                Đã vào ví
+                              </span>
+                            )}
+                            {c.status === 'PENDING' && (
+                              <span className="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                                Chờ quyết toán
+                              </span>
+                            )}
+                            {c.status === 'CANCELLED' && (
+                              <span className="inline-flex rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700">
+                                Đã hủy
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="mt-3">
+                  <PaginationBar
+                    page={commissionsPage}
+                    totalItems={commissions.totalElements ?? commissions.content.length}
+                    pageSize={PAGE_SIZE}
+                    onPageChange={setCommissionsPage}
+                    itemLabel="bản ghi"
+                  />
+                </div>
+              </>
             )}
           </div>
         </div>
@@ -575,7 +694,7 @@ export default function MyWalletPage() {
       <TopupDialog
         open={topupOpen}
         onClose={() => setTopupOpen(false)}
-        returnPath={typeof window !== 'undefined' ? window.location.pathname : '/wallet'}
+        returnPath={typeof window !== 'undefined' ? window.location.pathname : '/my-wallet'}
         description="Thanh toán qua PayOS (chuyển khoản ngân hàng / quét mã VietQR). Tiền sẽ được cộng vào ví CapNong ngay sau khi thanh toán thành công để dùng đặt đơn hàng hoặc đặt cọc chiến dịch."
       />
       <WithdrawDialog open={withdrawOpen} onClose={() => setWithdrawOpen(false)} onSuccess={setNotice} />

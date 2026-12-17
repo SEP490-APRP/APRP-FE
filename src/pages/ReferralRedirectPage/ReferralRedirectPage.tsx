@@ -1,20 +1,47 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowRight, ExternalLink, RefreshCw, ShoppingBag, Store, UserCheck, AlertCircle } from 'lucide-react'
+import {
+  AlertCircle,
+  ArrowRight,
+  ExternalLink,
+  Gift,
+  Package,
+  RefreshCw,
+  ShoppingBag,
+  Store,
+  UserCheck,
+} from 'lucide-react'
 import { referralService, type ReferralResolveResponse } from '@/services/referral.service'
-import { savePendingReferral } from '@/features/referral/hooks/useReferralClaim'
+import { clearPendingReferral, savePendingReferral } from '@/features/referral/hooks/useReferralClaim'
 import { useAuth } from '@/stores/useAuthStore'
+import { formatCurrency } from '@/utils'
 
 export default function ReferralRedirectPage() {
   const { referralCode = '' } = useParams<{ referralCode: string }>()
   const navigate = useNavigate()
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, user } = useAuth()
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [resolveData, setResolveData] = useState<ReferralResolveResponse | null>(null)
   const [countdown, setCountdown] = useState(5)
+  const processedCodeRef = useRef<string | null>(null)
+  const claimedCodeRef = useRef<string | null>(null)
 
+  const targetUrl = resolveData?.targetType === 'PRODUCT'
+    ? `/san-pham/${resolveData.targetId}`
+    : resolveData?.targetType === 'BUILD_COMBO'
+      ? `/combo/${resolveData.targetId}`
+      : resolveData?.targetType === 'MYSTERY_BOX'
+        ? `/mystery-box/${resolveData.targetId}`
+        : `/cua-hang/${resolveData?.targetId}`
+
+  const handleNavigateWeb = useCallback(() => {
+    if (!resolveData) return
+    navigate(targetUrl)
+  }, [navigate, resolveData, targetUrl])
+
+  // Phân giải link và chỉ ghi nhận click 1 lần duy nhất cho mỗi referralCode
   useEffect(() => {
     if (!referralCode) {
       setError('Mã giới thiệu không hợp lệ')
@@ -22,13 +49,13 @@ export default function ReferralRedirectPage() {
       return
     }
 
-    // 1. Lưu pending referral vào LocalStorage để tự động claim khi login
-    savePendingReferral(referralCode)
+    if (processedCodeRef.current === referralCode) return
+    processedCodeRef.current = referralCode
 
-    // 2. Ghi nhận lượt click không đồng bộ (bỏ qua lỗi nếu có)
-    void referralService.trackClick(referralCode).catch(() => {})
+    setLoading(true)
+    setError(null)
+    setCountdown(5)
 
-    // 3. Phân giải link
     let isMounted = true
     referralService
       .resolveLink(referralCode)
@@ -37,10 +64,10 @@ export default function ReferralRedirectPage() {
         setResolveData(data)
         setLoading(false)
 
-        // 4. Nếu đã đăng nhập, tự động claim attribution
-        if (isAuthenticated) {
-          void referralService.claimReferral(referralCode).catch(() => {})
+        if (!isAuthenticated || user?.role !== 'buyer') {
+          savePendingReferral(referralCode)
         }
+        void referralService.trackClick(referralCode).catch(() => {})
       })
       .catch((err: unknown) => {
         if (!isMounted) return
@@ -52,39 +79,43 @@ export default function ReferralRedirectPage() {
     return () => {
       isMounted = false
     }
-  }, [referralCode, isAuthenticated])
+  }, [referralCode, isAuthenticated, user?.role])
 
-  // Đếm ngược tự động chuyển hướng web sau 5 giây nếu người dùng không bấm
+  // Nếu người dùng đã đăng nhập với vai trò Buyer -> claim ngay và xóa pending để tránh rò rỉ sang tài khoản khác
+  useEffect(() => {
+    if (!resolveData || !referralCode) return
+    if (!isAuthenticated || user?.role !== 'buyer') return
+    if (claimedCodeRef.current === referralCode) return
+    claimedCodeRef.current = referralCode
+
+    void referralService
+      .claimReferral(referralCode)
+      .then(() => {
+        clearPendingReferral()
+      })
+      .catch(() => {
+        clearPendingReferral()
+      })
+  }, [resolveData, referralCode, isAuthenticated, user?.role])
+
+  // Đếm ngược thuần (tách điều hướng ra ngoài state updater theo chuẩn React 19)
   useEffect(() => {
     if (loading || error || !resolveData) return
     const timer = setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer)
-          handleNavigateWeb()
-          return 0
-        }
-        return prev - 1
-      })
+      setCountdown((prev) => (prev <= 1 ? 0 : prev - 1))
     }, 1000)
 
     return () => clearInterval(timer)
   }, [loading, error, resolveData])
 
-  const targetUrl = resolveData?.targetType === 'PRODUCT'
-    ? `/san-pham/${resolveData.targetId}`
-    : resolveData?.targetType === 'BUILD_COMBO'
-      ? `/combo/${resolveData.targetId}`
-      : resolveData?.targetType === 'MYSTERY_BOX'
-        ? `/mystery-box/${resolveData.targetId}`
-        : `/cua-hang/${resolveData?.targetId}`
-
-  const handleNavigateWeb = () => {
-    navigate(targetUrl)
-  }
+  useEffect(() => {
+    if (!loading && !error && resolveData && countdown === 0) {
+      handleNavigateWeb()
+    }
+  }, [countdown, loading, error, resolveData, handleNavigateWeb])
 
   const handleOpenApp = () => {
-    window.location.href = `capnong://ref/${encodeURIComponent(referralCode)}`
+    window.location.href = `capnong://ref/${encodeURIComponent(referralCode)}?fromWeb=1`
   }
 
   if (loading) {
@@ -152,7 +183,15 @@ export default function ReferralRedirectPage() {
               />
             ) : (
               <div className="flex h-24 w-24 items-center justify-center rounded-xl bg-[#eaf5e1] text-[#326318]">
-                {resolveData.targetType === 'PRODUCT' ? <ShoppingBag size={32} /> : <Store size={32} />}
+                {resolveData.targetType === 'PRODUCT' ? (
+                  <ShoppingBag size={32} />
+                ) : resolveData.targetType === 'BUILD_COMBO' ? (
+                  <Package size={32} />
+                ) : resolveData.targetType === 'MYSTERY_BOX' ? (
+                  <Gift size={32} />
+                ) : (
+                  <Store size={32} />
+                )}
               </div>
             )}
             <div className="flex flex-1 flex-col justify-center">
@@ -168,6 +207,15 @@ export default function ReferralRedirectPage() {
               <h3 className="line-clamp-2 text-base font-bold text-[#1c2216]">
                 {resolveData.targetName}
               </h3>
+              {(resolveData.shopName || resolveData.price != null) && (
+                <p className="mt-0.5 text-xs text-[#6e7767]">
+                  {resolveData.shopName ? resolveData.shopName : ''}
+                  {resolveData.shopName && resolveData.price != null ? ' · ' : ''}
+                  {resolveData.price != null ? (
+                    <span className="font-bold text-[#326318]">{formatCurrency(resolveData.price)}</span>
+                  ) : null}
+                </p>
+              )}
               <p className="mt-1 text-xs text-[#6e7767]">
                 Mã liên kết: <code className="rounded bg-[#e8ece3] px-1.5 py-0.5 font-mono text-[11px] text-[#326318]">{resolveData.referralCode}</code>
               </p>
