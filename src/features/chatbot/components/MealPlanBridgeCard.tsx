@@ -6,12 +6,13 @@ import { useChatbotStore } from '../stores/useChatbotStore'
 
 interface MealPlanBridgeCardProps {
   bridge: MealPlanBridgeDto
+  isHistory?: boolean
 }
 
-export const MealPlanBridgeCard: React.FC<MealPlanBridgeCardProps> = ({ bridge }) => {
+export const MealPlanBridgeCard: React.FC<MealPlanBridgeCardProps> = ({ bridge, isHistory = false }) => {
   const navigate = useNavigate()
   const selectOption = useChatbotStore((s) => s.selectOption)
-  const toggleOpen = useChatbotStore((s) => s.toggleOpen)
+  const setOpen = useChatbotStore((s) => s.setOpen)
   const isLoading = useChatbotStore((s) => s.isLoading)
 
   const formatPrice = (val?: number) => {
@@ -31,9 +32,11 @@ export const MealPlanBridgeCard: React.FC<MealPlanBridgeCardProps> = ({ bridge }
 
   const handleViewDetail = (e: React.MouseEvent, item: AiItemOption) => {
     e.stopPropagation()
-    toggleOpen()
-    if (item.itemType === 'MYSTERY_BOX' || item.itemType === 'BUILD_COMBO' || item.itemType === 'COMBO') {
-      navigate('/combo-tui-mu')
+    setOpen(false)
+    if (item.itemType === 'MYSTERY_BOX') {
+      navigate(item.itemId ? `/mystery-box/${item.itemId}` : '/combo-tui-mu')
+    } else if (item.itemType === 'BUILD_COMBO' || item.itemType === 'COMBO') {
+      navigate(item.itemId ? `/combo/${item.itemId}` : '/combo-tui-mu')
     } else {
       navigate(`/san-pham/${item.itemId}`)
     }
@@ -189,9 +192,9 @@ export const MealPlanBridgeCard: React.FC<MealPlanBridgeCardProps> = ({ bridge }
                       e.stopPropagation()
                       selectOption(item, 1)
                     }}
-                    disabled={isLoading}
+                    disabled={isLoading || isHistory}
                     className="flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md bg-leaf-600 px-2 py-1 text-xs font-semibold text-white shadow-2xs transition-all hover:bg-leaf-700 disabled:opacity-50"
-                    title="Chọn mua vào giỏ"
+                    title={isHistory ? 'Hỏi lại để cập nhật giá & tồn kho mới nhất' : 'Chọn mua vào giỏ'}
                   >
                     <ShoppingCart className="h-3 w-3" />
                     <span>Chọn</span>
@@ -210,7 +213,7 @@ export const MealPlanBridgeCard: React.FC<MealPlanBridgeCardProps> = ({ bridge }
         </p>
         <Link
           to={targetUrl}
-          onClick={() => toggleOpen()}
+          onClick={() => setOpen(false)}
           className="w-full py-2.5 px-3 text-xs font-bold text-white bg-leaf-600 hover:bg-leaf-700 active:scale-[0.99] rounded-xl shadow-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
         >
           <span>{actionLabel}</span>

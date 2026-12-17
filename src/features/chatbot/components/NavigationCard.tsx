@@ -10,10 +10,10 @@ interface NavigationCardProps {
 
 export const NavigationCard: React.FC<NavigationCardProps> = ({ navigation }) => {
   const navigate = useNavigate()
-  const toggleOpen = useChatbotStore((s) => s.toggleOpen)
+  const setOpen = useChatbotStore((s) => s.setOpen)
 
   const handleClick = () => {
-    toggleOpen()
+    setOpen(false)
     navigate(navigation.url)
   }
 

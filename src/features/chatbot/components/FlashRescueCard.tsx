@@ -5,9 +5,10 @@ import { useChatbotStore } from '../stores/useChatbotStore'
 
 interface FlashRescueCardProps {
   rescue: FlashRescueDto
+  isHistory?: boolean
 }
 
-export const FlashRescueCard: React.FC<FlashRescueCardProps> = ({ rescue }) => {
+export const FlashRescueCard: React.FC<FlashRescueCardProps> = ({ rescue, isHistory = false }) => {
   const addMultipleToCart = useChatbotStore((s) => s.addMultipleToCart)
   const selectOption = useChatbotStore((s) => s.selectOption)
   const isLoading = useChatbotStore((s) => s.isLoading)
@@ -51,7 +52,7 @@ export const FlashRescueCard: React.FC<FlashRescueCardProps> = ({ rescue }) => {
 
       {/* Items List */}
       <div className="space-y-1.5 max-h-52 overflow-y-auto pr-0.5">
-        {rescue.items.map((item) => (
+        {(rescue.items ?? []).map((item) => (
           <div
             key={`${item.itemType}-${item.itemId}`}
             className="flex items-center justify-between p-2 rounded-lg bg-white/95 border border-rose-100 text-xs shadow-2xs"
@@ -65,7 +66,7 @@ export const FlashRescueCard: React.FC<FlashRescueCardProps> = ({ rescue }) => {
                 />
               ) : (
                 <div className="w-9 h-9 rounded-md bg-rose-100 flex items-center justify-center text-rose-700 text-xs font-bold flex-shrink-0">
-                  {item.name.substring(0, 1)}
+                  {(item.name || '?').slice(0, 1)}
                 </div>
               )}
               <div className="min-w-0">
@@ -87,8 +88,9 @@ export const FlashRescueCard: React.FC<FlashRescueCardProps> = ({ rescue }) => {
             </div>
 
             <button
+              type="button"
               onClick={() => selectOption(item, 1)}
-              disabled={isLoading}
+              disabled={isLoading || isHistory}
               className="px-2 py-1 text-[10px] font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-md transition-colors flex items-center gap-1 cursor-pointer flex-shrink-0 disabled:opacity-50"
             >
               <ShoppingCart className="w-3 h-3" />
@@ -101,11 +103,14 @@ export const FlashRescueCard: React.FC<FlashRescueCardProps> = ({ rescue }) => {
       {/* Add All */}
       {rescue.items && rescue.items.length > 1 && (
         <button
+          type="button"
           onClick={handleAddAll}
-          disabled={isLoading || isAddingAll}
+          disabled={isLoading || isAddingAll || isHistory}
           className="w-full py-2 px-3 text-xs font-bold text-white bg-gradient-to-r from-rose-600 via-red-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 rounded-lg shadow-2xs flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
         >
-          {addedAllSuccess ? (
+          {isHistory ? (
+            <span>Lịch sử · Hỏi lại để cập nhật nông sản giải cứu</span>
+          ) : addedAllSuccess ? (
             <>
               <Check className="w-4 h-4 text-white" />
               Đã gom toàn bộ giỏ giải cứu!

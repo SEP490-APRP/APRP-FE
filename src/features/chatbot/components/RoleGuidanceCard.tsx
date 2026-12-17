@@ -3,6 +3,7 @@ import {
   Briefcase,
   Store,
   Bike,
+  Shield,
   ArrowRight,
   ExternalLink,
   Sparkles,
@@ -18,27 +19,36 @@ interface RoleGuidanceCardProps {
 
 export const RoleGuidanceCard: React.FC<RoleGuidanceCardProps> = ({ roleGuidance }) => {
   const navigate = useNavigate()
-  const toggleOpen = useChatbotStore((s) => s.toggleOpen)
+  const setOpen = useChatbotStore((s) => s.setOpen)
 
   const handleNavigate = (url: string) => {
-    toggleOpen()
+    setOpen(false)
     navigate(url)
   }
 
   const role = (roleGuidance.role || '').toUpperCase()
   const isShop = role === 'SHOP'
   const isShipper = role === 'SHIPPER'
+  const isAdmin = role === 'SYSTEM_ADMIN' || role === 'HUB_ADMIN' || role === 'CAMPAIGN_ADMIN' || role === 'ADMIN'
 
   const badgeColor = isShop
     ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
     : isShipper
     ? 'bg-blue-100 text-blue-800 border-blue-300'
+    : isAdmin
+    ? 'bg-leaf-100 text-leaf-800 border-leaf-300'
     : 'bg-amber-100 text-amber-800 border-amber-300'
 
   const roleBadgeLabel = isShop
     ? '🌾 Kênh Nhà Vườn'
     : isShipper
     ? '🛵 Cổng Tài Xế'
+    : role === 'HUB_ADMIN'
+    ? '🏢 Quản Lý Hub'
+    : role === 'CAMPAIGN_ADMIN'
+    ? '🌾 Điều Phối Chiến Dịch'
+    : isAdmin
+    ? '🛡️ Quản Trị Tổng'
     : '🤝 Hợp Tác Đối Tác'
 
   // Tách dòng hướng dẫn nếu có nhiều bước
@@ -54,10 +64,10 @@ export const RoleGuidanceCard: React.FC<RoleGuidanceCardProps> = ({ roleGuidance
         <div className="flex items-center gap-2 min-w-0">
           <div
             className={`p-1.5 rounded-lg shrink-0 ${
-              isShop ? 'bg-emerald-100 text-emerald-800' : isShipper ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'
+              isShop || isAdmin ? 'bg-emerald-100 text-emerald-800' : isShipper ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'
             }`}
           >
-            {isShop ? <Store className="w-4 h-4" /> : isShipper ? <Bike className="w-4 h-4" /> : <Briefcase className="w-4 h-4" />}
+            {isShop ? <Store className="w-4 h-4" /> : isShipper ? <Bike className="w-4 h-4" /> : isAdmin ? <Shield className="w-4 h-4" /> : <Briefcase className="w-4 h-4" />}
           </div>
           <span className="font-bold text-xs text-soil-900 truncate">
             {roleGuidance.title}
@@ -84,7 +94,7 @@ export const RoleGuidanceCard: React.FC<RoleGuidanceCardProps> = ({ roleGuidance
               {isStep && (
                 <CheckCircle2
                   className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${
-                    isShop ? 'text-emerald-600' : isShipper ? 'text-blue-600' : 'text-amber-600'
+                    isShop || isAdmin ? 'text-emerald-600' : isShipper ? 'text-blue-600' : 'text-amber-600'
                   }`}
                 />
               )}

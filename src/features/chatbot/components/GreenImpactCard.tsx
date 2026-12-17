@@ -32,7 +32,7 @@ export const GreenImpactCard: React.FC<GreenImpactCardProps> = ({ impact }) => {
   }
 
   return (
-    <div className="mt-3 p-3.5 rounded-xl bg-gradient-to-br from-[#f1f8ec] via-white to-[#e3f1da]/70 border border-[#cfe6c4] shadow-xs space-y-3 text-[#1c2216]">
+    <div className="mt-3 w-full min-w-0 overflow-hidden p-3.5 rounded-xl bg-gradient-to-br from-[#f1f8ec] via-white to-[#e3f1da]/70 border border-[#cfe6c4] shadow-xs space-y-3 text-[#1c2216]">
       {/* Header */}
       <div className="flex items-center justify-between border-b border-[#cfe6c4] pb-2">
         <div className="flex items-center gap-2">

@@ -1,6 +1,8 @@
 import React from 'react'
 import { Calendar, Apple, Carrot, Clock, Sparkles } from 'lucide-react'
 import type { SeasonalCalendarDto } from '@/services/chatbot.service'
+import { useAuth } from '@/stores'
+import { resolveWebPersona } from '../config/roleChatbotConfig'
 import { useChatbotStore } from '../stores/useChatbotStore'
 
 interface SeasonalCalendarCardProps {
@@ -10,6 +12,9 @@ interface SeasonalCalendarCardProps {
 export const SeasonalCalendarCard: React.FC<SeasonalCalendarCardProps> = ({ calendar }) => {
   const sendMessage = useChatbotStore((s) => s.sendMessage)
   const isLoading = useChatbotStore((s) => s.isLoading)
+  const { user } = useAuth()
+  const persona = resolveWebPersona(user)
+  const canBuy = persona === 'BUYER' || persona === 'GUEST'
 
   if (!calendar) return null
 
@@ -23,8 +28,8 @@ export const SeasonalCalendarCard: React.FC<SeasonalCalendarCardProps> = ({ cale
   const displayMonth = rawMonth.replace(/^Tháng\s*/i, '') || String(new Date().getMonth() + 1)
 
   const handleSelectProduce = (name: string) => {
-    if (isLoading) return
-    sendMessage(`Tìm mua ${name}`)
+    if (!canBuy || isLoading) return
+    void sendMessage(`Tìm mua ${name}`)
   }
 
   return (
@@ -41,17 +46,17 @@ export const SeasonalCalendarCard: React.FC<SeasonalCalendarCardProps> = ({ cale
                 Lịch Nông Sản Mùa Vụ Tháng {displayMonth}
               </h4>
               {calendar.isPastMonth && (
-                <span className="text-[10px] px-2 py-0.2 rounded-full bg-[#fef3c7] text-[#92400e] border border-[#fde68a] font-semibold">
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#fef3c7] text-[#92400e] border border-[#fde68a] font-semibold">
                   Đã qua vụ rộ
                 </span>
               )}
               {calendar.isFutureMonth && (
-                <span className="text-[10px] px-2 py-0.2 rounded-full bg-[#e0f2fe] text-[#0369a1] border border-[#bae6fd] font-semibold">
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#e0f2fe] text-[#0369a1] border border-[#bae6fd] font-semibold">
                   Mùa vụ sắp tới
                 </span>
               )}
               {!calendar.isPastMonth && !calendar.isFutureMonth && (
-                <span className="text-[10px] px-2 py-0.2 rounded-full bg-[#dcfce7] text-[#15803d] border border-[#bbf7d0] font-semibold">
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#dcfce7] text-[#15803d] border border-[#bbf7d0] font-semibold">
                   Đang chính vụ
                 </span>
               )}
@@ -86,21 +91,32 @@ export const SeasonalCalendarCard: React.FC<SeasonalCalendarCardProps> = ({ cale
               <Apple className="w-3.5 h-3.5 text-[#d32f2f]" />
               Trái cây rộ mùa:
             </span>
-            <span className="text-[9px] text-[#5f6b57] font-normal italic">(Bấm để xem & mua)</span>
+            {canBuy && <span className="text-[9px] text-[#5f6b57] font-normal italic">(Bấm để xem & mua)</span>}
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {fruits.map((fruit, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => handleSelectProduce(fruit)}
-                className="px-2.5 py-1 rounded-lg bg-white border border-[#cfe6c4] hover:border-[#326318] hover:bg-[#e3f1da] text-[#254b12] text-[11px] font-medium shadow-2xs transition-all active:scale-95 cursor-pointer flex items-center gap-1"
-                title={`Tìm mua ${fruit}`}
-              >
-                <span>🍎</span>
-                <span>{fruit}</span>
-              </button>
-            ))}
+            {fruits.map((fruit, idx) =>
+              canBuy ? (
+                <button
+                  key={idx}
+                  type="button"
+                  disabled={isLoading}
+                  onClick={() => handleSelectProduce(fruit)}
+                  className="px-2.5 py-1 rounded-lg bg-white border border-[#cfe6c4] hover:border-[#326318] hover:bg-[#e3f1da] text-[#254b12] text-[11px] font-medium shadow-2xs transition-all active:scale-95 cursor-pointer disabled:opacity-50 flex items-center gap-1"
+                  title={`Tìm mua ${fruit}`}
+                >
+                  <span>🍎</span>
+                  <span>{fruit}</span>
+                </button>
+              ) : (
+                <span
+                  key={idx}
+                  className="px-2.5 py-1 rounded-lg bg-white border border-[#cfe6c4] text-[#254b12] text-[11px] font-medium shadow-2xs flex items-center gap-1"
+                >
+                  <span>🍎</span>
+                  <span>{fruit}</span>
+                </span>
+              ),
+            )}
           </div>
         </div>
       )}
@@ -113,21 +129,32 @@ export const SeasonalCalendarCard: React.FC<SeasonalCalendarCardProps> = ({ cale
               <Carrot className="w-3.5 h-3.5 text-[#326318]" />
               Rau củ chính vụ:
             </span>
-            <span className="text-[9px] text-[#5f6b57] font-normal italic">(Bấm để xem & mua)</span>
+            {canBuy && <span className="text-[9px] text-[#5f6b57] font-normal italic">(Bấm để xem & mua)</span>}
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {vegetables.map((veg, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => handleSelectProduce(veg)}
-                className="px-2.5 py-1 rounded-lg bg-white border border-[#cfe6c4] hover:border-[#326318] hover:bg-[#e3f1da] text-[#254b12] text-[11px] font-medium shadow-2xs transition-all active:scale-95 cursor-pointer flex items-center gap-1"
-                title={`Tìm mua ${veg}`}
-              >
-                <span>🥬</span>
-                <span>{veg}</span>
-              </button>
-            ))}
+            {vegetables.map((veg, idx) =>
+              canBuy ? (
+                <button
+                  key={idx}
+                  type="button"
+                  disabled={isLoading}
+                  onClick={() => handleSelectProduce(veg)}
+                  className="px-2.5 py-1 rounded-lg bg-white border border-[#cfe6c4] hover:border-[#326318] hover:bg-[#e3f1da] text-[#254b12] text-[11px] font-medium shadow-2xs transition-all active:scale-95 cursor-pointer disabled:opacity-50 flex items-center gap-1"
+                  title={`Tìm mua ${veg}`}
+                >
+                  <span>🥬</span>
+                  <span>{veg}</span>
+                </button>
+              ) : (
+                <span
+                  key={idx}
+                  className="px-2.5 py-1 rounded-lg bg-white border border-[#cfe6c4] text-[#254b12] text-[11px] font-medium shadow-2xs flex items-center gap-1"
+                >
+                  <span>🥬</span>
+                  <span>{veg}</span>
+                </span>
+              ),
+            )}
           </div>
         </div>
       )}

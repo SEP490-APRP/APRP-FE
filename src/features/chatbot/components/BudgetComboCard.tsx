@@ -6,11 +6,12 @@ import { useChatbotStore } from '../stores/useChatbotStore'
 
 interface BudgetComboCardProps {
   combo: BudgetComboDto
+  isHistory?: boolean
 }
 
-export const BudgetComboCard: React.FC<BudgetComboCardProps> = ({ combo }) => {
+export const BudgetComboCard: React.FC<BudgetComboCardProps> = ({ combo, isHistory = false }) => {
   const navigate = useNavigate()
-  const toggleOpen = useChatbotStore((s) => s.toggleOpen)
+  const setOpen = useChatbotStore((s) => s.setOpen)
   const addMultipleToCart = useChatbotStore((s) => s.addMultipleToCart)
   const selectOption = useChatbotStore((s) => s.selectOption)
   const isLoading = useChatbotStore((s) => s.isLoading)
@@ -27,9 +28,11 @@ export const BudgetComboCard: React.FC<BudgetComboCardProps> = ({ combo }) => {
 
   const handleViewDetail = (e: React.MouseEvent, item: AiItemOption) => {
     e.stopPropagation()
-    toggleOpen()
-    if (item.itemType === 'COMBO' || item.itemType === 'BUILD_COMBO' || item.itemType === 'MYSTERY_BOX') {
-      navigate('/combo-tui-mu')
+    setOpen(false)
+    if (item.itemType === 'MYSTERY_BOX') {
+      navigate(item.itemId ? `/mystery-box/${item.itemId}` : '/combo-tui-mu')
+    } else if (item.itemType === 'COMBO' || item.itemType === 'BUILD_COMBO') {
+      navigate(item.itemId ? `/combo/${item.itemId}` : '/combo-tui-mu')
     } else {
       navigate(`/san-pham/${item.itemId}`)
     }
@@ -68,7 +71,7 @@ export const BudgetComboCard: React.FC<BudgetComboCardProps> = ({ combo }) => {
 
       {/* Item List: Hỗ trợ cả danh sách Combo đóng gói sẵn hoặc Mâm rau củ */}
       <div className="space-y-2">
-        {combo.items.map((item) => {
+        {(combo.items ?? []).map((item) => {
           const isItemCombo = item.itemType === 'COMBO' || item.itemType === 'BUILD_COMBO'
 
           return (
@@ -91,7 +94,7 @@ export const BudgetComboCard: React.FC<BudgetComboCardProps> = ({ combo }) => {
                     </div>
                   )}
                   {isItemCombo && (
-                    <span className="absolute -top-1.5 -right-1.5 bg-[#326318] text-white text-[8px] font-bold px-1 py-0.2 rounded-full shadow-2xs">
+                    <span className="absolute -top-1.5 -right-1.5 bg-[#326318] text-white text-[8px] font-bold px-1 py-0.5 rounded-full shadow-2xs">
                       COMBO
                     </span>
                   )}
@@ -125,10 +128,10 @@ export const BudgetComboCard: React.FC<BudgetComboCardProps> = ({ combo }) => {
               <div className="flex flex-col items-end justify-center gap-1 shrink-0">
                 <button
                   type="button"
-                  disabled={isLoading}
+                  disabled={isLoading || isHistory}
                   onClick={() => selectOption(item, 1)}
                   className="py-1 px-2.5 rounded-lg bg-[#326318] hover:bg-[#254b12] text-white text-[11px] font-bold flex items-center gap-1 active:scale-95 transition-all shadow-2xs cursor-pointer disabled:opacity-50 whitespace-nowrap"
-                  title="Chọn combo / sản phẩm này vào giỏ hàng"
+                  title={isHistory ? 'Hỏi lại để cập nhật giá mới nhất' : 'Chọn combo / sản phẩm này vào giỏ hàng'}
                 >
                   <Plus className="w-3 h-3" />
                   <span>Chọn</span>
@@ -153,7 +156,7 @@ export const BudgetComboCard: React.FC<BudgetComboCardProps> = ({ combo }) => {
         <button
           type="button"
           onClick={() => {
-            toggleOpen()
+            setOpen(false)
             navigate('/combo-tui-mu')
           }}
           className="w-full py-2.5 px-3 rounded-xl bg-white hover:bg-emerald-50 border border-emerald-300 active:scale-[0.98] text-[#326318] text-xs font-bold flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer"
@@ -166,12 +169,14 @@ export const BudgetComboCard: React.FC<BudgetComboCardProps> = ({ combo }) => {
         <button
           type="button"
           onClick={handleAddAll}
-          disabled={isLoading || isAddingAll}
+          disabled={isLoading || isAddingAll || isHistory}
           className="w-full py-2.5 px-3 rounded-xl bg-[#326318] hover:bg-[#254b12] active:scale-[0.98] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow transition-all cursor-pointer disabled:opacity-50"
         >
           <ShoppingCart className="w-4 h-4 text-[#ffea79]" />
           <span>
-            {isAddingAll
+            {isHistory
+              ? 'Lịch sử · Hỏi lại để thêm giỏ với giá mới nhất'
+              : isAddingAll
               ? 'Đang thêm toàn bộ vào giỏ...'
               : `Thêm toàn bộ combo (${formatPrice(combo.actualTotal)})`}
           </span>

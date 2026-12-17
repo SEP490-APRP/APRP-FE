@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { CreditCard, Copy, Check, ExternalLink, Phone, ShieldCheck } from 'lucide-react'
 import type { PaymentAssistanceDto } from '@/services/chatbot.service'
+import { formatPaymentMethodLabel } from '../utils/chatbotLabels'
 
 interface PaymentAssistanceCardProps {
   payment: PaymentAssistanceDto
@@ -23,19 +24,21 @@ export const PaymentAssistanceCard: React.FC<PaymentAssistanceCardProps> = ({ pa
   }
 
   return (
-    <div className="mt-3 p-3.5 rounded-xl bg-gradient-to-br from-blue-50/90 via-indigo-50/60 to-slate-50 border border-blue-200 shadow-xs space-y-3">
+    <div className="mt-3 w-full min-w-0 overflow-hidden p-3.5 rounded-xl bg-gradient-to-br from-blue-50/90 via-indigo-50/60 to-slate-50 border border-blue-200 shadow-xs space-y-3">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-blue-200/80 pb-2">
-        <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-blue-600 text-white shadow-2xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-blue-200/80 pb-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="p-1.5 rounded-lg bg-blue-600 text-white shadow-2xs shrink-0">
             <CreditCard className="w-4 h-4" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h4 className="text-xs font-bold text-soil-900">
               {payment.orderId ? `Hỗ trợ thanh toán Đơn #${payment.orderId}` : 'Cổng thanh toán CapNong'}
             </h4>
             {payment.paymentMethod && (
-              <span className="text-[10px] text-blue-700 font-semibold">Phương thức: {payment.paymentMethod}</span>
+              <span className="text-[10px] text-blue-700 font-semibold">
+                Phương thức: {formatPaymentMethodLabel(payment.paymentMethod)}
+              </span>
             )}
           </div>
         </div>

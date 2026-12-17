@@ -16,7 +16,7 @@ export const CartUpdatedCard: React.FC<CartUpdatedCardProps> = ({
   selectedProduct,
 }) => {
   const navigate = useNavigate()
-  const toggleOpen = useChatbotStore((s) => s.toggleOpen)
+  const setOpen = useChatbotStore((s) => s.setOpen)
 
   const formatPrice = (val?: number) => {
     if (!val) return '0\u00A0đ'
@@ -25,13 +25,13 @@ export const CartUpdatedCard: React.FC<CartUpdatedCardProps> = ({
 
   const handleOpenCart = () => {
     queryClient.invalidateQueries({ queryKey: cartKeys.all })
-    toggleOpen()
+    setOpen(false)
     navigate('/cart')
   }
 
   const handleGoToCheckout = () => {
     queryClient.invalidateQueries({ queryKey: cartKeys.all })
-    toggleOpen()
+    setOpen(false)
     navigate('/checkout')
   }
 

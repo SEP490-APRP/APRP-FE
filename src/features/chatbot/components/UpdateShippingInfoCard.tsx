@@ -3,13 +3,14 @@ import { MapPin, Phone, AlertTriangle, Headphones, ArrowRight, Truck } from 'luc
 import { Link } from 'react-router-dom'
 import type { UpdateShippingInfoDto } from '@/services/chatbot.types'
 import { useChatbotStore } from '../stores/useChatbotStore'
+import { formatOrderStatusLabel } from '../utils/chatbotLabels'
 
 interface UpdateShippingInfoCardProps {
   info: UpdateShippingInfoDto
 }
 
 export const UpdateShippingInfoCard: React.FC<UpdateShippingInfoCardProps> = ({ info }) => {
-  const toggleOpen = useChatbotStore((s) => s.toggleOpen)
+  const setOpen = useChatbotStore((s) => s.setOpen)
 
   const isPhone = info.updateType === 'PHONE'
 
@@ -22,24 +23,24 @@ export const UpdateShippingInfoCard: React.FC<UpdateShippingInfoCardProps> = ({ 
       : 'Hệ thống CapNong tính cước vận chuyển tự động theo toạ độ Google Maps giữa nhà vườn và người nhận nên không hỗ trợ đổi trực tiếp địa chỉ trên đơn đã chốt. Nếu đơn chưa giao, bạn có thể Hủy đơn trong mục Đơn hàng của tôi để đặt lại địa chỉ mới nhé!')
 
   return (
-    <div className="mt-3 p-3.5 rounded-xl bg-gradient-to-br from-amber-50/90 via-sky-50/50 to-slate-50 border border-amber-200/90 shadow-xs space-y-3">
+    <div className="mt-3 w-full min-w-0 overflow-hidden p-3.5 rounded-xl bg-gradient-to-br from-amber-50/90 via-sky-50/50 to-slate-50 border border-amber-200/90 shadow-xs space-y-3">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-amber-200/70 pb-2">
-        <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-[#326318] text-white shadow-2xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/70 pb-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="p-1.5 rounded-lg bg-[#326318] text-white shadow-2xs shrink-0">
             {isPhone ? (
               <Phone className="w-4 h-4 text-[#ffba41]" />
             ) : (
               <MapPin className="w-4 h-4 text-[#ffba41]" />
             )}
           </div>
-          <div>
+          <div className="min-w-0">
             <h4 className="text-xs font-bold text-soil-900">
               {info.orderId > 0 ? `Đơn hàng #${info.orderId}` : 'Thông tin nhận hàng'}
             </h4>
             <span className="text-[10px] text-soil-600 font-medium">
               {info.orderStatus
-                ? `Trạng thái: ${info.orderStatus}`
+                ? `Trạng thái: ${formatOrderStatusLabel(info.orderStatus)}`
                 : isPhone
                 ? 'Số điện thoại đã lưu vào đơn'
                 : 'Địa chỉ giao hàng đã chốt'}
@@ -121,7 +122,7 @@ export const UpdateShippingInfoCard: React.FC<UpdateShippingInfoCardProps> = ({ 
           <>
             <Link
               to="/orders"
-              onClick={() => toggleOpen()}
+              onClick={() => setOpen(false)}
               className="flex-1 py-2 px-3 text-xs font-bold text-white bg-[#326318] hover:bg-[#254b12] rounded-xl shadow-2xs flex items-center justify-center gap-1 transition-all cursor-pointer"
             >
               <span>Xem đơn hàng của tôi</span>

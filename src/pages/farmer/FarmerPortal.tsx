@@ -140,11 +140,22 @@ export default function FarmerPortal({
       setShowWithdrawModal(true)
     }
 
+    if (action) {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          next.delete('action')
+          return next
+        },
+        { replace: true },
+      )
+    }
+
     const searchParam = searchParams.get('search')
     if ((tab === 'products' || (!tab && currentTab === 'products')) && searchParam !== null) {
       setProductSearchQuery(searchParam)
     }
-  }, [searchParams])
+  }, [searchParams, setSearchParams])
   const [shopActive, setShopActive] = useState<boolean>(true)
   const [productSearchQuery, setProductSearchQuery] = useState<string>(() =>
     searchParams.get('tab') === 'products' ? (searchParams.get('search') || '') : ''
@@ -186,6 +197,7 @@ export default function FarmerPortal({
         const next = new URLSearchParams(prev)
         next.set('tab', tabId)
         next.delete('search')
+        next.delete('action')
         return next
       },
       { replace: true },

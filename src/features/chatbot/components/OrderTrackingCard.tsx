@@ -3,6 +3,7 @@ import { Truck, MapPin, Phone, ExternalLink, Store, Clock, CreditCard, CheckCirc
 import { useNavigate } from 'react-router-dom'
 import type { OrderTrackingDto } from '@/services/chatbot.service'
 import { useChatbotStore } from '../stores/useChatbotStore'
+import { formatOrderStatusLabel } from '../utils/chatbotLabels'
 
 interface OrderTrackingCardProps {
   tracking: OrderTrackingDto
@@ -10,7 +11,7 @@ interface OrderTrackingCardProps {
 
 export const OrderTrackingCard: React.FC<OrderTrackingCardProps> = ({ tracking }) => {
   const navigate = useNavigate()
-  const toggleOpen = useChatbotStore((s) => s.toggleOpen)
+  const setOpen = useChatbotStore((s) => s.setOpen)
 
   const formatPrice = (val?: number) => {
     if (!val) return '0\u00A0đ'
@@ -36,7 +37,7 @@ export const OrderTrackingCard: React.FC<OrderTrackingCardProps> = ({ tracking }
       case 'CONFIRMED':
       case 'READY':
         return {
-          tab: 'PENDING',
+          tab: 'SHIPPING',
           label: 'Xem đơn hàng đang đóng gói',
           icon: FileText,
         }
@@ -71,7 +72,7 @@ export const OrderTrackingCard: React.FC<OrderTrackingCardProps> = ({ tracking }
   const { tab: targetTab, label: actionLabel, icon: ActionIcon } = getTargetTabAndAction(tracking.orderStatus)
 
   const handleOpenTracking = () => {
-    toggleOpen()
+    setOpen(false)
     // Điều hướng chuẩn tới trang Quản lý đơn hàng /orders kèm tab và mã đơn hàng
     if (tracking.trackingUrl && tracking.trackingUrl.startsWith('/orders')) {
       navigate(tracking.trackingUrl)
@@ -96,37 +97,37 @@ export const OrderTrackingCard: React.FC<OrderTrackingCardProps> = ({ tracking }
   }
 
   return (
-    <div className="mt-3 p-3.5 rounded-xl bg-white border border-[#e2e6dc] shadow-xs space-y-3 text-[#1c2216]">
+    <div className="mt-3 w-full min-w-0 overflow-hidden p-3.5 rounded-xl bg-white border border-[#e2e6dc] shadow-xs space-y-3 text-[#1c2216]">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-[#e5e2da] pb-2">
-        <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-[#f1f8ec] text-[#326318]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e2da] pb-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="p-1.5 rounded-lg bg-[#f1f8ec] text-[#326318] shrink-0">
             <Truck className="w-4 h-4" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h4 className="text-xs font-bold text-[#1c2216]">
               Đơn hàng #{tracking.orderId}
             </h4>
-            <div className="text-[10px] text-[#5f6b57] flex items-center gap-1 mt-0.5">
-              <Store className="w-3 h-3 text-[#5f6b57]" />
-              <span>{tracking.shopName || 'Nhà vườn CapNong'}</span>
+            <div className="text-[10px] text-[#5f6b57] flex items-center gap-1 mt-0.5 min-w-0">
+              <Store className="w-3 h-3 text-[#5f6b57] shrink-0" />
+              <span className="truncate">{tracking.shopName || 'Nhà vườn CapNong'}</span>
             </div>
           </div>
         </div>
         <span
-          className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${getStatusBadgeClass(
+          className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border max-w-full break-words ${getStatusBadgeClass(
             tracking.orderStatus
           )}`}
         >
-          {tracking.statusDescription}
+          {tracking.statusDescription || formatOrderStatusLabel(tracking.orderStatus)}
         </span>
       </div>
 
       {/* Shipper & Delivery Details */}
-      <div className="space-y-2 text-xs text-[#1c2216]">
-        <div className="flex items-start gap-1.5">
+      <div className="space-y-2 text-xs text-[#1c2216] min-w-0">
+        <div className="flex items-start gap-1.5 min-w-0">
           <MapPin className="w-3.5 h-3.5 text-[#d32f2f] flex-shrink-0 mt-0.5" />
-          <span className="truncate text-[#5f6b57]">{tracking.shippingAddress || 'Địa chỉ nhận hàng'}</span>
+          <span className="min-w-0 flex-1 break-words text-[#5f6b57]">{tracking.shippingAddress || 'Địa chỉ nhận hàng'}</span>
         </div>
 
         <div className="flex items-center justify-between pt-1 text-[11px] bg-[#f8faf6] p-2 rounded-lg border border-[#e5e2da]">

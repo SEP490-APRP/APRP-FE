@@ -3,6 +3,7 @@ import { AlertTriangle, XCircle, ExternalLink } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import type { OrderCancelDto } from '@/services/chatbot.service'
 import { useChatbotStore } from '../stores/useChatbotStore'
+import { formatOrderStatusLabel } from '../utils/chatbotLabels'
 
 interface OrderCancelCardProps {
   orderCancel: OrderCancelDto
@@ -10,7 +11,7 @@ interface OrderCancelCardProps {
 
 export const OrderCancelCard: React.FC<OrderCancelCardProps> = ({ orderCancel }) => {
   const navigate = useNavigate()
-  const toggleOpen = useChatbotStore((s) => s.toggleOpen)
+  const setOpen = useChatbotStore((s) => s.setOpen)
 
   const getTabForStatus = (status?: string): string => {
     switch (status?.toUpperCase()) {
@@ -36,7 +37,7 @@ export const OrderCancelCard: React.FC<OrderCancelCardProps> = ({ orderCancel })
   }
 
   const handleOpenOrder = () => {
-    toggleOpen()
+    setOpen(false)
     const targetTab = getTabForStatus(orderCancel.orderStatus)
     const actionQuery = orderCancel.canCancel ? '&action=cancel' : ''
     navigate(`/orders?tab=${targetTab}&orderId=${orderCancel.orderId}${actionQuery}`)
@@ -62,7 +63,7 @@ export const OrderCancelCard: React.FC<OrderCancelCardProps> = ({ orderCancel })
           <XCircle className="w-4 h-4 text-[#8a4e1d] flex-shrink-0" />
         )}
         <span className={orderCancel.canCancel ? 'text-rose-950 font-bold' : 'text-[#1c1c17] font-bold'}>
-          Đơn hàng #{orderCancel.orderId} - Trạng thái: {orderCancel.orderStatus}
+          Đơn hàng #{orderCancel.orderId} - Trạng thái: {formatOrderStatusLabel(orderCancel.orderStatus)}
         </span>
       </div>
 

@@ -170,20 +170,20 @@ export function CampaignSpotlight() {
     )
   }
 
-  // Thẻ góc và viên thuốc nằm trên nút AI (nút AI: right-5, bottom-[86px], cao 56px). Ẩn khi đang chat với AI.
+  // Thẻ góc và viên thuốc nằm trên nút AI (nút AI: right-5, bottom-6, cao 56px). Ẩn khi đang chat với AI.
   if (chatOpen) return null
 
   if (mode === 'pill') {
     return (
       <>
         <style>{BANNER_KEYFRAMES}</style>
-        <BannerPill c={c} b={b} countdown={countdown} onClick={() => setMode('card')} className="cs-bub fixed bottom-[154px] right-5 z-50" />
+        <BannerPill c={c} b={b} countdown={countdown} onClick={() => setMode('card')} className="cs-bub fixed bottom-[92px] right-5 z-50" />
       </>
     )
   }
 
   return (
-    <aside aria-label="Chiến dịch giải cứu đang mở" className="cs-up fixed bottom-[154px] right-5 z-50 w-[min(310px,calc(100vw-40px))]">
+    <aside aria-label="Chiến dịch giải cứu đang mở" className="cs-up fixed bottom-[92px] right-5 z-50 w-[min(310px,calc(100vw-40px))]">
       <style>{BANNER_KEYFRAMES}</style>
       <BannerCornerCard c={c} b={b} countdown={countdown} onMinimize={() => setMode('pill')} cta={link()} nav={nav} />
     </aside>
