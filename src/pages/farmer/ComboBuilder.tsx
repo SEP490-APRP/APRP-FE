@@ -42,7 +42,7 @@ const COMBO_TYPE_OPTIONS: { value: string; label: string }[] = [
 
 const COMBO_REGION_OPTIONS: { value: string; label: string }[] = [
   { value: 'MIEN_BAC', label: 'Miền Bắc' },
-  { value: 'MIEN_TRUNG', label: 'Miền Trung (gồm Đà Lạt & Tây Nguyên)' },
+  { value: 'MIEN_TRUNG', label: 'Miền Trung ' },
   { value: 'MIEN_NAM', label: 'Miền Nam' },
   { value: 'MIEN_TAY', label: 'Miền Tây' },
 ]
