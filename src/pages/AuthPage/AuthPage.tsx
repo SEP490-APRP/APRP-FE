@@ -44,7 +44,7 @@ import {
 import { ruleOf } from '@/features/auth/vehicleRules'
 import { authService, uploadService, type UserResponse } from '@/services'
 import { useAuth } from '@/stores'
-import { validate, STORAGE_KEYS, API_BASE_URL } from '@/utils'
+import { validate, STORAGE_KEYS } from '@/utils'
 import { AuthInput, AuthAddressInput } from '@/components/ui/Input'
 import { CustomSelect } from '@/components/common/CustomSelect'
 
@@ -286,7 +286,7 @@ export default function AuthPage({
     setError('')
     const googleClientId =
       import.meta.env.VITE_GOOGLE_CLIENT_ID ||
-      '524069144709-1mlol0v6iaoeh1o02m5k92eg50lo08uo.apps.googleusercontent.com'
+      '786286983607-nig82j6e4bpf41dj7edltsrbp4r5g35b.apps.googleusercontent.com'
 
     const google = (window as any).google
     if (google && google.accounts && google.accounts.oauth2) {
@@ -351,10 +351,8 @@ export default function AuthPage({
       return
     }
 
-    // Fallback nếu Google script chưa sẵn sàng
-    const baseUrl = API_BASE_URL.replace(/\/+$/, '')
-    const targetUrl = baseUrl.endsWith('/api') ? baseUrl : `${baseUrl}/api`
-    window.location.href = `${targetUrl}/oauth2/authorization/google`
+    // Backend không cấu hình Spring OAuth2 redirect (/oauth2/authorization/google) nên báo lỗi rõ ràng nếu GIS script chưa sẵn sàng
+    setError('Dịch vụ đăng nhập Google chưa sẵn sàng hoặc bị trình duyệt chặn. Vui lòng tải lại trang và thử lại.')
   }
 
   // Step 1 to Step 2 validation for Shop
