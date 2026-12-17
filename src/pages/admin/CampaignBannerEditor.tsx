@@ -290,7 +290,7 @@ export default function CampaignBannerEditor({
           )}
           {preview === 'pill' && (
             <div className="cs-bub self-end justify-self-end">
-              <BannerPill c={c} b={b} countdown={countdown} onClick={() => setPreview('card')} />
+              <BannerPill c={c} b={b} countdown={countdown} onClick={() => setPreview('card')} alwaysExpanded />
             </div>
           )}
         </div>

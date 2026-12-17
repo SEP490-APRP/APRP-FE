@@ -61,8 +61,8 @@ export const BlogEditorModal: React.FC<BlogEditorModalProps> = ({
   const categoryDropdownRef = useRef<HTMLDivElement>(null)
   const productDropdownRef = useRef<HTMLDivElement>(null)
 
-  // Lấy danh sách sản phẩm của shop đang bán để đính kèm
-  const { data: myProductsData } = useMyProducts({ size: 100 })
+  // Lấy danh sách sản phẩm của shop đang bán để đính kèm (chỉ gọi khi mở modal)
+  const { data: myProductsData } = useMyProducts({ size: 100 }, { enabled: isOpen })
   const activeProducts = useMemo(() => {
     return (myProductsData?.content || []).filter(
       (p) => p.status === 'ACTIVE' || p.status === 'APPROVED' || !p.status

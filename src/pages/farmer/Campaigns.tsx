@@ -7,6 +7,9 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock,
+  Download,
+  FileSignature,
+  FileText,
   GitCompare,
   HandCoins,
   Lock,
@@ -33,6 +36,10 @@ import {
   type ShelfLifeTier,
 } from '@/services'
 import { formatKg, formatVnd, timeLeftLabel, openingText, registrationOpen } from '@/features/campaign/utils'
+import { downloadFarmContractPdf, openFarmContractPdf } from '@/utils/farmContractPdf'
+import { FarmContractSignModal } from '@/features/campaign/components/FarmContractSignModal'
+import { SupplyPolicyModal } from '@/features/campaign/components/SupplyPolicyModal'
+import { SignaturePad } from '@/components/common/SignaturePad'
 import { getErrorMessage } from '@/utils'
 import { ShopPageHeader } from '@/features/shop'
 import logoIcon from '@/assets/logo-icon.png'
@@ -86,6 +93,8 @@ export default function Campaigns({ onInfo, initialView }: { onInfo?: (msg: stri
   }, [initialView])
   const [regFilter, setRegFilter] = useState<RegFilterKey>('ALL')
   const [registering, setRegistering] = useState<CampaignResponse | null>(null)
+  const [policyModal, setPolicyModal] = useState<'view' | { acceptFor: CampaignResponse } | null>(null)
+  const [policyAccepted, setPolicyAccepted] = useState(false)
   const calls = useQuery({ queryKey: keys.calls, queryFn: () => campaignService.getOpenFarmCalls(), retry: 1 })
   const mine = useQuery({ queryKey: keys.mine, queryFn: () => campaignService.getMyRegistrations(), retry: 1 })
   // Lời mời cùng đề xuất chiến dịch từ shop lân cận (cùng key với tab Đề xuất để làm mới cùng lúc)
@@ -282,116 +291,161 @@ export default function Campaigns({ onInfo, initialView }: { onInfo?: (msg: stri
       )}
 
       <div id="tour-campaigns-content">
-      {view === 'propose' ? (
-        <CampaignProposals onInfo={onInfo} initialEditing={editProposal} />
-      ) : view === 'calls' ? (
-        calls.isLoading ? (
-          <Skeleton />
-        ) : calls.isError ? (
-          <Empty text={getErrorMessage(calls.error, 'Chưa tải được danh sách chiến dịch.')} />
-        ) : !calls.data?.length ? (
-          <Empty text="Hiện chưa có chiến dịch nào kêu gọi nhà vườn. CapNong sẽ gửi thông báo khi có chiến dịch mới." />
-        ) : (
-          <div className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
-            {calls.data.map((c) => (
-              <CallCard key={c.campaignId} c={c} mine={myByCampaign.get(c.campaignId) ?? []} invited={invitedIds.has(c.campaignId)} onRegister={() => setRegistering(c)} />
-            ))}
-          </div>
-        )
-      ) : mine.isLoading ? (
-        <Skeleton />
-      ) : !mine.data?.length ? (
-        <Empty text="Bạn chưa đăng ký chiến dịch nào." />
-      ) : (
-        <div className="space-y-4">
-          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Lọc lô hàng đã đăng ký">
-            {REGISTRATION_FILTERS.map((f) => {
-              const on = regFilter === f.id
-              const count = regCounts[f.id]
-              return (
+        {view === 'propose' ? (
+          <CampaignProposals onInfo={onInfo} initialEditing={editProposal} />
+        ) : view === 'calls' ? (
+          calls.isLoading ? (
+            <Skeleton />
+          ) : calls.isError ? (
+            <Empty text={getErrorMessage(calls.error, 'Chưa tải được danh sách chiến dịch.')} />
+          ) : !calls.data?.length ? (
+            <Empty text="Hiện chưa có chiến dịch nào kêu gọi nhà vườn. CapNong sẽ gửi thông báo khi có chiến dịch mới." />
+          ) : (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e3ecd9] bg-[#f6faf2] px-4 py-3">
+                <p className="text-xs font-medium text-[#4c5746]">
+                  Xem trước <b>Chính sách chất lượng hàng hóa đầu vào</b> và nguyên tắc thanh toán (70%/30%) trước khi đăng ký góp hàng.
+                </p>
                 <button
-                  key={f.id}
                   type="button"
-                  role="tab"
-                  aria-selected={on}
-                  onClick={() => setRegFilter(f.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${
-                    on
+                  onClick={() => setPolicyModal('view')}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#c8dac0] bg-white px-4 py-2 text-xs font-bold text-[#326318] transition hover:bg-[#eef5e9]"
+                >
+                  <ShieldCheck size={14} /> Chính sách hàng hóa
+                </button>
+              </div>
+              <div className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
+                {calls.data.map((c) => (
+                  <CallCard
+                    key={c.campaignId}
+                    c={c}
+                    mine={myByCampaign.get(c.campaignId) ?? []}
+                    invited={invitedIds.has(c.campaignId)}
+                    onRegister={() => {
+                      if (!policyAccepted) {
+                        setPolicyModal({ acceptFor: c })
+                        return
+                      }
+                      setRegistering(c)
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+          )
+        ) : mine.isLoading ? (
+          <Skeleton />
+        ) : !mine.data?.length ? (
+          <Empty text="Bạn chưa đăng ký chiến dịch nào." />
+        ) : (
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-2" role="tablist" aria-label="Lọc lô hàng đã đăng ký">
+              {REGISTRATION_FILTERS.map((f) => {
+                const on = regFilter === f.id
+                const count = regCounts[f.id]
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={on}
+                    onClick={() => setRegFilter(f.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${on
                       ? 'border-[#326318] bg-[#326318] text-white'
                       : 'border-[#e4ede0] bg-white text-[#5d6657] hover:border-[#9ed67d] hover:bg-[#fafcf8]'
-                  }`}
-                >
-                  <span>{f.label}</span>
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
-                      on ? 'bg-white/20 text-white' : 'bg-[#eef2ea] text-[#7e8779]'
-                    }`}
+                      }`}
                   >
-                    {count}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
+                    <span>{f.label}</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${on ? 'bg-white/20 text-white' : 'bg-[#eef2ea] text-[#7e8779]'
+                        }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
 
-          {filteredRegistrations.length === 0 ? (
-            <Empty
-              text={`Không có lô hàng nào ở mục "${
-                REGISTRATION_FILTERS.find((f) => f.id === regFilter)?.label
-              }".`}
-            />
-          ) : (
-            filteredRegistrations.map((r) => (
-              <RegistrationRow key={r.registrationId} r={r} />
-            ))
-          )}
-        </div>
-      )}
+            {filteredRegistrations.length === 0 ? (
+              <Empty
+                text={`Không có lô hàng nào ở mục "${REGISTRATION_FILTERS.find((f) => f.id === regFilter)?.label
+                  }".`}
+              />
+            ) : (
+              filteredRegistrations.map((r) => {
+                const matched = calls.data?.find((c) => c.campaignId === r.campaignId)
+                const resolvedReg = r.deliveryDate
+                  ? r
+                  : { ...r, deliveryDate: matched?.startDate ?? matched?.deliveryDate ?? null }
+                return <RegistrationRow key={r.registrationId} r={resolvedReg} />
+              })
+            )}
+          </div>
+        )}
       </div>
 
-      {invitePopup && pendingAdminInvites.length > 0 && (
-        <AdminInvitePopup
-          invites={pendingAdminInvites}
-          onClose={() => setInvitePopup(false)}
-          onRegister={(c) => { setInvitePopup(false); setView('calls'); setRegistering(c) }}
-          onDeclined={() => { setDismissTick((t) => t + 1); onInfo?.('Đã từ chối lời mời góp hàng.') }}
-        />
-      )}
+      {
+        invitePopup && pendingAdminInvites.length > 0 && (
+          <AdminInvitePopup
+            invites={pendingAdminInvites}
+            onClose={() => setInvitePopup(false)}
+            onRegister={(c) => { setInvitePopup(false); setView('calls'); setRegistering(c) }}
+            onDeclined={() => { setDismissTick((t) => t + 1); onInfo?.('Đã từ chối lời mời góp hàng.') }}
+          />
+        )
+      }
 
-      {registering && (
-        <RegisterDialog
-          c={registering}
-          onClose={() => setRegistering(null)}
-          onDone={() => {
-            setRegistering(null)
-            setView('mine')
-            onInfo?.('Đã gửi đăng ký. CapNong sẽ duyệt lô hàng của bạn.')
-          }}
-        />
-      )}
+      {
+        registering && (
+          <RegisterDialog
+            c={registering}
+            onClose={() => setRegistering(null)}
+            onDone={() => {
+              setRegistering(null)
+              setView('mine')
+              onInfo?.('Đã gửi đăng ký. CapNong sẽ duyệt lô hàng của bạn.')
+            }}
+          />
+        )
+      }
+  {policyModal && (
+    <SupplyPolicyModal
+      requireAccept={policyModal !== 'view'}
+      onClose={() => setPolicyModal(null)}
+      onAccept={() => {
+        setPolicyAccepted(true)
+        const target = policyModal !== 'view' ? policyModal.acceptFor : null
+        setPolicyModal(null)
+        if (target) setRegistering(target)
+      }}
+    />
+  )}
 
-      {adjustingProposal && (
-        <ProposalAdjustmentModal
-          proposal={adjustingProposal}
-          onClose={() => setAdjustingProposal(null)}
-          onEditForChanges={(prop) => {
-            setAdjustingProposal(null)
-            setEditProposal(prop)
-            setView('propose')
-          }}
-          onAcceptSuccess={() => {
-            setAdjustingProposal(null)
-            setView('mine')
-            onInfo?.('Bạn đã chấp thuận tham gia! Vườn của bạn đã có sẵn trong danh sách Đăng ký của tôi.')
-          }}
-          onDeclineSuccess={() => {
-            setAdjustingProposal(null)
-            setDismissTick((t) => t + 1)
-            onInfo?.('Đã từ chối tham gia chiến dịch.')
-          }}
-        />
-      )}
-    </div>
+      {
+        adjustingProposal && (
+          <ProposalAdjustmentModal
+            proposal={adjustingProposal}
+            onClose={() => setAdjustingProposal(null)}
+            onEditForChanges={(prop) => {
+              setAdjustingProposal(null)
+              setEditProposal(prop)
+              setView('propose')
+            }}
+            onAcceptSuccess={() => {
+              setAdjustingProposal(null)
+              setView('mine')
+              onInfo?.('Bạn đã chấp thuận tham gia! Vườn của bạn đã có sẵn trong danh sách Đăng ký của tôi.')
+            }}
+            onDeclineSuccess={() => {
+              setAdjustingProposal(null)
+              setDismissTick((t) => t + 1)
+              onInfo?.('Đã từ chối tham gia chiến dịch.')
+            }}
+          />
+        )
+      }
+    </div >
   )
 }
 
@@ -680,6 +734,9 @@ export function RegisterDialog({ c, onClose, onDone }: { c: CampaignResponse; on
   const [committed, setCommitted] = useState(false)
   const [note, setNote] = useState('')
   const [touched, setTouched] = useState(false)
+  const [step, setStep] = useState<'form' | 'contract'>('form')
+  const [shopSignature, setShopSignature] = useState<string | null>(null)
+  const [contractAgreed, setContractAgreed] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const kgNum = Number(kg)
@@ -729,6 +786,7 @@ export function RegisterDialog({ c, onClose, onDone }: { c: CampaignResponse; on
         shelfLifeTier: (shelf ?? 'DAYS_3_4') as ShelfLifeTier,
         priceCommitted: committed,
         note: note.trim() || undefined,
+        shopSignature: shopSignature ?? undefined,
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['shop-campaigns'] })
@@ -791,287 +849,384 @@ export function RegisterDialog({ c, onClose, onDone }: { c: CampaignResponse; on
           className="flex min-h-0 flex-1 flex-col"
           onSubmit={(e) => {
             e.preventDefault()
-            setTouched(true)
-            if (valid) submit.mutate()
+            if (step === 'form') {
+              setTouched(true)
+              if (!valid) return
+              setStep('contract')
+              return
+            }
+            if (!shopSignature || !contractAgreed) return
+            submit.mutate()
           }}
         >
-          <div className="min-h-0 flex-1 space-y-7 overflow-y-auto px-6 py-5">
-          {topUp && (
-            <div className="rounded-2xl border border-[#f6d9d5] bg-[#fff7f5] px-4 py-3 text-sm text-[#7a1d16]">
-              <p className="font-bold">Chiến dịch đang thiếu {formatKg(topUpMax)} tại điểm tập kết hôm nay ({fmtDate(today)}).</p>
-              <p className="mt-1 text-xs leading-relaxed">
-                Bạn không cần chọn ngày thu hoạch — chỉ cần nhập số kg có thể gom giao gấp trong ngày và gửi ảnh lô hàng. Admin sẽ duyệt ngay để bạn chở ra điểm tập kết.
-              </p>
-            </div>
-          )}
-
-          {/* 1. Số lượng */}
-          <Step n={1} title={topUp ? 'Bạn có thể gom bao nhiêu kg hôm nay?' : 'Số lượng & ngày thu hoạch'} icon={CalendarClock}>
-            {topUp ? (
-              <div className="space-y-3">
-                <label className="block text-xs font-bold text-[#1c2216]">
-                  Số kg có thể gom giao trong ngày (tối đa {formatKg(topUpMax)})
-                  <div className="relative mt-1.5">
-                    <input
-                      type="number"
-                      min={1}
-                      max={topUpMax > 0 ? topUpMax : undefined}
-                      step="any"
-                      inputMode="decimal"
-                      value={kg}
-                      onChange={(e) => setKg(e.target.value)}
-                      placeholder={`Ví dụ: ${Math.min(100, topUpMax)}`}
-                      className="w-full rounded-xl border border-[#dfe6d8] bg-[#fbfcf9] px-3 py-2.5 pr-10 text-sm font-bold"
-                    />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#7e8779]">kg</span>
-                  </div>
-                  {err('kg')}
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {[50, 100, 200].filter((x) => x > 0 && x < topUpMax).map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setKg(String(preset))}
-                      className={`rounded-full border px-3 py-1 text-xs font-bold transition ${Number(kg) === preset ? 'border-[#326318] bg-[#eef6e7] text-[#326318]' : 'border-[#dfe6d8] bg-white text-[#5d6657] hover:border-[#326318]'}`}
-                    >
-                      {preset} kg
-                    </button>
-                  ))}
-                  {topUpMax > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setKg(String(topUpMax))}
-                      className={`rounded-full border px-3 py-1 text-xs font-bold transition ${Number(kg) === topUpMax ? 'border-[#b3261e] bg-[#fdecea] text-[#b3261e]' : 'border-[#f2c6c2] bg-[#fff7f5] text-[#b3261e] hover:border-[#b3261e]'}`}
-                    >
-                      Gom đủ phần thiếu ({formatKg(topUpMax)})
-                    </button>
-                  )}
-                </div>
-              </div>
-            ) : (
+          {step === 'contract' ? (
             <>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="text-xs font-bold text-[#1c2216]">
-                Số kg dư có thể góp
-                <div className="relative mt-1.5">
-                  <input
-                    type="number"
-                    min={1}
-                    step="any"
-                    inputMode="decimal"
-                    value={kg}
-                    onChange={(e) => setKg(e.target.value)}
-                    className="w-full rounded-xl border border-[#dfe6d8] bg-[#fbfcf9] px-3 py-2.5 pr-10 text-sm font-medium"
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5 text-xs text-[#2c3428]">
+                <div className="rounded-2xl border border-[#e4ede0] bg-[#f6faf2] p-4">
+                  <p className="flex items-center gap-1.5 text-sm font-black text-[#326318]">
+                    <FileSignature size={16} /> BIÊN BẢN CAM KẾT CUNG ỨNG NÔNG SẢN (BÊN B)
+                  </p>
+                  <p className="mt-1 text-[11.5px] text-[#5d6657]">
+                    Kiểm tra thông tin lô hàng, đọc điều khoản chất lượng đầu vào và ký điện tử để hoàn tất đăng ký góp hàng.
+                  </p>
+                </div>
+
+                <div className="grid gap-3 rounded-2xl border border-[#e4ede0] bg-[#fbfdf9] p-4 sm:grid-cols-2">
+                  <div>
+                    <p className="font-bold text-[#326318]">THÔNG TIN LÔ HÀNG ĐĂNG KÝ</p>
+                    <p className="mt-1">Chiến dịch: <b>{c.title}</b></p>
+                    <p>Nông sản: <b>{c.productName || c.title}</b></p>
+                    <p>Số lượng đăng ký: <b>{formatKg(kgNum)}</b></p>
+                    <p>Ngày thu hoạch: <b>{fmtDate(topUp ? today : harvestDate)}</b></p>
+                    <p>Bảo quản: <b>{shelf ? shelfLabel(shelf) : '—'}</b></p>
+                  </div>
+                  <div>
+                    <p className="font-bold text-[#326318]">ĐIỂM TẬP KẾT & TÀI CHÍNH</p>
+                    <p className="mt-1">Điểm tập kết: <b>{c.collectionSiteName || '—'}</b></p>
+                    <p>Địa chỉ: {c.collectionSiteAddress || '—'}</p>
+                    <p>Ngày mở điểm tập kết: <b>{fmtDate(startDate ?? deliveryDate)}</b></p>
+                    <p>Giá thu mua cố định: <b>{formatVnd(price)}/kg</b></p>
+                    <p>Tạm tính thực nhận (70%): <b className="text-[#326318]">{formatVnd(estimate)}</b></p>
+                  </div>
+                </div>
+
+                <div className="space-y-2 rounded-2xl border border-[#e4ede0] bg-white p-4 leading-relaxed">
+                  <p className="text-xs font-black text-[#1c2216]">Điều kiện kiểm tra chất lượng đầu vào & Nghiệm thu:</p>
+                  <ul className="list-disc space-y-1.5 pl-4 text-[11.5px] text-[#4c5746]">
+                    <li><b>Nguồn gốc & An toàn:</b> Giao đúng chủng loại và vườn đã đăng ký; đảm bảo hết thời gian cách ly phân bón, thuốc BVTV; không lẫn đất đá, tạp chất hay mùi hóa chất.</li>
+                    <li><b>Độ chín & Bảo quản:</b> Đạt độ chín thương mại phù hợp với gói bảo quản đã chọn (<b>{shelf ? shelfLabel(shelf) : 'tiêu chuẩn'}</b>), không quá non hoặc chín nhũn, héo úa.</li>
+                    <li><b>Cảm quan & Dung sai dập nát:</b> Tuyệt đối không lẫn hàng dập nát chảy nước, thối nhũn, nấm mốc hoặc sâu đục. Khuyết tật nhẹ ngoài vỏ tối đa <b>3%–5%</b> trọng lượng lô.</li>
+                    <li><b>Đóng gói & Thanh toán:</b> Đóng sọt nhựa/thùng thoáng khí, không chất đè gây dập. Tại điểm tập kết, CapNong cân thực tế và tách phần hư hỏng; chỉ thanh toán trên sản lượng đạt chuẩn × giá thu mua × 70%.</li>
+                  </ul>
+                </div>
+
+                <div className="rounded-2xl border border-[#e4ede0] bg-[#fbfdf9] p-4">
+                  <SignaturePad
+                    label="Chữ ký điện tử Bên B (Nhà vườn)"
+                    hint="Ký tay vào khung dưới đây để xác nhận cam kết giao hàng đạt chuẩn"
+                    value={shopSignature}
+                    onChange={setShopSignature}
+                    height={120}
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#7e8779]">kg</span>
                 </div>
-                {err('kg')}
-              </label>
-              <label className="text-xs font-bold text-[#1c2216]">
-                Ngày thu hoạch dự kiến
-                <input
-                  type="date"
-                  max={harvestMax}
-                  value={harvestDate}
-                  onChange={(e) => setHarvestDate(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[#dfe6d8] bg-[#fbfcf9] px-3 py-2.5 text-sm font-medium"
-                />
-                <span className="mt-1 block text-[11px] font-medium text-[#7e8779]">
-                  Chậm nhất {fmtDate(harvestMax)}{startDate ? ` (trước ngày bắt đầu mở điểm tập kết ${fmtDate(startDate)})` : ' (ngày chốt)'}
-                </span>
-                {err('harvest')}
-              </label>
-            </div>
 
-            {/* Mốc thời gian để shop chọn ngày thu hoạch phù hợp */}
-            <ol className="mt-4 grid gap-x-2 gap-y-3 rounded-2xl border border-[#e3ecd9] bg-[#f6faf2] p-3.5 text-xs sm:grid-cols-2">
-              <li className="flex gap-2">
-                <CalendarClock size={15} className="mt-0.5 shrink-0 text-[#4a7c2f]" />
-                <span>
-                  <span className="block font-bold text-[#1c2216]">Hạn đăng ký</span>
-                  <span className="text-[#5d6657]">{fmtDate(c.farmCutoffAt ?? c.cutoffAt)}</span>
-                </span>
-              </li>
-              {(startDate || endDate) && (
-                <li className="flex gap-2">
-                  <CalendarClock size={15} className="mt-0.5 shrink-0 text-[#4a7c2f]" />
-                  <span>
-                    <span className="block font-bold text-[#1c2216]">Mở điểm tập kết</span>
-                    <span className="text-[#5d6657]">
-                      {startDate && `Từ ${fmtDate(startDate)}`}{startDate && endDate ? ' ' : ''}{endDate && `đến ${fmtDate(endDate)}`}
-                    </span>
-                  </span>
-                </li>
-              )}
-              <li className="flex gap-2">
-                <MapPin size={15} className="mt-0.5 shrink-0 text-[#4a7c2f]" />
-                <span>
-                  <span className="block font-bold text-[#1c2216]">Mang hàng tới điểm tập kết</span>
-                  <span className="text-[#5d6657]">
-                    Sau khi được duyệt, {deliveryDate ? `chậm nhất trước ngày ${fmtDate(deliveryDate)}` : 'CapNong sẽ hẹn ngày'}
-                  </span>
-                </span>
-              </li>
-              <li className="flex gap-2">
-                <Package size={15} className="mt-0.5 shrink-0 text-[#4a7c2f]" />
-                <span>
-                  <span className="block font-bold text-[#1c2216]">Giao tới người mua</span>
-                  <span className="text-[#5d6657]">{deliveryDate ? `Dự kiến ${fmtDate(deliveryDate)}` : 'Sẽ thông báo sau'}</span>
-                </span>
-              </li>
-            </ol>
-            <p className="mt-2 text-[11px] leading-relaxed text-[#7e8779]">
-              {startDate ? `Ngày thu hoạch phải trước ngày bắt đầu mở điểm tập kết ${fmtDate(startDate)}` : `Ngày thu hoạch không được sau ngày chốt ${fmtDate(cutoffDate)}`}. Độ bền ở bước 3 tính từ ngày kết thúc mở điểm tập kết{endDate ? ` ${fmtDate(endDate)}` : ''}, và hàng phải còn tươi
-              tới ngày giao{deliveryDate ? ` ${fmtDate(deliveryDate)}` : ''}.
-            </p>
+                <label className="flex cursor-pointer items-start gap-2 text-xs font-semibold text-[#1c2216]">
+                  <input
+                    type="checkbox"
+                    checked={contractAgreed}
+                    onChange={(e) => setContractAgreed(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-[#326318]"
+                  />
+                  <span>Tôi đã đọc toàn bộ hợp đồng, đồng ý với điều kiện kiểm tra chất lượng đầu vào và ký điện tử xác nhận.</span>
+                </label>
+
+                {submit.isError && (
+                  <p className="rounded-xl bg-[#fdecea] px-4 py-3 text-sm font-semibold text-[#b3261e]">
+                    {getErrorMessage(submit.error, 'Chưa gửi được đăng ký, bạn thử lại nhé.')}
+                  </p>
+                )}
+              </div>
+
+              <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#eef2ea] bg-white px-6 py-4">
+                <button
+                  type="button"
+                  onClick={() => setStep('form')}
+                  disabled={submit.isPending}
+                  className="rounded-full border border-gray-200 bg-white px-4 py-2.5 text-xs font-bold text-gray-700 hover:bg-gray-50"
+                >
+                  Quay lại sửa
+                </button>
+                <button
+                  type="submit"
+                  disabled={!shopSignature || !contractAgreed || submit.isPending}
+                  className={`inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 py-3 text-sm font-extrabold text-white shadow-md transition disabled:cursor-not-allowed disabled:opacity-45 ${topUp ? 'bg-[#b3261e] hover:bg-[#8c1d18]' : 'bg-[#326318] hover:bg-[#244a10]'}`}
+                >
+                  {submit.isPending ? <Loader2 size={16} className="animate-spin" /> : <FileSignature size={16} />}
+                  {topUp ? 'Ký hợp đồng & Gửi bổ sung gấp' : 'Ký hợp đồng & Gửi đăng ký'}
+                </button>
+              </footer>
             </>
-            )}
-          </Step>
+          ) : (
+            <>
+              <div className="min-h-0 flex-1 space-y-7 overflow-y-auto px-6 py-5">
+                {topUp && (
+                  <div className="rounded-2xl border border-[#f6d9d5] bg-[#fff7f5] px-4 py-3 text-sm text-[#7a1d16]">
+                    <p className="font-bold">Chiến dịch đang thiếu {formatKg(topUpMax)} tại điểm tập kết hôm nay ({fmtDate(today)}).</p>
+                    <p className="mt-1 text-xs leading-relaxed">
+                      Bạn không cần chọn ngày thu hoạch — chỉ cần nhập số kg có thể gom giao gấp trong ngày và gửi ảnh lô hàng. Admin sẽ duyệt ngay để bạn chở ra điểm tập kết.
+                    </p>
+                  </div>
+                )}
 
-          {/* 2. Ảnh */}
-          <Step n={2} title="Ảnh minh hoạ lô hàng" icon={Camera} hint="1 – 5 ảnh chụp thật tại vườn giúp CapNong duyệt nhanh hơn.">
-            <div className="flex flex-wrap gap-3">
-              {images.map((url) => (
-                <div key={url} className="relative h-24 w-24 overflow-hidden rounded-2xl border border-[#dfe6d8]">
-                  <img src={url} alt="" className="h-full w-full object-cover" />
-                  <button
-                    type="button"
-                    aria-label="Xoá ảnh"
-                    onClick={() => setImages((prev) => prev.filter((u) => u !== url))}
-                    className="absolute right-1 top-1 rounded-full bg-black/60 p-1 text-white"
-                  >
-                    <X size={12} />
-                  </button>
-                </div>
-              ))}
-              {images.length < 5 && (
-                <button
-                  type="button"
-                  onClick={() => fileRef.current?.click()}
-                  disabled={uploading}
-                  className="flex h-24 w-24 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-[#c7d6bd] text-[11px] font-bold text-[#4a7c2f] hover:bg-[#f4f7f1]"
-                >
-                  {uploading ? <Loader2 size={20} className="animate-spin" /> : <ImagePlus size={20} />}
-                  {uploading ? 'Đang tải' : 'Thêm ảnh'}
-                </button>
-              )}
-              <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => onFiles(e.target.files)} />
-            </div>
-            {err('images')}
-          </Step>
+                {/* 1. Số lượng */}
+                <Step n={1} title={topUp ? 'Bạn có thể gom bao nhiêu kg hôm nay?' : 'Số lượng & ngày thu hoạch'} icon={CalendarClock}>
+                  {topUp ? (
+                    <div className="space-y-3">
+                      <label className="block text-xs font-bold text-[#1c2216]">
+                        Số kg có thể gom giao trong ngày (tối đa {formatKg(topUpMax)})
+                        <div className="relative mt-1.5">
+                          <input
+                            type="number"
+                            min={1}
+                            max={topUpMax > 0 ? topUpMax : undefined}
+                            step="any"
+                            inputMode="decimal"
+                            value={kg}
+                            onChange={(e) => setKg(e.target.value)}
+                            placeholder={`Ví dụ: ${Math.min(100, topUpMax)}`}
+                            className="w-full rounded-xl border border-[#dfe6d8] bg-[#fbfcf9] px-3 py-2.5 pr-10 text-sm font-bold"
+                          />
+                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#7e8779]">kg</span>
+                        </div>
+                        {err('kg')}
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        {[50, 100, 200].filter((x) => x > 0 && x < topUpMax).map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => setKg(String(preset))}
+                            className={`rounded-full border px-3 py-1 text-xs font-bold transition ${Number(kg) === preset ? 'border-[#326318] bg-[#eef6e7] text-[#326318]' : 'border-[#dfe6d8] bg-white text-[#5d6657] hover:border-[#326318]'}`}
+                          >
+                            {preset} kg
+                          </button>
+                        ))}
+                        {topUpMax > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setKg(String(topUpMax))}
+                            className={`rounded-full border px-3 py-1 text-xs font-bold transition ${Number(kg) === topUpMax ? 'border-[#b3261e] bg-[#fdecea] text-[#b3261e]' : 'border-[#f2c6c2] bg-[#fff7f5] text-[#b3261e] hover:border-[#b3261e]'}`}
+                          >
+                            Gom đủ phần thiếu ({formatKg(topUpMax)})
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className="text-xs font-bold text-[#1c2216]">
+                          Số kg dư có thể góp
+                          <div className="relative mt-1.5">
+                            <input
+                              type="number"
+                              min={1}
+                              step="any"
+                              inputMode="decimal"
+                              value={kg}
+                              onChange={(e) => setKg(e.target.value)}
+                              className="w-full rounded-xl border border-[#dfe6d8] bg-[#fbfcf9] px-3 py-2.5 pr-10 text-sm font-medium"
+                            />
+                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#7e8779]">kg</span>
+                          </div>
+                          {err('kg')}
+                        </label>
+                        <label className="text-xs font-bold text-[#1c2216]">
+                          Ngày thu hoạch dự kiến
+                          <input
+                            type="date"
+                            max={harvestMax}
+                            value={harvestDate}
+                            onChange={(e) => setHarvestDate(e.target.value)}
+                            className="mt-1.5 w-full rounded-xl border border-[#dfe6d8] bg-[#fbfcf9] px-3 py-2.5 text-sm font-medium"
+                          />
+                          <span className="mt-1 block text-[11px] font-medium text-[#7e8779]">
+                            Chậm nhất {fmtDate(harvestMax)}{startDate ? ` (trước ngày bắt đầu mở điểm tập kết ${fmtDate(startDate)})` : ' (ngày chốt)'}
+                          </span>
+                          {err('harvest')}
+                        </label>
+                      </div>
 
-          {/* 3. Bảo quản */}
-          <Step
-            n={3}
-            title={topUp ? 'Độ tươi của hàng bổ sung' : 'Độ bền sau ngày kết thúc mở điểm tập kết'}
-            icon={Clock}
-            hint={topUp ? 'Mặc định giữ tươi 3–4 ngày; chọn lại nếu hàng của bạn giữ tươi ngắn hoặc dài hơn.' : `Kết thúc mở điểm tập kết ${fmtDate(baseAnchor)}: tính từ ngày đó, hàng của bạn còn tươi thêm bao nhiêu ngày?`}
-          >
-            <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Thời gian bảo quản">
-              {SHELF_LIFE.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={shelf === s.id}
-                  onClick={() => setShelf(s.id)}
-                  className={`rounded-2xl border p-3.5 text-left transition ${shelf === s.id ? 'border-[#326318] bg-[#f4f7f1] ring-2 ring-[#326318]/25' : 'border-[#dfe6d8] hover:border-[#9ed67d]'}`}
+                      {/* Mốc thời gian để shop chọn ngày thu hoạch phù hợp */}
+                      <ol className="mt-4 grid gap-x-2 gap-y-3 rounded-2xl border border-[#e3ecd9] bg-[#f6faf2] p-3.5 text-xs sm:grid-cols-2">
+                        <li className="flex gap-2">
+                          <CalendarClock size={15} className="mt-0.5 shrink-0 text-[#4a7c2f]" />
+                          <span>
+                            <span className="block font-bold text-[#1c2216]">Hạn đăng ký</span>
+                            <span className="text-[#5d6657]">{fmtDate(c.farmCutoffAt ?? c.cutoffAt)}</span>
+                          </span>
+                        </li>
+                        {(startDate || endDate) && (
+                          <li className="flex gap-2">
+                            <CalendarClock size={15} className="mt-0.5 shrink-0 text-[#4a7c2f]" />
+                            <span>
+                              <span className="block font-bold text-[#1c2216]">Mở điểm tập kết</span>
+                              <span className="text-[#5d6657]">
+                                {startDate && `Từ ${fmtDate(startDate)}`}{startDate && endDate ? ' ' : ''}{endDate && `đến ${fmtDate(endDate)}`}
+                              </span>
+                            </span>
+                          </li>
+                        )}
+                        <li className="flex gap-2">
+                          <MapPin size={15} className="mt-0.5 shrink-0 text-[#4a7c2f]" />
+                          <span>
+                            <span className="block font-bold text-[#1c2216]">Mang hàng tới điểm tập kết</span>
+                            <span className="text-[#5d6657]">
+                              Sau khi được duyệt, {deliveryDate ? `chậm nhất trước ngày ${fmtDate(deliveryDate)}` : 'CapNong sẽ hẹn ngày'}
+                            </span>
+                          </span>
+                        </li>
+                        <li className="flex gap-2">
+                          <Package size={15} className="mt-0.5 shrink-0 text-[#4a7c2f]" />
+                          <span>
+                            <span className="block font-bold text-[#1c2216]">Giao tới người mua</span>
+                            <span className="text-[#5d6657]">{deliveryDate ? `Dự kiến ${fmtDate(deliveryDate)}` : 'Sẽ thông báo sau'}</span>
+                          </span>
+                        </li>
+                      </ol>
+                      <p className="mt-2 text-[11px] leading-relaxed text-[#7e8779]">
+                        {startDate ? `Ngày thu hoạch phải trước ngày bắt đầu mở điểm tập kết ${fmtDate(startDate)}` : `Ngày thu hoạch không được sau ngày chốt ${fmtDate(cutoffDate)}`}. Độ bền ở bước 3 tính từ ngày kết thúc mở điểm tập kết{endDate ? ` ${fmtDate(endDate)}` : ''}, và hàng phải còn tươi
+                        tới ngày giao{deliveryDate ? ` ${fmtDate(deliveryDate)}` : ''}.
+                      </p>
+                    </>
+                  )}
+                </Step>
+
+                {/* 2. Ảnh */}
+                <Step n={2} title="Ảnh minh hoạ lô hàng" icon={Camera} hint="1 – 5 ảnh chụp thật tại vườn giúp CapNong duyệt nhanh hơn.">
+                  <div className="flex flex-wrap gap-3">
+                    {images.map((url) => (
+                      <div key={url} className="relative h-24 w-24 overflow-hidden rounded-2xl border border-[#dfe6d8]">
+                        <img src={url} alt="" className="h-full w-full object-cover" />
+                        <button
+                          type="button"
+                          aria-label="Xoá ảnh"
+                          onClick={() => setImages((prev) => prev.filter((u) => u !== url))}
+                          className="absolute right-1 top-1 rounded-full bg-black/60 p-1 text-white"
+                        >
+                          <X size={12} />
+                        </button>
+                      </div>
+                    ))}
+                    {images.length < 5 && (
+                      <button
+                        type="button"
+                        onClick={() => fileRef.current?.click()}
+                        disabled={uploading}
+                        className="flex h-24 w-24 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-[#c7d6bd] text-[11px] font-bold text-[#4a7c2f] hover:bg-[#f4f7f1]"
+                      >
+                        {uploading ? <Loader2 size={20} className="animate-spin" /> : <ImagePlus size={20} />}
+                        {uploading ? 'Đang tải' : 'Thêm ảnh'}
+                      </button>
+                    )}
+                    <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => onFiles(e.target.files)} />
+                  </div>
+                  {err('images')}
+                </Step>
+
+                {/* 3. Bảo quản */}
+                <Step
+                  n={3}
+                  title={topUp ? 'Độ tươi của hàng bổ sung' : 'Độ bền sau ngày kết thúc mở điểm tập kết'}
+                  icon={Clock}
+                  hint={topUp ? 'Mặc định giữ tươi 3–4 ngày; chọn lại nếu hàng của bạn giữ tươi ngắn hoặc dài hơn.' : `Kết thúc mở điểm tập kết ${fmtDate(baseAnchor)}: tính từ ngày đó, hàng của bạn còn tươi thêm bao nhiêu ngày?`}
                 >
-                  <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-extrabold ${s.tone}`}>{s.label}</span>
-                  {!topUp && (
-                    <span className="mt-2 block text-sm font-bold text-[#1c2216]">
-                      Tươi tới {fmtDay(addDays(anchor, s.min))} – {fmtDate(addDays(anchor, s.max))}
+                  <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Thời gian bảo quản">
+                    {SHELF_LIFE.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={shelf === s.id}
+                        onClick={() => setShelf(s.id)}
+                        className={`rounded-2xl border p-3.5 text-left transition ${shelf === s.id ? 'border-[#326318] bg-[#f4f7f1] ring-2 ring-[#326318]/25' : 'border-[#dfe6d8] hover:border-[#9ed67d]'}`}
+                      >
+                        <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-extrabold ${s.tone}`}>{s.label}</span>
+                        {!topUp && (
+                          <span className="mt-2 block text-sm font-bold text-[#1c2216]">
+                            Tươi tới {fmtDay(addDays(anchor, s.min))} – {fmtDate(addDays(anchor, s.max))}
+                          </span>
+                        )}
+                        {!topUp && deliveryDate && deliveryDate > addDays(anchor, s.max) && (
+                          <span className="mt-1 block text-[11px] font-bold text-[#b3261e]">Không kịp ngày giao {fmtDate(deliveryDate)}</span>
+                        )}
+                        <span className="mt-1 block text-xs leading-snug text-[#5d6657]">{s.hint}</span>
+                      </button>
+                    ))}
+                  </div>
+                  {!topUp && shelf === 'DAYS_2_3' && (startDate || endDate) && (
+                    <p className="mt-3 rounded-xl border border-[#f5c6c3] bg-[#fdecea] px-3.5 py-2.5 text-xs leading-relaxed text-[#8a1c16]">
+                      <b>Lưu ý mang hàng sớm cho nhóm 2–3 ngày (Gấp):</b> Sau khi được duyệt, bạn cần mang hàng tới điểm tập kết vào{' '}
+                      <b>ngày {fmtDate(startDate && endDate && startDate < endDate ? startDate : endDate ? addDays(endDate, -1) : startDate)}</b>
+                      {endDate ? ` (sớm hơn ngày kết thúc tập kết ${fmtDate(endDate)})` : ''} để xe đợt 1 chạy giao ngay, tránh hư hỏng.
+                    </p>
+                  )}
+                  {err('shelf')}
+                </Step>
+
+                {/* 4. Giá & cam kết */}
+                <Step n={4} title="Giá thu mua & cam kết" icon={HandCoins}>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-2xl border border-[#dfe6d8] bg-white p-3.5 text-xs text-[#5d6657]">
+                      <p className="flex items-center gap-1.5 font-bold text-[#1c2216]"><Lock size={13} className="text-[#4a7c2f]" /> Giá thu mua cố định</p>
+                      <p className="mt-1 text-xl font-black text-[#1c2216]">{formatVnd(price)}<span className="text-sm font-bold text-[#7e8779]">/kg</span></p>
+                      <p className="mt-1">Theo bài đăng chiến dịch của CapNong.</p>
+                    </div>
+                    <div className="rounded-2xl bg-[#f4f7f1] p-3.5 text-xs text-[#5d6657]">
+                      <p>Tạm tính bạn nhận (sau phí 30%)</p>
+                      <p className="mt-1 text-xl font-black text-[#326318]">{formatVnd(estimate)}</p>
+                      <p className="mt-1">Tính theo số kg cân đạt chuẩn tại điểm gom × giá thu mua.</p>
+                    </div>
+                  </div>
+
+                  <label className={`mt-4 flex cursor-pointer gap-3 rounded-2xl border p-4 ${committed ? 'border-[#326318] bg-[#f4f7f1]' : 'border-[#dfe6d8]'}`}>
+                    <input type="checkbox" checked={committed} onChange={(e) => setCommitted(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#326318]" />
+                    <span className="text-sm leading-relaxed text-[#1c2216]">
+                      <strong>Tôi cam kết</strong> bán đúng giá thu mua của chiến dịch, giao đủ số kg đã khai và đúng chất lượng như ảnh, mang hàng tới điểm gom đúng hẹn. Hàng không đạt
+                      chuẩn khi cân kiểm sẽ không được tính tiền.
                     </span>
+                  </label>
+                  {err('commit')}
+
+                  <label className="mt-4 block text-xs font-bold text-[#1c2216]">
+                    {topUp ? 'Thời gian dự kiến mang tới điểm tập kết (tuỳ chọn)' : 'Ghi chú cho CapNong (tuỳ chọn)'}
+                    <textarea
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                      rows={2}
+                      placeholder={topUp ? 'Vd: Chiều nay khoảng 14h mình chở ra điểm tập kết' : 'Vd: có thể tự chở hàng tới điểm gom, liên hệ sau 17h'}
+                      className="mt-1.5 w-full rounded-xl border border-[#dfe6d8] bg-[#fbfcf9] px-3 py-2.5 text-sm font-medium"
+                    />
+                  </label>
+                </Step>
+
+                {submit.isError && (
+                  <p className="rounded-xl bg-[#fdecea] px-4 py-3 text-sm font-semibold text-[#b3261e]">
+                    {getErrorMessage(submit.error, 'Chưa gửi được đăng ký, bạn thử lại nhé.')}
+                  </p>
+                )}
+
+              </div>
+
+              <footer className="flex flex-col gap-3 border-t border-[#eef2ea] bg-white px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0 space-y-0.5 text-xs leading-relaxed text-[#5d6657]">
+                  {topUp ? (
+                    <>
+                      <p className="flex items-center gap-1.5 font-bold text-[#b3261e]">
+                        <Clock size={14} className="shrink-0" /> Giao gấp trong hôm nay ({fmtDate(today)})
+                      </p>
+                      <p>Admin sẽ duyệt ngay khi nhận được đăng ký bổ sung.</p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="flex items-center gap-1.5 font-bold text-[#1c2216]">
+                        <CalendarClock size={14} className="shrink-0 text-[#4a7c2f]" /> Hạn góp hàng: {fmtDate(c.farmCutoffAt ?? c.cutoffAt)}
+                      </p>
+                      <p>CapNong sẽ duyệt lô hàng trước {fmtDate(c.cutoffAt)}.</p>
+                    </>
                   )}
-                  {!topUp && deliveryDate && deliveryDate > addDays(anchor, s.max) && (
-                    <span className="mt-1 block text-[11px] font-bold text-[#b3261e]">Không kịp ngày giao {fmtDate(deliveryDate)}</span>
-                  )}
-                  <span className="mt-1 block text-xs leading-snug text-[#5d6657]">{s.hint}</span>
+                </div>
+                <button
+                  type="submit"
+                  disabled={submit.isPending || uploading}
+                  className={`inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 py-3 text-sm font-extrabold text-white shadow-md transition disabled:opacity-60 ${topUp ? 'bg-[#b3261e] hover:bg-[#8c1d18]' : 'bg-[#326318] hover:bg-[#244a10]'}`}
+                >
+                  <FileSignature size={16} />
+                  Tiếp tục: Xem & Ký hợp đồng
                 </button>
-              ))}
-            </div>
-            {!topUp && shelf === 'DAYS_2_3' && (startDate || endDate) && (
-              <p className="mt-3 rounded-xl border border-[#f5c6c3] bg-[#fdecea] px-3.5 py-2.5 text-xs leading-relaxed text-[#8a1c16]">
-                <b>Lưu ý mang hàng sớm cho nhóm 2–3 ngày (Gấp):</b> Sau khi được duyệt, bạn cần mang hàng tới điểm tập kết vào{' '}
-                <b>ngày {fmtDate(startDate && endDate && startDate < endDate ? startDate : endDate ? addDays(endDate, -1) : startDate)}</b>
-                {endDate ? ` (sớm hơn ngày kết thúc tập kết ${fmtDate(endDate)})` : ''} để xe đợt 1 chạy giao ngay, tránh hư hỏng.
-              </p>
-            )}
-            {err('shelf')}
-          </Step>
-
-          {/* 4. Giá & cam kết */}
-          <Step n={4} title="Giá thu mua & cam kết" icon={HandCoins}>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-2xl border border-[#dfe6d8] bg-white p-3.5 text-xs text-[#5d6657]">
-                <p className="flex items-center gap-1.5 font-bold text-[#1c2216]"><Lock size={13} className="text-[#4a7c2f]" /> Giá thu mua cố định</p>
-                <p className="mt-1 text-xl font-black text-[#1c2216]">{formatVnd(price)}<span className="text-sm font-bold text-[#7e8779]">/kg</span></p>
-                <p className="mt-1">Theo bài đăng chiến dịch của CapNong.</p>
-              </div>
-              <div className="rounded-2xl bg-[#f4f7f1] p-3.5 text-xs text-[#5d6657]">
-                <p>Tạm tính bạn nhận (sau phí 30%)</p>
-                <p className="mt-1 text-xl font-black text-[#326318]">{formatVnd(estimate)}</p>
-                <p className="mt-1">Tính theo số kg cân đạt chuẩn tại điểm gom × giá thu mua.</p>
-              </div>
-            </div>
-
-            <label className={`mt-4 flex cursor-pointer gap-3 rounded-2xl border p-4 ${committed ? 'border-[#326318] bg-[#f4f7f1]' : 'border-[#dfe6d8]'}`}>
-              <input type="checkbox" checked={committed} onChange={(e) => setCommitted(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#326318]" />
-              <span className="text-sm leading-relaxed text-[#1c2216]">
-                <strong>Tôi cam kết</strong> bán đúng giá thu mua của chiến dịch, giao đủ số kg đã khai và đúng chất lượng như ảnh, mang hàng tới điểm gom đúng hẹn. Hàng không đạt
-                chuẩn khi cân kiểm sẽ không được tính tiền.
-              </span>
-            </label>
-            {err('commit')}
-
-            <label className="mt-4 block text-xs font-bold text-[#1c2216]">
-              {topUp ? 'Thời gian dự kiến mang tới điểm tập kết (tuỳ chọn)' : 'Ghi chú cho CapNong (tuỳ chọn)'}
-              <textarea
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                rows={2}
-                placeholder={topUp ? 'Vd: Chiều nay khoảng 14h mình chở ra điểm tập kết' : 'Vd: có thể tự chở hàng tới điểm gom, liên hệ sau 17h'}
-                className="mt-1.5 w-full rounded-xl border border-[#dfe6d8] bg-[#fbfcf9] px-3 py-2.5 text-sm font-medium"
-              />
-            </label>
-          </Step>
-
-          {submit.isError && (
-            <p className="rounded-xl bg-[#fdecea] px-4 py-3 text-sm font-semibold text-[#b3261e]">
-              {getErrorMessage(submit.error, 'Chưa gửi được đăng ký, bạn thử lại nhé.')}
-            </p>
+              </footer>
+            </>
           )}
-
-          </div>
-
-          <footer className="flex flex-col gap-3 border-t border-[#eef2ea] bg-white px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0 space-y-0.5 text-xs leading-relaxed text-[#5d6657]">
-              {topUp ? (
-                <>
-                  <p className="flex items-center gap-1.5 font-bold text-[#b3261e]">
-                    <Clock size={14} className="shrink-0" /> Giao gấp trong hôm nay ({fmtDate(today)})
-                  </p>
-                  <p>Admin sẽ duyệt ngay khi nhận được đăng ký bổ sung.</p>
-                </>
-              ) : (
-                <>
-                  <p className="flex items-center gap-1.5 font-bold text-[#1c2216]">
-                    <CalendarClock size={14} className="shrink-0 text-[#4a7c2f]" /> Hạn góp hàng: {fmtDate(c.farmCutoffAt ?? c.cutoffAt)}
-                  </p>
-                  <p>CapNong sẽ duyệt lô hàng trước {fmtDate(c.cutoffAt)}.</p>
-                </>
-              )}
-            </div>
-            <button
-              type="submit"
-              disabled={submit.isPending || uploading}
-              className={`inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 py-3 text-sm font-extrabold text-white shadow-md transition disabled:opacity-60 ${topUp ? 'bg-[#b3261e] hover:bg-[#8c1d18]' : 'bg-[#326318] hover:bg-[#244a10]'}`}
-            >
-              {submit.isPending ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
-              {topUp ? 'Gửi đăng ký bổ sung gấp' : 'Gửi đăng ký'}
-            </button>
-          </footer>
         </form>
       </div>
     </div>,
@@ -1133,6 +1288,7 @@ function SiteLocation({ c, label = 'Mang hàng tới', compact }: { c: CampaignR
 }
 
 function RegistrationRow({ r }: { r: FarmRegistrationResponse }) {
+  const [signing, setSigning] = useState(false)
   const steps = [
     { label: 'Gửi đăng ký', done: true },
     { label: 'Được duyệt', done: r.status === 'APPROVED' },
@@ -1179,6 +1335,38 @@ function RegistrationRow({ r }: { r: FarmRegistrationResponse }) {
           </p>
         )}
         {r.reviewNote && <p className="mt-3 rounded-xl bg-[#f4f7f1] px-3 py-2 text-xs text-[#5d6657]">CapNong: {r.reviewNote}</p>}
+        {r.status === 'AWAITING_SIGNATURE' && (
+          <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+            <p className="font-bold">CapNong đã duyệt & ký Bên A — chờ bạn ký hợp đồng điện tử để chốt lô hàng.</p>
+            <button
+              type="button"
+              onClick={() => setSigning(true)}
+              className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-[#326318] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#254d12]"
+            >
+              <FileSignature size={14} /> Xem & Ký hợp đồng điện tử
+            </button>
+          </div>
+        )}
+        {(r.status === 'APPROVED' || r.status === 'PENDING' || r.status === 'AWAITING_SIGNATURE') && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void openFarmContractPdf(r)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#c8dac0] bg-[#f7faf4] px-3 py-1.5 text-xs font-bold text-[#326318] transition hover:bg-[#eaf3e4]"
+            >
+              <FileText size={13} />
+              {r.status === 'PENDING' ? 'Xem cam kết cung ứng (PDF)' : 'Xem hợp đồng cung ứng (PDF)'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void downloadFarmContractPdf(r)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#e4ede0] bg-white px-3 py-1.5 text-xs font-bold text-[#5d6657] transition hover:border-[#c8dac0] hover:text-[#1c2216]"
+            >
+              <Download size={13} />
+              Tải PDF
+            </button>
+          </div>
+        )}
         {r.status !== 'REJECTED' && r.status !== 'CANCELLED' && (
           <ol className="mt-4 flex items-center gap-2 text-[11px] font-bold">
             {steps.map((s, i) => (
@@ -1192,6 +1380,7 @@ function RegistrationRow({ r }: { r: FarmRegistrationResponse }) {
           </ol>
         )}
       </div>
+      {signing && <FarmContractSignModal registration={r} onClose={() => setSigning(false)} />}
     </article>
   )
 }
@@ -1224,6 +1413,7 @@ function Mini({ label, value }: { label: string; value: string }) {
 function StatusChip({ status }: { status: FarmRegistrationResponse['status'] }) {
   const map = {
     PENDING: { t: 'Chờ duyệt', c: 'bg-[#fff3d6] text-[#8a5a00]', I: Clock },
+    AWAITING_SIGNATURE: { t: 'Chờ ký hợp đồng', c: 'bg-amber-100 text-amber-900', I: FileText },
     APPROVED: { t: 'Đã duyệt', c: 'bg-[#e7f3de] text-[#2b5619]', I: CheckCircle2 },
     REJECTED: { t: 'Bị từ chối', c: 'bg-[#fdecea] text-[#b3261e]', I: XCircle },
     CANCELLED: { t: 'Chiến dịch đã huỷ', c: 'bg-gray-100 text-gray-600', I: XCircle },

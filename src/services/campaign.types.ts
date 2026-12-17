@@ -217,6 +217,8 @@ export interface DamageClaim {
   preOrderCode: string
   campaignId: number
   campaignTitle?: string | null
+  hubId?: number | null
+  hubName?: string | null
   buyerName?: string | null
   buyerPhone?: string | null
   orderKg: number
@@ -355,6 +357,8 @@ export interface PreOrderResponse {
   cancelReason?: string | null
   failReason?: string | null
   returnToHubRequired?: boolean | null
+  returnHandedOverAt?: string | null
+  returnRejectedNote?: string | null
   returnedToHubAt?: string | null
   returnedToHubBy?: string | null
   /** Số thùng ban đầu, chỉ có khi đơn bị giảm thùng do thiếu hàng */
@@ -712,7 +716,7 @@ export interface HubTripSyncRequest {
 export type ShelfLifeTier = 'DAYS_2_3' | 'DAYS_3_4' | 'DAYS_5_6'
 
 /** CANCELLED: chiến dịch bị huỷ nên lô đăng ký huỷ theo */
-export type FarmRegistrationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
+export type FarmRegistrationStatus = 'PENDING' | 'AWAITING_SIGNATURE' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
 
 export interface FarmRegistrationRequest {
   surplusVolumeKg: number
@@ -722,6 +726,7 @@ export interface FarmRegistrationRequest {
   productImageUrls: string[]
   priceCommitted: boolean
   shelfLifeTier: ShelfLifeTier
+  shopSignature?: string
 }
 
 export interface FarmRegistrationResponse {
@@ -751,6 +756,10 @@ export interface FarmRegistrationResponse {
   status: FarmRegistrationStatus
   reviewNote?: string | null
   reviewedAt?: string | null
+  adminSignature?: string | null
+  adminSignedAt?: string | null
+  shopSignature?: string | null
+  shopSignedAt?: string | null
   allocatedVolumeKg?: number | null
   receivedWeightKg?: number | null
   /** Kg hư hỏng bị loại khi kiểm */
@@ -761,6 +770,8 @@ export interface FarmRegistrationResponse {
   countedWeightKg?: number | null
   /** Kg thiếu so với phân bổ */
   shortfallKg?: number | null
+  /** Kg nhận bổ sung thêm tại điểm tập kết */
+  supplementKg?: number | null
   qualityPassed?: boolean | null
   intakePhotoUrls: string[]
   intakeNote?: string | null

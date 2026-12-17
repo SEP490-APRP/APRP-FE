@@ -126,6 +126,11 @@ export const campaignService = {
     const res = await axiosInstance.get('/shop/campaigns/my')
     return unwrap<FarmRegistrationResponse[]>(res)
   },
+
+  async signRegistrationContract(registrationId: number, signature: string): Promise<FarmRegistrationResponse> {
+    const res = await axiosInstance.put(`/shop/campaigns/registrations/${registrationId}/sign`, { signature })
+    return unwrap<FarmRegistrationResponse>(res)
+  },
 }
 
 /** Admin vận hành chiến dịch: /admin/campaigns/* (chỉ ROLE_ADMIN) */
@@ -193,8 +198,8 @@ export const adminCampaignService = {
   async rejectDamage(claimId: number, note: string): Promise<DamageClaim> {
     return normalizeDates(unwrap<DamageClaim>(await axiosInstance.post(`/admin/campaigns/damage-claims/${claimId}/reject`, { note })))
   },
-  async approve(registrationId: number, note?: string): Promise<FarmRegistrationResponse> {
-    return unwrap(await axiosInstance.post(`/admin/campaigns/registrations/${registrationId}/approve`, { note }))
+  async approve(registrationId: number, note?: string, adminSignature?: string): Promise<FarmRegistrationResponse> {
+    return unwrap(await axiosInstance.post(`/admin/campaigns/registrations/${registrationId}/approve`, { note, adminSignature }))
   },
   async reject(registrationId: number, note?: string): Promise<FarmRegistrationResponse> {
     return unwrap(await axiosInstance.post(`/admin/campaigns/registrations/${registrationId}/reject`, { note }))
@@ -376,6 +381,10 @@ export const adminHubService = {
   /** Xác nhận đã nhận lại hàng hoàn từ shipper giao thất bại do hàng hỏng/có vấn đề (nhả COD, hoàn 100% cọc Buyer) */
   async confirmFailedReturn(hubId: number, preOrderId: number): Promise<PreOrderResponse> {
     return unwrap(await axiosInstance.put(`/admin/hubs/${hubId}/orders/${preOrderId}/confirm-return`))
+  },
+  /** Từ chối xác nhận hàng hoàn (yêu cầu shipper kiểm tra/bàn giao lại) */
+  async rejectFailedReturn(hubId: number, preOrderId: number, note?: string): Promise<PreOrderResponse> {
+    return unwrap(await axiosInstance.put(`/admin/hubs/${hubId}/orders/${preOrderId}/reject-return`, { note }))
   },
   /** Hàng chiến dịch ở một hub kèm mã QR thùng */
   async orders(hubId: number): Promise<PreOrderResponse[]> {

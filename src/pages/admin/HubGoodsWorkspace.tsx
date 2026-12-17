@@ -16,7 +16,8 @@ import {
   Warehouse,
   X,
 } from 'lucide-react'
-import { adminHubService, type DeliveryHub, type PreOrderResponse } from '@/services'
+import { adminCampaignService, adminHubService, type DeliveryHub, type PreOrderResponse } from '@/services'
+import { ClaimCard } from './CampaignDamageClaims'
 import { downloadLabelsPdf, isPackageToken, savedWebUrl, toLabels, traceUrl } from '@/features/campaign/packageLabels'
 import { formatCrateBreakdown } from '@/features/campaign/crates'
 import { formatKg, formatVnd, readyLabel } from '@/features/campaign/utils'
@@ -39,6 +40,8 @@ const STATES: { id: HubState; label: string; shortLabel: string; chip: string; d
 
 const fmtTime = (v?: string | null) =>
   v ? new Date(v).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : ''
+
+type WorkspaceTab = HubState | 'claims'
 
 export interface HubGoodsWorkspaceProps {
   hub: DeliveryHub
@@ -63,6 +66,8 @@ export default function HubGoodsWorkspace({
   const isHubAdmin = user?.role === 'admin' && user.managedHubId != null
   const [searchParams, setSearchParams] = useSearchParams()
   const [trackingTripId, setTrackingTripId] = useState<number | null>(null)
+  const [rejectingReturnId, setRejectingReturnId] = useState<number | null>(null)
+  const [rejectReturnNote, setRejectReturnNote] = useState('')
 
   const orders = useQuery({
     queryKey: ['admin-hubs', 'orders', hub.hubId],
@@ -75,8 +80,13 @@ export default function HubGoodsWorkspace({
     enabled: isHubAdmin,
     refetchInterval: 30_000,
   })
+  const damageClaimsQ = useQuery({
+    queryKey: ['admin-damage-claims'],
+    queryFn: adminCampaignService.allDamageClaims,
+    refetchInterval: 30_000,
+  })
 
-  const [picked, setPicked] = useState<HubState | null>(initialState ?? null)
+  const [picked, setPicked] = useState<WorkspaceTab | null>(initialState ?? null)
 
   useEffect(() => {
     const raw = searchParams.get('trackTripId')
@@ -193,12 +203,26 @@ export default function HubGoodsWorkspace({
     },
     onError: (e) => fail(e, 'Không xác nhận được hàng hoàn về hub.'),
   })
+  const rejectReturn = useMutation({
+    mutationFn: ({ o, note }: { o: PreOrderResponse; note: string }) =>
+      adminHubService.rejectFailedReturn(hub.hubId, o.preOrderId, note),
+    onSuccess: (_r, { o }) => {
+      setRejectingReturnId(null)
+      setRejectReturnNote('')
+      refresh()
+      setMessage({ ok: true, text: `Đã từ chối xác nhận hàng hoàn đơn ${o.code} và báo lại cho shipper.` })
+    },
+    onError: (e) => fail(e, 'Không từ chối được hàng hoàn.'),
+  })
 
   const all = orders.data ?? []
+  const hubClaims = (damageClaimsQ.data ?? []).filter((c) => c.hubId === hub.hubId || (isHubAdmin && c.hubId == null))
+  const pendingClaims = hubClaims.filter((c) => c.status === 'PENDING')
   const of = (s: HubState) => all.filter((o) => hubStateOf(o) === s)
-  const state = picked ?? STATES.find((s) => of(s.id).length > 0)?.id ?? 'unconfirmed'
+  const state: WorkspaceTab = picked ?? STATES.find((s) => of(s.id).length > 0)?.id ?? (pendingClaims.length > 0 ? 'claims' : 'unconfirmed')
+  const isClaimsTab = !search.trim() && state === 'claims'
   // Đang tìm thì tìm trên mọi trạng thái
-  const list = search.trim() ? all.filter((o) => matchesOrder(o, search)) : of(state)
+  const list = search.trim() ? all.filter((o) => matchesOrder(o, search)) : state === 'claims' ? [] : of(state)
   const issues = of('issue')
   const clean = of('unconfirmed')
   const kg = (xs: PreOrderResponse[]) => xs.reduce((s, o) => s + Number(o.totalKg ?? 0), 0)
@@ -336,7 +360,7 @@ export default function HubGoodsWorkspace({
       <div className="flex min-w-0 shrink-0 flex-col gap-2.5 border-b border-gray-200 bg-white px-3 py-3 sm:gap-3 sm:px-5">
         {/* Mobile (< sm): Dropdown CustomSelect 1 dòng gọn + nút nhảy nhanh chỉ khi có đơn Chờ đối chất / Chờ xác nhận */}
         <div className="flex flex-col gap-2 sm:hidden">
-          {(issues.length > 0 || clean.length > 0) && (
+          {(issues.length > 0 || clean.length > 0 || pendingClaims.length > 0) && (
             <div className="flex flex-wrap gap-2">
               {issues.length > 0 && (
                 <button
@@ -370,25 +394,49 @@ export default function HubGoodsWorkspace({
                   <Check size={13} /> Chờ xác nhận ({clean.length})
                 </button>
               )}
+              {pendingClaims.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPicked('claims')
+                    setSearch('')
+                  }}
+                  className={`inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors ${
+                    !search && state === 'claims'
+                      ? 'border-rose-600 bg-rose-600 text-white'
+                      : 'border-rose-200 bg-rose-50 text-rose-700'
+                  }`}
+                >
+                  <AlertTriangle size={13} /> Khiếu nại hư ({pendingClaims.length})
+                </button>
+              )}
             </div>
           )}
 
-          <CustomSelect<HubState>
+          <CustomSelect<WorkspaceTab>
             ariaLabel="Lọc theo tình trạng hàng"
             value={state}
             onChange={(next) => {
               setPicked(next)
               setSearch('')
             }}
-            options={STATES.map((s) => {
-              const items = of(s.id)
-              return {
-                value: s.id,
-                label: `${s.label} (${items.length})`,
-                sublabel: `${items.length} đơn · ${formatKg(kg(items))}`,
-                icon: <span className={`inline-block h-2.5 w-2.5 rounded-full ${s.dot}`} />,
-              }
-            })}
+            options={[
+              ...STATES.map((s) => {
+                const items = of(s.id)
+                return {
+                  value: s.id as WorkspaceTab,
+                  label: `${s.label} (${items.length})`,
+                  sublabel: `${items.length} đơn · ${formatKg(kg(items))}`,
+                  icon: <span className={`inline-block h-2.5 w-2.5 rounded-full ${s.dot}`} />,
+                }
+              }),
+              {
+                value: 'claims' as WorkspaceTab,
+                label: `Khiếu nại hàng hư (${hubClaims.length})`,
+                sublabel: pendingClaims.length > 0 ? `${pendingClaims.length} đơn chờ duyệt hoàn tiền` : `${hubClaims.length} yêu cầu`,
+                icon: <span className="inline-block h-2.5 w-2.5 rounded-full bg-rose-600" />,
+              },
+            ]}
           />
         </div>
 
@@ -396,7 +444,7 @@ export default function HubGoodsWorkspace({
         <div
           role="tablist"
           aria-label="Tình trạng hàng"
-          className="hidden gap-2 sm:grid sm:grid-cols-4 lg:grid-cols-7"
+          className="hidden gap-2 sm:grid sm:grid-cols-4 lg:grid-cols-8"
         >
           {STATES.map((s) => {
             const items = of(s.id)
@@ -433,6 +481,30 @@ export default function HubGoodsWorkspace({
               </button>
             )
           })}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!search && state === 'claims'}
+            onClick={() => {
+              setPicked('claims')
+              setSearch('')
+            }}
+            className={`rounded-2xl border-2 px-3 py-2 text-left transition-colors ${
+              !search && state === 'claims'
+                ? 'border-rose-600 bg-rose-50'
+                : pendingClaims.length > 0
+                  ? 'border-rose-200 bg-rose-50/40'
+                  : 'border-gray-100 bg-gray-50 hover:border-gray-200'
+            }`}
+          >
+            <span className="block truncate text-[11px] font-bold text-gray-500">Khiếu nại hư</span>
+            <span className={`block text-lg font-extrabold tabular-nums ${pendingClaims.length > 0 ? 'text-rose-600' : 'text-gray-900'}`}>
+              {hubClaims.length}
+            </span>
+            <span className="block text-[11px] text-gray-500">
+              {pendingClaims.length > 0 ? `${pendingClaims.length} chờ duyệt` : '0 chờ duyệt'}
+            </span>
+          </button>
         </div>
 
         {/* Thanh quét QR / tìm đơn */}
@@ -491,9 +563,37 @@ export default function HubGoodsWorkspace({
         )}
       </div>
 
-      {/* Danh sách đơn */}
+      {/* Danh sách đơn / Khiếu nại hàng hư */}
       <div className={isModal ? 'min-w-0 flex-1 overflow-y-auto px-3 py-3 sm:px-5 sm:py-4' : 'min-w-0 px-3 py-3 sm:px-5 sm:py-4'}>
-        {orders.isPending ? (
+        {isClaimsTab ? (
+          damageClaimsQ.isPending ? (
+            <div className="space-y-3">
+              <div className="h-32 animate-pulse rounded-2xl bg-gray-200/70" />
+            </div>
+          ) : damageClaimsQ.isError ? (
+            <p className="rounded-xl bg-red-50 p-4 text-sm font-semibold text-red-700">
+              {getErrorMessage(damageClaimsQ.error, 'Không tải được danh sách khiếu nại hàng hư.')}
+            </p>
+          ) : hubClaims.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-500">
+              Chưa có yêu cầu hoàn tiền / báo hàng hư nào cho Hub này.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+              {hubClaims.map((c) => (
+                <ClaimCard
+                  key={c.claimId}
+                  c={c}
+                  onNotice={(n) => {
+                    setMessage(n)
+                    refresh()
+                    qc.invalidateQueries({ queryKey: ['admin-damage-claims'] })
+                  }}
+                />
+              ))}
+            </div>
+          )
+        ) : orders.isPending ? (
           <div className="space-y-3">
             <div className="h-32 animate-pulse rounded-2xl bg-gray-200/70" />
             <div className="h-32 animate-pulse rounded-2xl bg-gray-200/70" />
@@ -851,28 +951,89 @@ export default function HubGoodsWorkspace({
                       </div>
                     ))}
                   {o.status === 'FAILED' && o.returnToHubRequired && !o.returnedToHubAt && (
-                    <div className="flex flex-col gap-2 rounded-xl border border-rose-200 bg-rose-50/70 p-3">
-                      <p className="text-xs font-bold text-rose-900">
-                        Đơn giao thất bại do hàng hỏng/có vấn đề — đang chờ shipper hoàn hàng về Hub
-                        {o.failReason ? ` (${o.failReason})` : ''}.
-                      </p>
-                      <button
-                        type="button"
-                        disabled={confirmReturn.isPending}
-                        onClick={async () => {
-                          const agreed = await globalShowConfirm(
-                            `Xác nhận đã nhận lại hàng hoàn đơn ${o.code}?`,
-                            `Khi xác nhận, hệ thống sẽ nhả ký quỹ COD & trả cước cho shipper, đồng thời hoàn 100% tiền cọc về ví người mua (${o.recipientName}).`,
-                            { confirmText: 'Đã nhận hàng hoàn & hoàn cọc', warning: true },
-                          )
-                          if (agreed) confirmReturn.mutate(o)
-                        }}
-                        className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-rose-700 px-3 py-2 text-xs font-extrabold text-white hover:bg-rose-800 disabled:opacity-50"
-                      >
-                        {confirmReturn.isPending ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
-                        <span>Xác nhận đã nhận lại hàng hoàn &amp; hoàn 100% cọc Buyer</span>
-                      </button>
-                    </div>
+                    o.returnHandedOverAt ? (
+                      <div className="flex flex-col gap-2 rounded-xl border border-rose-200 bg-rose-50/70 p-3">
+                        <p className="text-xs font-bold text-rose-900">
+                          Shipper đã bấm hoàn hàng lúc {fmtTime(o.returnHandedOverAt)}
+                          {o.failReason ? ` (${o.failReason})` : ''} — kiểm tra hàng thực tế và xác nhận hoặc từ chối.
+                        </p>
+                        {rejectingReturnId === o.preOrderId ? (
+                          <div className="flex flex-col gap-2">
+                            <input
+                              value={rejectReturnNote}
+                              onChange={(e) => setRejectReturnNote(e.target.value)}
+                              placeholder="Nhập lý do từ chối (VD: Chưa thấy bàn giao hàng, thiếu thùng...)"
+                              className="w-full rounded-xl border border-rose-300 bg-white px-3 py-2 text-xs outline-none focus:border-rose-500"
+                            />
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                disabled={rejectReturn.isPending}
+                                onClick={() => {
+                                  setRejectingReturnId(null)
+                                  setRejectReturnNote('')
+                                }}
+                                className="min-h-[40px] flex-1 rounded-xl border border-gray-300 bg-white px-3 text-xs font-bold text-gray-700 hover:bg-gray-50"
+                              >
+                                Huỷ
+                              </button>
+                              <button
+                                type="button"
+                                disabled={rejectReturn.isPending || !rejectReturnNote.trim()}
+                                onClick={() => rejectReturn.mutate({ o, note: rejectReturnNote.trim() })}
+                                className="inline-flex min-h-[40px] flex-[2] items-center justify-center gap-1.5 rounded-xl bg-rose-700 px-3 text-xs font-extrabold text-white hover:bg-rose-800 disabled:opacity-50"
+                              >
+                                {rejectReturn.isPending ? <Loader2 size={14} className="animate-spin" /> : <X size={14} />}
+                                <span>Gửi từ chối cho shipper</span>
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              disabled={confirmReturn.isPending || rejectReturn.isPending}
+                              onClick={() => {
+                                setRejectingReturnId(o.preOrderId)
+                                setRejectReturnNote('')
+                              }}
+                              className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-rose-300 bg-white px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                            >
+                              <X size={14} />
+                              <span>Từ chối</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={confirmReturn.isPending || rejectReturn.isPending}
+                              onClick={async () => {
+                                const agreed = await globalShowConfirm(
+                                  `Xác nhận đã nhận lại hàng hoàn đơn ${o.code}?`,
+                                  `Khi xác nhận, hệ thống sẽ nhả ký quỹ COD & trả 100% cước chiều về cho shipper, đồng thời hoàn 100% tiền cọc về ví người mua (${o.recipientName}).`,
+                                  { confirmText: 'Đã nhận hàng hoàn & hoàn cọc', warning: true },
+                                )
+                                if (agreed) confirmReturn.mutate(o)
+                              }}
+                              className="inline-flex min-h-[42px] flex-[2] items-center justify-center gap-1.5 rounded-xl bg-[#326318] px-3 py-2 text-xs font-extrabold text-white hover:bg-[#254d12] disabled:opacity-50"
+                            >
+                              {confirmReturn.isPending ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+                              <span>Xác nhận nhận lại hàng hoàn</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-1 rounded-xl border border-amber-200 bg-amber-50/80 p-3">
+                        <p className="text-xs font-bold text-amber-900">
+                          Shipper đang trên đường hoàn hàng về Hub
+                          {o.failReason ? ` (${o.failReason})` : ''} — chờ shipper tới Hub và bấm Đã hoàn hàng.
+                        </p>
+                        {o.returnRejectedNote && (
+                          <p className="text-xs text-rose-700">
+                            Lần trước đã từ chối: {o.returnRejectedNote}
+                          </p>
+                        )}
+                      </div>
+                    )
                   )}
                 </li>
               )

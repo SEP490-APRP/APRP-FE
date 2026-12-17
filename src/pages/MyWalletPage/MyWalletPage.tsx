@@ -8,6 +8,7 @@ import {
   Link2,
   MousePointer,
   PackageCheck,
+  Plus,
   RefreshCw,
   Share2,
   ShoppingBag,
@@ -18,16 +19,19 @@ import {
   Users,
   Wallet as WalletIcon,
 } from 'lucide-react'
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   MyWithdrawalList,
+  TopupDialog,
+  useConfirmTopup,
   useMyWallet,
   useMyWalletTransactions,
   useMyWithdrawals,
   WalletTransactionList,
   WithdrawDialog,
 } from '@/features/wallet'
+import { getErrorMessage } from '@/utils/errors'
 import {
   useMyReferralCommissions,
   useMyReferralLinks,
@@ -75,13 +79,41 @@ const STEPS = [
 
 export default function MyWalletPage() {
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [activeTab, setActiveTab] = useState<'overview' | 'affiliate'>('overview')
   const [page, setPage] = useState(0)
   const [linksPage, setLinksPage] = useState(0)
   const [commissionsPage, setCommissionsPage] = useState(0)
   const [withdrawOpen, setWithdrawOpen] = useState(false)
+  const [topupOpen, setTopupOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [copiedCode, setCopiedCode] = useState<string | null>(null)
+  const confirmTopup = useConfirmTopup()
+  const handledOrderCode = useRef<string | null>(null)
+
+  useEffect(() => {
+    const orderCode = searchParams.get('orderCode')
+    if (!orderCode || handledOrderCode.current === orderCode) return
+    handledOrderCode.current = orderCode
+    const clear = () => {
+      const next = new URLSearchParams(searchParams)
+      ;['orderCode', 'code', 'id', 'cancel', 'status'].forEach((k) => next.delete(k))
+      setSearchParams(next, { replace: true })
+    }
+    confirmTopup.mutate(orderCode, {
+      onSuccess: (t) =>
+        setNotice(
+          t.status === 'PAID'
+            ? `Đã nạp thành công ${formatVnd(t.amount)} vào ví CapNong.`
+            : t.status === 'CANCELLED'
+              ? 'Lệnh nạp tiền qua PayOS đã bị huỷ, số dư ví không thay đổi.'
+              : 'Đang chờ PayOS xác nhận thanh toán. Bấm Làm mới sau ít phút.',
+        ),
+      onError: (err) => setNotice(getErrorMessage(err, 'Không kiểm tra được lệnh nạp tiền. Vui lòng thử lại.')),
+      onSettled: clear,
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams])
 
   // Wallet queries
   const walletQuery = useMyWallet()
@@ -151,6 +183,14 @@ export default function MyWalletPage() {
               className={walletQuery.isFetching || dashboardQuery.isFetching ? 'animate-spin' : ''}
             />
             Làm mới
+          </button>
+          <button
+            type="button"
+            onClick={() => setTopupOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#326318] bg-white px-4 py-2 text-xs font-black text-[#326318] hover:bg-[#f3f6ef]"
+          >
+            <Plus size={14} />
+            Nạp tiền PayOS
           </button>
           <button
             type="button"
@@ -531,7 +571,13 @@ export default function MyWalletPage() {
         </div>
       )}
 
-      {/* Withdraw Modal */}
+      {/* Topup & Withdraw Modals */}
+      <TopupDialog
+        open={topupOpen}
+        onClose={() => setTopupOpen(false)}
+        returnPath={typeof window !== 'undefined' ? window.location.pathname : '/wallet'}
+        description="Thanh toán qua PayOS (chuyển khoản ngân hàng / quét mã VietQR). Tiền sẽ được cộng vào ví CapNong ngay sau khi thanh toán thành công để dùng đặt đơn hàng hoặc đặt cọc chiến dịch."
+      />
       <WithdrawDialog open={withdrawOpen} onClose={() => setWithdrawOpen(false)} onSuccess={setNotice} />
     </div>
   )

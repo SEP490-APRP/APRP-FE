@@ -54,6 +54,8 @@ export interface CampaignProposal {
   minSubmitKg: number
   adminNote?: string | null
   reviewedAt?: string | null
+  shopSignature?: string | null
+  shopSignedAt?: string | null
   campaignId?: number | null
   campaignCode?: string | null
   campaignStatus?: string | null
@@ -86,6 +88,7 @@ export interface CampaignProposalRequest {
   siteAddress?: string
   siteLatitude?: number | null
   siteLongitude?: number | null
+  shopSignature?: string | null
 }
 
 export interface NearbyShop {
