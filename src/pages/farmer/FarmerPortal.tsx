@@ -27,6 +27,7 @@ import type {
   FarmerReview,
 } from './types'
 import { useShopOrders, useShopProfile } from '@/features/shop'
+import { useToggleMyShopActive } from '@/features/user'
 import { useAuth, useChatStore, useNotificationStore } from '@/stores'
 import { useMyProducts } from '@/features/product/hooks/useProductQueries'
 
@@ -99,6 +100,16 @@ export default function FarmerPortal({
   const displayShopLogo =
     shopProfile?.logoUrl ||
     user?.avatar
+  const hasVietGapBadge =
+    /vietgap/i.test(`${shopProfile?.license || ''} ${shopProfile?.achievement || ''}`) ||
+    Boolean(shopProfile?.licenseImageUrl)
+
+  const getGreetingText = () => {
+    const hour = new Date().getHours()
+    if (hour < 12) return 'Chào buổi sáng'
+    if (hour < 18) return 'Chào buổi chiều'
+    return 'Chào buổi tối'
+  }
 
   const [searchParams, setSearchParams] = useSearchParams()
   const validTabs = [
@@ -145,7 +156,30 @@ export default function FarmerPortal({
       setProductSearchQuery(searchParam)
     }
   }, [searchParams])
+  const toggleShopActiveMutation = useToggleMyShopActive()
   const [shopActive, setShopActive] = useState<boolean>(true)
+  useEffect(() => {
+    if (typeof shopProfile?.shopActive === 'boolean') {
+      setShopActive(shopProfile.shopActive)
+    }
+  }, [shopProfile?.shopActive])
+
+  const handleToggleShopActive = async (e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (toggleShopActiveMutation.isPending) return
+    const nextActive = !shopActive
+    setShopActive(nextActive)
+    try {
+      await toggleShopActiveMutation.mutateAsync(nextActive)
+      handleInfo(
+        nextActive ? 'Cửa hàng đã mở bán trở lại' : 'Cửa hàng đã chuyển sang trạng thái tạm nghỉ bán',
+        'success',
+      )
+    } catch {
+      setShopActive(!nextActive)
+      handleInfo('Không thể cập nhật trạng thái bán hàng. Vui lòng thử lại.', 'error')
+    }
+  }
   const [productSearchQuery, setProductSearchQuery] = useState<string>(() =>
     searchParams.get('tab') === 'products' ? (searchParams.get('search') || '') : ''
   )
@@ -157,6 +191,19 @@ export default function FarmerPortal({
       setProductSearchQuery(productName)
     }
     setCurrentTab('products')
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.set('tab', 'products')
+        if (productName) {
+          next.set('search', productName)
+        } else {
+          next.delete('search')
+        }
+        return next
+      },
+      { replace: true },
+    )
   }
   // Chỉ hiển thị tour tự động khi là shoper mới đăng ký và đăng nhập lần đầu tiên
   const [showTour, setShowTour] = useState<boolean>(() => {
@@ -578,21 +625,19 @@ export default function FarmerPortal({
               : 'bg-white border-[#e5eadd] hover:border-[#326318]/40 hover:bg-[#fafcf8]'
               }`}
           >
-            <div
-              id="sidebar-item-profile"
-              role="button"
-              tabIndex={0}
-              onClick={() => handleTabChange('profile')}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  handleTabChange('profile')
-                }
-              }}
-              title="Bấm để xem và chỉnh sửa hồ sơ cá nhân"
-              className="flex items-center gap-2.5 overflow-hidden flex-1 cursor-pointer group py-0.5"
-            >
+            <div className="flex items-center gap-2.5 overflow-hidden flex-1 py-0.5">
               <div
-                className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 transition-transform group-hover:scale-105 shadow-xs overflow-hidden ${currentTab === 'profile' && !selectedOrderIdForPrep
+                id="sidebar-item-profile"
+                role="button"
+                tabIndex={0}
+                onClick={() => handleTabChange('profile')}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    handleTabChange('profile')
+                  }
+                }}
+                title="Bấm để xem và chỉnh sửa hồ sơ cá nhân"
+                className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 transition-transform hover:scale-105 shadow-xs overflow-hidden cursor-pointer ${currentTab === 'profile' && !selectedOrderIdForPrep
                   ? 'bg-[#326318] text-white ring-2 ring-[#326318]/40'
                   : 'bg-[#326318] text-white'
                   }`}
@@ -603,31 +648,40 @@ export default function FarmerPortal({
                   <span>{displayShopName.slice(0, 2).toUpperCase()}</span>
                 )}
               </div>
+
               <div className="overflow-hidden min-w-0 flex-1">
                 <div
-                  className={`text-[11px] font-black truncate transition-colors flex items-center gap-1.5 ${currentTab === 'profile' && !selectedOrderIdForPrep
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => handleTabChange('profile')}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      handleTabChange('profile')
+                    }
+                  }}
+                  title="Bấm để xem và chỉnh sửa hồ sơ cá nhân"
+                  className={`text-[11px] font-black truncate transition-colors flex items-center gap-1.5 cursor-pointer ${currentTab === 'profile' && !selectedOrderIdForPrep
                     ? 'text-[#326318]'
-                    : 'text-[#1c2216] group-hover:text-[#326318]'
+                    : 'text-[#1c2216] hover:text-[#326318]'
                     }`}
                 >
                   <span className="truncate">{displayShopName}</span>
-                  <span className="bg-[#eef8ea] text-[#2b5619] text-[9px] font-black px-1.5 py-0.5 rounded border border-[#cbe5c4] shrink-0">
-                    VietGAP
-                  </span>
+                  {hasVietGapBadge && (
+                    <span className="bg-[#eef8ea] text-[#2b5619] text-[9px] font-black px-1.5 py-0.5 rounded border border-[#cbe5c4] shrink-0">
+                      VietGAP
+                    </span>
+                  )}
                 </div>
+
                 <button
                   type="button"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    setShopActive(!shopActive)
-                    onInfo?.(shopActive ? 'Cửa hàng đã tạm nghỉ bán' : 'Cửa hàng đã mở bán')
-                  }}
+                  onClick={handleToggleShopActive}
+                  disabled={toggleShopActiveMutation.isPending}
                   title="Bấm để đổi trạng thái bán hàng"
-                  className="flex items-center gap-1.5 text-[9px] font-bold text-[#326318] cursor-pointer hover:underline mt-0.5"
+                  className={`flex items-center gap-1.5 text-[9px] font-bold cursor-pointer hover:underline mt-0.5 disabled:opacity-50 ${shopActive ? 'text-[#326318]' : 'text-gray-500'}`}
                 >
                   <span
-                    className={`w-1.5 h-1.5 rounded-full ${shopActive ? 'bg-[#326318]' : 'bg-gray-400'
-                      }`}
+                    className={`w-1.5 h-1.5 rounded-full ${shopActive ? 'bg-[#326318]' : 'bg-gray-400'}`}
                   />
                   <span>{shopActive ? 'ĐANG BÁN' : 'TẠM NGHỈ'}</span>
                 </button>
@@ -661,7 +715,7 @@ export default function FarmerPortal({
               Bảng Điều Khiển Nông Dân
             </h2>
             <p className="text-xs text-[#737c6e] font-medium mt-0.5">
-              Chào buổi sáng, hôm nay bạn có{' '}
+              {getGreetingText()}, hôm nay bạn có{' '}
               <strong className="text-[#326318]">{pendingOrdersCount}</strong> đơn hàng cần xử lý.
             </p>
           </div>
@@ -895,6 +949,7 @@ export default function FarmerPortal({
           </div>
           <button
             type="button"
+            aria-label="Đóng"
             onClick={() => setInternalToast(null)}
             className="text-gray-400 hover:text-white font-bold px-1 cursor-pointer shrink-0"
           >

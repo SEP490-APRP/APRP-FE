@@ -371,10 +371,10 @@ const NewsManagement: React.FC = () => {
                   value={category}
                   onChange={setCategory}
                   options={[
-                    { value: BlogCategory.NHA_NONG, label: 'Chuyện nhà nông' },
-                    { value: BlogCategory.SUC_KHOE, label: 'Sức khỏe dinh dưỡng' },
-                    { value: BlogCategory.CAM_NANG, label: 'Cẩm nang bảo quản' },
-                    { value: BlogCategory.XU_HUONG, label: 'Xu hướng nông sản' },
+                    { value: BlogCategory.NHA_NONG, label: BlogCategoryLabel[BlogCategory.NHA_NONG] },
+                    { value: BlogCategory.SUC_KHOE, label: BlogCategoryLabel[BlogCategory.SUC_KHOE] },
+                    { value: BlogCategory.CAM_NANG, label: BlogCategoryLabel[BlogCategory.CAM_NANG] },
+                    { value: BlogCategory.XU_HUONG, label: BlogCategoryLabel[BlogCategory.XU_HUONG] },
                   ]}
                 />
               </div>
@@ -632,10 +632,10 @@ const NewsManagement: React.FC = () => {
                 onChange={(val) => setSelectedFilterCategory(String(val))}
                 options={[
                   { value: 'Tất cả danh mục', label: 'Tất cả danh mục' },
-                  { value: BlogCategory.NHA_NONG, label: 'Chuyện nhà nông' },
-                  { value: BlogCategory.SUC_KHOE, label: 'Sức khỏe dinh dưỡng' },
-                  { value: BlogCategory.CAM_NANG, label: 'Cẩm nang bảo quản' },
-                  { value: BlogCategory.XU_HUONG, label: 'Xu hướng nông sản' },
+                  { value: BlogCategory.NHA_NONG, label: BlogCategoryLabel[BlogCategory.NHA_NONG] },
+                  { value: BlogCategory.SUC_KHOE, label: BlogCategoryLabel[BlogCategory.SUC_KHOE] },
+                  { value: BlogCategory.CAM_NANG, label: BlogCategoryLabel[BlogCategory.CAM_NANG] },
+                  { value: BlogCategory.XU_HUONG, label: BlogCategoryLabel[BlogCategory.XU_HUONG] },
                 ]}
               />
             </div>

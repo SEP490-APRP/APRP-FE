@@ -64,9 +64,11 @@ export const ProductShopCard: React.FC<ProductShopCardProps> = ({
   }
 
   const shopAvgRating =
-    shopReviews.length > 0
-      ? (shopReviews.reduce((acc, r) => acc + r.ratingStar, 0) / shopReviews.length).toFixed(1)
-      : '5.0'
+    shopOwner?.ratingAverage && shopOwner.ratingAverage > 0
+      ? Number(shopOwner.ratingAverage).toFixed(1)
+      : shopReviews.length > 0
+        ? (shopReviews.reduce((acc, r) => acc + r.ratingStar, 0) / shopReviews.length).toFixed(1)
+        : '0.0'
 
   const replyRate =
     shopReviews.length > 0 && shopReviews.some((r) => r.replyFromShop)
@@ -86,7 +88,7 @@ export const ProductShopCard: React.FC<ProductShopCardProps> = ({
 
   const shopPhone = shopOwner?.phoneNumber || shopOwner?.phone || ''
   const shopAddress = shopOwner?.address || ''
-  const isActive = shopOwner?.status === 'ACTIVE'
+  const isActive = shopOwner ? (shopOwner.status === 'ACTIVE' && shopOwner.shopActive !== false) : false
 
   return (
     <div className="bg-white rounded-xl border border-line shadow-2xs p-4 sm:p-5">
@@ -132,10 +134,12 @@ export const ProductShopCard: React.FC<ProductShopCardProps> = ({
               <ShieldCheck className="size-2.5" />
               Đã xác thực
             </span>
-            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sun-100 text-soil-700 border border-sun-300/40">
-              <Award className="size-2.5" />
-              VietGAP
-            </span>
+            {/vietgap/i.test(`${shopOwner?.license || ''} ${shopOwner?.achievement || ''}`) && (
+              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sun-100 text-soil-700 border border-sun-300/40">
+                <Award className="size-2.5" />
+                VietGAP
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -154,8 +158,8 @@ export const ProductShopCard: React.FC<ProductShopCardProps> = ({
             <span>Hotline: <strong className="text-ink font-semibold">{shopPhone}</strong></span>
           </div>
         )}
-        <div className="flex items-center gap-1.5 text-leaf-700 font-medium">
-          <Clock className="size-3.5 text-leaf-600 shrink-0" />
+        <div className={`flex items-center gap-1.5 font-medium ${isActive ? 'text-leaf-700' : 'text-amber-700'}`}>
+          <Clock className={`size-3.5 shrink-0 ${isActive ? 'text-leaf-600' : 'text-amber-600'}`} />
           <span>{isActive ? 'Đang mở cửa đón khách' : 'Tạm nghỉ'}</span>
         </div>
       </div>

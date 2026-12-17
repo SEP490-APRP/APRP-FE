@@ -14,6 +14,8 @@ import {
   PackageOpen,
 } from 'lucide-react'
 import { ShopPageHeader, useShopOrders, useShopProfile } from '@/features/shop'
+import { useShopReport } from '@/features/review'
+import { exportService } from '@/services/export.service'
 import { globalShowAlert } from '@/components/common/Popup'
 
 export default function RevenueReport() {
@@ -22,6 +24,7 @@ export default function RevenueReport() {
   // Real data queries from API
   const { data: shopOrdersData, isLoading: isLoadingOrders } = useShopOrders({ page: 0, size: 100 })
   const { data: shopProfile } = useShopProfile()
+  const { data: shopReport } = useShopReport()
 
   // Real orders list (filter out AWAITING_PAYMENT)
   const realOrders = useMemo(() => {
@@ -69,7 +72,11 @@ export default function RevenueReport() {
       return sum + orderKg
     }, 0)
 
-    const baseRating = Number(shopProfile?.rating || 4.8).toFixed(1)
+    const baseRating = Number(
+      shopProfile?.ratingAverage && shopProfile.ratingAverage > 0
+        ? shopProfile.ratingAverage
+        : (shopReport?.averageRating ?? 0),
+    ).toFixed(1)
 
     if (period === 'month') {
       return {
@@ -111,7 +118,7 @@ export default function RevenueReport() {
       rescueSub: 'Nông sản đã thu hoạch & xuất kho',
       chartTitle: 'Biểu Đồ Doanh Số Theo Ngày Trong Tuần',
     }
-  }, [completedOrders, validOrders, shopProfile?.rating, period])
+  }, [completedOrders, validOrders, shopProfile?.ratingAverage, shopReport?.averageRating, period])
 
   // 2. Chart data grouped from REAL orders
   const chartData = useMemo(() => {
@@ -316,7 +323,12 @@ export default function RevenueReport() {
 
             <button
               type="button"
-              onClick={() => void globalShowAlert('Chức năng xuất báo cáo doanh số ra Excel đang được phát triển, chưa tải được tệp.', 'Chưa hỗ trợ', 'info')}
+              onClick={async () => {
+                const label = period === 'week' ? 'Tuần Này' : period === 'month' ? 'Tháng Này' : '6 Tháng'
+                const exportOrders = period === 'all' ? validOrders : completedOrders
+                await exportService.exportShopRevenueExcel(label, stats, exportOrders)
+                void globalShowAlert('Đã xuất file báo cáo doanh thu thành công!', 'Thành công', 'success')
+              }}
               className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#dce3d5] hover:border-[#2b5619] text-xs font-bold text-[#2b5619] rounded-lg transition-colors cursor-pointer shadow-2xs"
               title="Xuất báo cáo Excel"
             >

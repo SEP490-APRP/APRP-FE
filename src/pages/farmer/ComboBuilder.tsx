@@ -426,6 +426,7 @@ export default function ComboBuilder({ initialCombo: rawInitialCombo, onAddCombo
           </div>
           <button
             type="button"
+            aria-label="Đóng"
             onClick={onClose}
             className="p-1.5 rounded-full hover:bg-gray-100 text-gray-400 hover:text-gray-700 transition-colors cursor-pointer"
           >

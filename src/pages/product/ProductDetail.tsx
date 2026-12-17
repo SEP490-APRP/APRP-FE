@@ -15,7 +15,7 @@ import {
 import { useAddToCart } from '@/features/cart'
 import { useProductDetail } from '@/features/product'
 import { useProductReviews, useReactToReview, useShopReviews } from '@/features/review'
-import { useUser } from '@/features/user'
+import { usePublicShop } from '@/features/user'
 import { globalShowAlert } from '@/components/common/Popup'
 import { useAuth } from '@/stores'
 import { useChatStore } from '@/stores/useChatStore'
@@ -70,7 +70,7 @@ const ProductDetail: React.FC<ProductDetailProps> = ({
   const isReviewsLoading = reviewsQuery.isLoading
   const shopReviews = useShopReviews(resolvedShopId).data ?? []
   const shopOwner =
-    useUser(resolvedShopId, { enabled: isAuthenticated && !!resolvedShopId }).data ?? null
+    usePublicShop(resolvedShopId, { enabled: !!resolvedShopId }).data ?? null
 
   const addToCart = useAddToCart()
   const isAdding = addToCart.isPending
@@ -165,6 +165,10 @@ const ProductDetail: React.FC<ProductDetailProps> = ({
   }
 
   const handleAddToCart = async () => {
+    if (shopOwner && (shopOwner.status !== 'ACTIVE' || shopOwner.shopActive === false)) {
+      globalShowAlert('Cửa hàng hiện đang tạm nghỉ bán, chưa thể thêm vào giỏ hàng.', 'Thông báo', 'info')
+      return
+    }
     if (!isAuthenticated) {
       navigate('/login')
       return

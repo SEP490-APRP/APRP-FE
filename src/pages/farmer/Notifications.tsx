@@ -150,6 +150,9 @@ function parseNotificationAction(nt: NotificationItem) {
     if (orderId) {
       const isReturnDone = text.includes('đã trả hàng') || text.includes('xác nhận đã nhận lại')
       const isTrackOrInfo =
+        text.includes('đã hủy') ||
+        text.includes('bị hủy') ||
+        text.includes('hủy đơn') ||
         text.includes('đang hoàn về') ||
         text.includes('đã lấy hàng') ||
         text.includes('giao thất bại') ||

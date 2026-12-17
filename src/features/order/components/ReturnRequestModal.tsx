@@ -212,12 +212,12 @@ export const ReturnRequestModal: React.FC<ReturnRequestModalProps> = ({
           <div className="p-3.5 rounded-2xl bg-[#fafcf9] border border-[#e3ebdc] flex items-center gap-3">
             <img
               src={item.imageUrl || '/images/default-produce.png'}
-              alt={item.productName || 'Sản phẩm'}
+              alt={item.itemName || item.productName || 'Sản phẩm'}
               className="w-14 h-14 rounded-xl object-cover border border-[#d6e0cc] shrink-0 bg-white"
             />
             <div className="flex-1 min-w-0">
               <h4 className="text-xs font-bold text-[#1c2216] truncate">
-                {item.productName || item.mysteryBoxType || 'Sản phẩm nông sản'}
+                {item.itemName || item.productName || item.mysteryBoxType || 'Sản phẩm nông sản'}
               </h4>
               <p className="text-[11px] text-stone-500 mt-0.5">
                 Số lượng mua: <strong className="text-stone-700">{itemQty}</strong> • Đơn giá:{' '}

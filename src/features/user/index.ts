@@ -6,6 +6,8 @@ export {
   type UserReportParams,
   useUserReport,
   useSetUserActive,
+  useToggleMyShopActive,
+  usePublicShop,
   useUser,
   useUsersByRole,
 } from './hooks/useUserQueries'

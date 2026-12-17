@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { useUser } from '@/features/user'
+import { usePublicShop } from '@/features/user'
 import { useAuth } from '@/stores'
 import ShopProducts from './ShopProducts'
 
@@ -30,8 +30,8 @@ const ShopPage: React.FC<ShopPageProps> = ({ shopId: propShopId, onBack: propOnB
   const shopId = propShopId ? String(propShopId) : params.shopId
   const shopIdNum = Number(shopId)
   const validShopId = Boolean(shopIdNum) && !isNaN(shopIdNum)
-  // Cùng query key với ShopProducts nên chỉ gọi API một lần.
-  const shop = useUser(validShopId ? shopIdNum : undefined).data
+  // Cùng query key với ShopProducts nên chỉ gọi API một lần (public cho cả Guest).
+  const shop = usePublicShop(validShopId ? shopIdNum : undefined).data
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
