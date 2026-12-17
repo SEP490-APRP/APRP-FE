@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { campaignService } from '@/services'
 import {
   Building2,
   TrendingUp,
@@ -126,6 +128,21 @@ export default function Wallet({ onOpenWithdraw }: WalletProps) {
     }
   }
 
+  const { data: myCampaignRegs = [] } = useQuery({
+    queryKey: ['farmer-campaigns', 'mine'],
+    queryFn: () => campaignService.getMyRegistrations(),
+    retry: 1,
+  })
+  const pendingCampaignRegs = myCampaignRegs.filter(
+    (r) =>
+      r.status === 'APPROVED' &&
+      r.qualityPassed !== false &&
+      r.payoutAmount == null &&
+      !r.paidOutAt &&
+      Number(r.estimatedPayoutAmount ?? 0) > 0,
+  )
+  const pendingCampaignTotal = pendingCampaignRegs.reduce((sum, r) => sum + Number(r.estimatedPayoutAmount ?? 0), 0)
+
   return (
     <div className="w-full space-y-6 animate-fadeIn pb-12">
       {/* Header */}
@@ -211,6 +228,11 @@ export default function Wallet({ onOpenWithdraw }: WalletProps) {
             <div className="text-3xl font-black text-[#1c2216] my-1">
               {walletQuery.isLoading ? '...' : formatVnd(wallet?.totalRevenueAllTime)}
             </div>
+            {pendingCampaignTotal > 0 && (
+              <p className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-1 text-[11px] font-bold text-amber-800">
+                Chiến dịch chờ tất toán: {formatVnd(pendingCampaignTotal)} ({pendingCampaignRegs.length} lô đã cân)
+              </p>
+            )}
           </div>
 
           <div className="text-[11px] text-[#6e7767] leading-relaxed pt-2 border-t border-[#f1f4ed] flex items-center gap-1.5">

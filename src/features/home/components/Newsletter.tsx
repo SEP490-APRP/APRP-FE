@@ -52,14 +52,14 @@ export default function Newsletter({ onInfo: _onInfo }: NewsletterProps) {
 
           {/* Subtitle */}
           <p className="text-xs sm:text-sm md:text-base text-white/90 max-w-2xl leading-relaxed mt-1">
-            Mỗi đơn hàng tại CapNong là một hành động thiết thực giúp giảm lãng phí thực phẩm, tăng
-            thu nhập cho nông dân và mang lại bữa ăn chuẩn tươi cho gia đình bạn.
+            Mỗi đơn hàng tại CapNong giúp nhà vườn tiêu thụ nông sản trực tiếp tới người mua, hạn
+            chế tồn đọng sau thu hoạch và mang thực phẩm tươi sạch đến gian bếp gia đình bạn.
           </p>
         </div>
 
         {/* 3 Pillars Overview */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
-          {/* 1. Nông sản tươi sạch */}
+          {/* 1. Nông sản tươi & Giải cứu */}
           <div className="bg-black/30 hover:bg-black/40 backdrop-blur-md border border-white/20 hover:border-[#ffea79]/60 rounded-3xl p-6 sm:p-7 transition-all duration-300 flex flex-col justify-between group shadow-xl">
             <div className="flex flex-col gap-3.5">
               <div className="w-12 h-12 rounded-2xl bg-[#ffea79] text-[#331c00] flex items-center justify-center font-bold shadow-md">
@@ -67,13 +67,13 @@ export default function Newsletter({ onInfo: _onInfo }: NewsletterProps) {
               </div>
               <div>
                 <span className="text-caption font-bold uppercase tracking-wider text-[#ffea79]">
-                  01 · Nông Sản Tươi Lành
+                  01 · Nông Sản &amp; Giải Cứu
                 </span>
-                <h3 className="text-xl font-black text-white mt-0.5">Tiết Kiệm Mỗi Ngày</h3>
+                <h3 className="text-xl font-black text-white mt-0.5">Đặt Mua Trực Tiếp</h3>
               </div>
               <p className="text-xs sm:text-sm text-white/85 leading-relaxed">
-                Tiết kiệm 40% – 60% chi phí nông sản tươi hái sớm mỗi ngày trực tiếp từ nhà vườn,
-                chung tay giảm thiểu lãng phí thực phẩm.
+                Chọn mua nông sản tươi theo mùa, combo đi chợ, túi mù nông sản hoặc đặt trước theo
+                chiến dịch giải cứu với mức cọc minh bạch từ nhà vườn.
               </p>
             </div>
 
@@ -88,7 +88,7 @@ export default function Newsletter({ onInfo: _onInfo }: NewsletterProps) {
             </div>
           </div>
 
-          {/* 2. Minh Bạch & Bảo Chứng */}
+          {/* 2. Minh bạch & Đổi trả 24h */}
           <div className="bg-black/30 hover:bg-black/40 backdrop-blur-md border border-white/20 hover:border-[#a4e876]/60 rounded-3xl p-6 sm:p-7 transition-all duration-300 flex flex-col justify-between group shadow-xl">
             <div className="flex flex-col gap-3.5">
               <div className="w-12 h-12 rounded-2xl bg-[#a4e876] text-[#0f2e03] flex items-center justify-center font-bold shadow-md">
@@ -96,13 +96,13 @@ export default function Newsletter({ onInfo: _onInfo }: NewsletterProps) {
               </div>
               <div>
                 <span className="text-caption font-bold uppercase tracking-wider text-[#a4e876]">
-                  02 · Nguồn Gốc Rõ Ràng
+                  02 · Minh Bạch &amp; Bảo Vệ
                 </span>
-                <h3 className="text-xl font-black text-white mt-0.5">Bảo Chứng Chất Lượng</h3>
+                <h3 className="text-xl font-black text-white mt-0.5">Kiểm Duyệt &amp; Đổi Trả 24h</h3>
               </div>
               <p className="text-xs sm:text-sm text-white/85 leading-relaxed">
-                100% nông sản có nhật ký canh tác từ nhà vườn thật, kiểm tra điểm độ tươi AI và chính
-                sách hỗ trợ đổi trả an tâm tuyệt đối.
+                Sản phẩm được kiểm duyệt hình ảnh đầu vào, hỗ trợ truy xuất mã QR theo thùng chiến
+                dịch và gửi khiếu nại hoàn tiền trong 24 giờ sau khi nhận hàng.
               </p>
             </div>
 
@@ -111,13 +111,13 @@ export default function Newsletter({ onInfo: _onInfo }: NewsletterProps) {
                 to="/cau-chuyen-nong-dan"
                 className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-[#a4e876] group-hover:text-white transition-colors"
               >
-                <span>Đọc nhật ký nhà vườn</span>
+                <span>Đọc câu chuyện nhà vườn</span>
                 <ArrowRight size={15} className="group-hover:translate-x-1 transition-transform" />
               </Link>
             </div>
           </div>
 
-          {/* 3. Giao Tươi Thần Tốc */}
+          {/* 3. Giao nhận linh hoạt */}
           <div className="bg-black/30 hover:bg-black/40 backdrop-blur-md border border-white/20 hover:border-[#ffba41]/60 rounded-3xl p-6 sm:p-7 transition-all duration-300 flex flex-col justify-between group shadow-xl">
             <div className="flex flex-col gap-3.5">
               <div className="w-12 h-12 rounded-2xl bg-[#ffba41] text-[#3d2000] flex items-center justify-center font-bold shadow-md">
@@ -125,22 +125,22 @@ export default function Newsletter({ onInfo: _onInfo }: NewsletterProps) {
               </div>
               <div>
                 <span className="text-caption font-bold uppercase tracking-wider text-[#ffba41]">
-                  03 · Giao Hàng Xanh
+                  03 · Giao Nhận Linh Hoạt
                 </span>
-                <h3 className="text-xl font-black text-white mt-0.5">Giao Nhanh 2–4 Giờ</h3>
+                <h3 className="text-xl font-black text-white mt-0.5">Theo Dõi Lộ Trình Trực Tiếp</h3>
               </div>
               <p className="text-xs sm:text-sm text-white/85 leading-relaxed">
-                Giao hàng nhanh bằng thùng giấy tái chế giữ trọn độ ẩm và vị giòn ngọt của nông sản
-                vừa thu hoạch sáng sớm.
+                Hỗ trợ tài xế giao tận nơi hoặc tự đến nhận tại điểm tập kết chiến dịch, kèm theo
+                dõi vị trí giao hàng theo thời gian thực trên bản đồ.
               </p>
             </div>
 
             <div className="pt-5 mt-3 border-t border-white/15">
               <Link
-                to="/nong-san-tuoi"
+                to="/chien-dich"
                 className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-[#ffba41] group-hover:text-white transition-colors"
               >
-                <span>Đặt nông sản giao hôm nay</span>
+                <span>Xem chiến dịch đang mở</span>
                 <ArrowRight size={15} className="group-hover:translate-x-1 transition-transform" />
               </Link>
             </div>

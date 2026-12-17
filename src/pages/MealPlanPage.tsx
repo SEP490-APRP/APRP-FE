@@ -368,26 +368,35 @@ export default function MealPlanPage() {
   return (
     <div className="min-h-screen bg-[#fcf9f1] pb-20">
       {/* Hero Banner đồng nhất với các trang Buyer khác */}
-      <div className="relative flex h-80 w-full items-center justify-center overflow-hidden text-center shadow-lg sm:h-84 md:h-96 lg:h-[400px]">
+      <div className="relative flex min-h-[288px] w-full items-center justify-center overflow-hidden py-8 text-center shadow-lg sm:min-h-[336px] md:min-h-[380px]">
         <img
           src={mealBanner}
           alt="Bữa ăn gia đình từ nông sản tươi giải cứu"
           fetchPriority="high"
-          className="absolute inset-0 h-full w-full scale-105 object-cover object-center"
+          className="absolute inset-0 h-full w-full scale-105 object-cover object-center transition-transform duration-700"
         />
         <div
-          className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/50 to-black/35"
+          className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/55 to-black/35"
           aria-hidden
         />
-        <div className="relative z-10 mx-auto flex max-w-3xl flex-col items-center gap-3 px-4">
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-sun-300 shadow-sm backdrop-blur-md">
-            <Sparkles size={13} aria-hidden />
-            <span>Công nghệ AI lên thực đơn dinh dưỡng</span>
-          </div>
-          <h1 className="text-3xl font-extrabold leading-tight tracking-tight text-white drop-shadow-lg sm:text-4xl md:text-5xl">
-            Kế Hoạch Ăn Uống & Đi Chợ 1 Chạm
+        <div className="relative z-10 mx-auto flex max-w-4xl flex-col items-center gap-3 px-4">
+          <nav aria-label="Breadcrumb" className="text-caption font-medium text-white/85 sm:text-sm">
+            <ol className="flex items-center gap-2">
+              <li>
+                <a href="/" className="rounded hover:text-sun-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sun-300">
+                  Trang chủ
+                </a>
+              </li>
+              <li aria-hidden>›</li>
+              <li aria-current="page" className="font-bold text-sun-300">
+                Thực đơn AI
+              </li>
+            </ol>
+          </nav>
+          <h1 className="text-2xl font-black leading-tight tracking-tight text-white drop-shadow-lg sm:text-4xl lg:text-[44px]">
+            Kế Hoạch Ăn Uống &amp; Đi Chợ <span className="whitespace-nowrap">1 Chạm</span>
           </h1>
-          <p className="mx-auto max-w-xl text-sm leading-relaxed text-white/90 drop-shadow sm:text-base">
+          <p className="mx-auto max-w-xl text-xs leading-relaxed text-white/85 drop-shadow sm:text-sm md:text-base">
             Tự động tối ưu chi phí từ kho combo giải cứu, tính toán dinh dưỡng và bảo vệ bạn khỏi thành phần gây dị ứng.
           </p>
 
@@ -415,14 +424,6 @@ export default function MealPlanPage() {
               <Sparkles size={16} />
               <span>Tạo Thực Đơn AI</span>
             </button>
-          </div>
-
-          <div className="mt-1 inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/35 px-4 py-1.5 text-xs font-medium text-white/90 shadow-sm backdrop-blur-md sm:text-sm">
-            <a href="/" className="transition-colors hover:text-sun-300">
-              Trang chủ
-            </a>
-            <span className="text-white/40">›</span>
-            <span className="font-bold text-sun-300">Thực đơn AI</span>
           </div>
         </div>
       </div>
