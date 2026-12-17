@@ -10,7 +10,7 @@ interface CheckoutDraftCardProps {
 
 export const CheckoutDraftCard: React.FC<CheckoutDraftCardProps> = ({ checkout }) => {
   const navigate = useNavigate()
-  const toggleOpen = useChatbotStore((s) => s.toggleOpen)
+  const setOpen = useChatbotStore((s) => s.setOpen)
 
   const formatPrice = (val?: number) => {
     if (!val) return '0\u00A0đ'
@@ -18,7 +18,7 @@ export const CheckoutDraftCard: React.FC<CheckoutDraftCardProps> = ({ checkout }
   }
 
   const handleCheckout = () => {
-    toggleOpen()
+    setOpen(false)
     navigate(checkout.checkoutUrl || '/checkout')
   }
 

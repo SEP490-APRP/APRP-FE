@@ -138,12 +138,16 @@ export default function AdminCampaigns() {
     const raw = searchParams.get('id')
     return raw && Number.isFinite(Number(raw)) ? Number(raw) : null
   })
+  const prevUrlIdRef = useRef<string | null>(searchParams.get('id'))
   useEffect(() => {
     if (isCampaignAdmin) return
     const raw = searchParams.get('id')
     if (raw && Number.isFinite(Number(raw))) {
       setSelected(Number(raw))
+    } else if (raw == null && prevUrlIdRef.current != null) {
+      setSelected(null)
     }
+    prevUrlIdRef.current = raw
   }, [searchParams, isCampaignAdmin])
   // Vừa tạo xong chiến dịch: trang chi tiết mở kèm khung "bước tiếp theo" mời / thêm shop
   const [justCreated, setJustCreated] = useState<number | null>(null)
@@ -155,8 +159,33 @@ export default function AdminCampaigns() {
     if (searchParams.get('view') === 'proposals' || window.location.pathname.includes('campaign-proposals')) {
       setView('proposals')
       setSelected(null)
+    } else {
+      setView('campaigns')
     }
   }, [searchParams])
+  const handleSelectCampaign = (id: number) => {
+    setSelected(id)
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.set('id', String(id))
+        return next
+      },
+      { replace: true },
+    )
+  }
+  const handleSwitchView = (nextView: 'campaigns' | 'proposals') => {
+    setView(nextView)
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (nextView === 'proposals') next.set('view', 'proposals')
+        else next.delete('view')
+        return next
+      },
+      { replace: true },
+    )
+  }
   const [approving, setApproving] = useState<ApprovePrefill | null>(null)
   // Số đề xuất mới từ shop: mở tab "Đề xuất từ shop" là tính đã xem, số biến mất
   const { count: newProposals, markSeen } = useNewProposalBadge(!isCampaignAdmin)
@@ -168,12 +197,12 @@ export default function AdminCampaigns() {
   if (isCampaignAdmin && user.managedCampaignId != null) {
     return <CampaignDetail id={user.managedCampaignId} isCampaignAdmin onBack={() => {}} />
   }
-  if (selected != null) return <CampaignDetail id={selected} justCreated={justCreated === selected} onBack={() => { setSelected(null); setJustCreated(null); if (searchParams.has('id')) { searchParams.delete('id'); setSearchParams(searchParams, { replace: true }) } }} />
+  if (selected != null) return <CampaignDetail id={selected} justCreated={justCreated === selected} onBack={() => { setSelected(null); setJustCreated(null); if (searchParams.has('id')) { setSearchParams((prev) => { const next = new URLSearchParams(prev); next.delete('id'); return next }, { replace: true }) } }} />
   return (
     <>
       <div className="flex flex-wrap gap-2 px-4 pt-4 sm:px-8 sm:pt-8" role="tablist" aria-label="Chiến dịch hoặc đề xuất từ shop">
         {([['campaigns', 'Chiến dịch'], ['proposals', 'Đề xuất từ shop']] as const).map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)}
+          <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => handleSwitchView(id)}
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold ${view === id ? 'bg-[#326318] text-white' : 'bg-white text-[#326318] ring-1 ring-gray-200 hover:ring-[#9ed67d]'}`}>
             {label}
             {id === 'campaigns' && pendingDamageClaims > 0 && (
@@ -190,16 +219,16 @@ export default function AdminCampaigns() {
         ))}
       </div>
       {view === 'campaigns' ? (
-        <CampaignList at={listAt} onAt={setListAt} onOpen={setSelected} onCreate={() => setCreating(true)} />
+        <CampaignList at={listAt} onAt={setListAt} onOpen={handleSelectCampaign} onCreate={() => setCreating(true)} />
       ) : (
-        <AdminCampaignProposals onApprove={setApproving} onOpenCampaign={setSelected} />
+        <AdminCampaignProposals onApprove={setApproving} onOpenCampaign={handleSelectCampaign} />
       )}
-      {creating && <CreateDialog onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); setJustCreated(id); setSelected(id) }} />}
+      {creating && <CreateDialog onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); setJustCreated(id); handleSelectCampaign(id) }} />}
       {approving && (
         <CreateDialog
           prefill={approving}
           onClose={() => setApproving(null)}
-          onCreated={(id) => { setApproving(null); setJustCreated(id); setSelected(id) }}
+          onCreated={(id) => { setApproving(null); setJustCreated(id); handleSelectCampaign(id) }}
         />
       )}
     </>

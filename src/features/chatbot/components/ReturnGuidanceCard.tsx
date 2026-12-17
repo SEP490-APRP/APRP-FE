@@ -20,17 +20,17 @@ const formatDeadline = (iso?: string) => {
 
 export const ReturnGuidanceCard: React.FC<ReturnGuidanceCardProps> = ({ guidance }) => {
   const navigate = useNavigate()
-  const toggleOpen = useChatbotStore((s) => s.toggleOpen)
+  const setOpen = useChatbotStore((s) => s.setOpen)
   const latest = guidance.latestReturn
   const deadline = formatDeadline(guidance.returnDeadline)
 
   const handleAction = () => {
-    toggleOpen()
+    setOpen(false)
     navigate(guidance.actionUrl || '/orders')
   }
 
   return (
-    <div className="mt-3 p-3.5 rounded-xl bg-amber-50/80 border border-amber-200/90 shadow-sm space-y-2.5">
+    <div className="mt-3 w-full min-w-0 overflow-hidden p-3.5 rounded-xl bg-amber-50/80 border border-amber-200/90 shadow-sm space-y-2.5">
       <div className="flex items-center gap-2 text-amber-900 text-xs font-bold">
         <ShieldCheck className="w-4 h-4 text-amber-600 flex-shrink-0" />
         <span>{guidance.policyTitle}</span>

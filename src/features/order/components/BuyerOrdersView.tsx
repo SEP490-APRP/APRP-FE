@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Package,
@@ -236,10 +236,16 @@ export const BuyerOrdersView: React.FC = () => {
     }
   }, [user, currentTab])
 
+  const prevUrlKeywordRef = useRef<string | null>(null)
   useEffect(() => {
     const id = searchParams.get('orderId') || searchParams.get('search')
     if (id) {
+      prevUrlKeywordRef.current = id
       setSearchKeyword(id)
+    } else if (prevUrlKeywordRef.current != null) {
+      const last = prevUrlKeywordRef.current
+      prevUrlKeywordRef.current = null
+      setSearchKeyword((prev) => (prev === last ? '' : prev))
     }
   }, [searchParams])
 

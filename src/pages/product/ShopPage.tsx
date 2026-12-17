@@ -2,6 +2,7 @@ import React, { useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { usePublicShop } from '@/features/user'
 import { useAuth } from '@/stores'
+import { getPublicWebOrigin } from '@/utils'
 import ShopProducts from './ShopProducts'
 
 const DEFAULT_TITLE = 'CapNong - Nông sản xấu mã – Ngon thật'
@@ -43,24 +44,24 @@ const ShopPage: React.FC<ShopPageProps> = ({ shopId: propShopId, onBack: propOnB
     const name = shop.shopName || shop.fullName || `Cửa hàng #${shopIdNum}`
     const desc = shop.description
       ? shop.description.slice(0, 100)
-      : `Cửa hàng nông sản sạch, uy tín tại Nông Sản Xấu Mã`
+      : `Cửa hàng nông sản sạch, uy tín tại CapNong`
 
-    document.title = `${name} | Nông Sản Xấu Mã`
+    document.title = `${name} | CapNong`
     setMeta('og:title', name)
     setMeta('og:description', desc)
     setMeta('og:image', shop.logoUrl || DEFAULT_IMG)
     setMeta('og:url', window.location.href)
     setMeta('og:type', 'profile')
-    setMeta('og:site_name', 'Nông Sản Xấu Mã')
+    setMeta('og:site_name', 'CapNong')
 
     return () => {
       document.title = DEFAULT_TITLE
       setMeta('og:title', DEFAULT_TITLE)
       setMeta('og:description', 'Nền tảng nông sản sạch, tươi ngon, giao hàng tận nhà.')
       setMeta('og:image', DEFAULT_IMG)
-      setMeta('og:url', 'https://nongsanxauma.vn')
+      setMeta('og:url', getPublicWebOrigin())
       setMeta('og:type', 'website')
-      setMeta('og:site_name', 'Nông Sản Xấu Mã')
+      setMeta('og:site_name', 'CapNong')
     }
   }, [shop, shopIdNum])
 

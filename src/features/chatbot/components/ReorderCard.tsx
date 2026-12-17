@@ -6,11 +6,12 @@ import { useChatbotStore } from '../stores/useChatbotStore'
 
 interface ReorderCardProps {
   reorder: ReorderDto
+  isHistory?: boolean
 }
 
-export const ReorderCard: React.FC<ReorderCardProps> = ({ reorder }) => {
+export const ReorderCard: React.FC<ReorderCardProps> = ({ reorder, isHistory = false }) => {
   const navigate = useNavigate()
-  const toggleOpen = useChatbotStore((s) => s.toggleOpen)
+  const setOpen = useChatbotStore((s) => s.setOpen)
   const addMultipleToCart = useChatbotStore((s) => s.addMultipleToCart)
   const selectOption = useChatbotStore((s) => s.selectOption)
   const isLoading = useChatbotStore((s) => s.isLoading)
@@ -37,7 +38,7 @@ export const ReorderCard: React.FC<ReorderCardProps> = ({ reorder }) => {
   }
 
   const handleNavigateCatalog = () => {
-    toggleOpen()
+    setOpen(false)
     navigate('/san-pham')
   }
 
@@ -130,11 +131,11 @@ export const ReorderCard: React.FC<ReorderCardProps> = ({ reorder }) => {
                     </span>
 
                     {isOutOfStock ? (
-                      <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-rose-100 text-rose-700 border border-rose-200">
+                      <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-100 text-rose-700 border border-rose-200">
                         Hết hàng
                       </span>
                     ) : (
-                      <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                      <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
                         Còn hàng
                       </span>
                     )}
@@ -151,9 +152,9 @@ export const ReorderCard: React.FC<ReorderCardProps> = ({ reorder }) => {
                 <button
                   type="button"
                   onClick={() => selectOption(item, qty)}
-                  disabled={isLoading}
+                  disabled={isLoading || isHistory}
                   className="px-2.5 py-1 text-[10px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 active:scale-95 rounded-lg transition-all flex items-center gap-1 cursor-pointer shrink-0 disabled:opacity-50"
-                  title="Thêm lẻ món này vào giỏ"
+                  title={isHistory ? 'Hỏi lại để cập nhật tồn kho mới nhất' : 'Thêm lẻ món này vào giỏ'}
                 >
                   <ShoppingCart className="w-3 h-3 text-amber-700" />
                   <span>+ Thêm</span>
@@ -169,10 +170,12 @@ export const ReorderCard: React.FC<ReorderCardProps> = ({ reorder }) => {
         <button
           type="button"
           onClick={handleReorderAvailable}
-          disabled={isLoading || isReorderingAll}
+          disabled={isLoading || isReorderingAll || isHistory}
           className="w-full py-2.5 px-3 text-xs font-bold text-white bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 active:scale-[0.98] rounded-xl shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50"
         >
-          {addedSuccess ? (
+          {isHistory ? (
+            <span>Lịch sử · Hỏi lại để kiểm tra tồn kho hiện tại</span>
+          ) : addedSuccess ? (
             <>
               <Check className="w-4 h-4 text-white" />
               Đã thêm {availableItems.length} món vào giỏ hàng!

@@ -166,4 +166,110 @@ describe('useChatbotStore', () => {
       expect(lastMessage().id).toBe('welcome-msg')
     })
   })
+
+  describe('khôi phục rich card & retry khi lỗi', () => {
+    it('khôi phục payload thẻ từ lịch sử hội thoại đã lưu', async () => {
+      loginAs('1')
+      mockService.getChatHistory.mockResolvedValue([
+        {
+          id: 10,
+          role: 'assistant',
+          content: 'Tiến độ chiến dịch:',
+          createdAt: '2026-12-16T10:00:00',
+          responseType: 'CAMPAIGN_LIST',
+          payload: res('CAMPAIGN_LIST', {
+            message: 'Tiến độ chiến dịch:',
+            campaignList: {
+              title: 'Chiến dịch',
+              campaigns: [],
+            },
+          }),
+        },
+      ])
+
+      await useChatbotStore.getState().loadHistory()
+
+      expect(lastMessage().responseType).toBe('CAMPAIGN_LIST')
+      expect(lastMessage().campaignList?.title).toBe('Chiến dịch')
+    })
+
+    it('lưu lastFailedMessage khi gửi lỗi và gửi lại thành công khi retryLastFailed', async () => {
+      mockService.sendMessage.mockRejectedValueOnce(new Error('Timeout'))
+      await useChatbotStore.getState().sendMessage('Kiểm tra chiến dịch')
+
+      expect(useChatbotStore.getState().lastFailedMessage).toBe('Kiểm tra chiến dịch')
+      expect(lastMessage().status).toBe('error')
+
+      mockService.sendMessage.mockResolvedValueOnce(res('TEXT', { message: 'OK' }))
+      await useChatbotStore.getState().retryLastFailed()
+
+      expect(useChatbotStore.getState().lastFailedMessage).toBeNull()
+      expect(lastMessage().status).toBe('sent')
+      expect(lastMessage().content).toBe('OK')
+      expect(useChatbotStore.getState().messages.filter((m) => m.sender === 'user')).toHaveLength(1)
+    })
+
+    it('gán isHistory=true khi khôi phục tin nhắn cũ và không ghi đè chat mới gửi', async () => {
+      loginAs('1')
+      let resolveHistory!: (value: unknown[]) => void
+      mockService.getChatHistory.mockReturnValue(new Promise((r) => (resolveHistory = r)))
+      const pending = useChatbotStore.getState().loadHistory()
+
+      mockService.sendMessage.mockResolvedValue(res('TEXT', { message: 'Trả lời mới' }))
+      await useChatbotStore.getState().sendMessage('Câu mới')
+      resolveHistory([{ id: 9, role: 'user', content: 'Tin cũ', createdAt: '2026-12-16T08:00:00' }])
+      await pending
+
+      expect(lastMessage().content).toBe('Trả lời mới')
+
+      useChatbotStore.getState().reset()
+      mockService.getChatHistory.mockResolvedValue([
+        { id: 10, role: 'assistant', content: 'Cũ', createdAt: '2026-12-16T08:00:00', responseType: 'CAMPAIGN_LIST' },
+      ])
+      await useChatbotStore.getState().loadHistory()
+      expect(lastMessage().isHistory).toBe(true)
+    })
+
+    it('syncScope giữ nguyên tin nhắn Guest khi remount cùng scope và chỉ reset khi đổi scope', async () => {
+      mockService.sendMessage.mockResolvedValue(res('TEXT', { message: 'Chào khách' }))
+      await useChatbotStore.getState().syncScope('guest:guest::')
+      await useChatbotStore.getState().sendMessage('Xin chào')
+      expect(useChatbotStore.getState().messages).toHaveLength(3)
+
+      // Remount cùng scope (chuyển route quay lại) -> KHÔNG xóa chat
+      await useChatbotStore.getState().syncScope('guest:guest::')
+      expect(useChatbotStore.getState().messages).toHaveLength(3)
+
+      // Đổi scope (đăng nhập Buyer) -> mới reset
+      await useChatbotStore.getState().syncScope('1:buyer::')
+      expect(useChatbotStore.getState().messages).toHaveLength(1)
+    })
+
+    it('cắt gọn currentPath tới 300 ký tự, xóa guest sessionStorage khi reset và bỏ qua clearHistory khi đổi phiên giữa chừng', async () => {
+      window.sessionStorage.setItem('capnong_chatbot_session_id', 'guest-sess-1')
+      const longPath = '/san-pham?' + 'x=1&'.repeat(120)
+      mockService.sendMessage.mockResolvedValueOnce(res('TEXT', { message: 'OK' }))
+
+      await useChatbotStore.getState().sendMessage('Xem sản phẩm', longPath)
+      const sentArg = mockService.sendMessage.mock.calls[0][0]
+      expect(sentArg.currentPath?.length).toBe(300)
+
+      useChatbotStore.getState().reset()
+      expect(window.sessionStorage.getItem('capnong_chatbot_session_id')).toBeNull()
+
+      loginAs('1')
+      let resolveClear!: () => void
+      mockService.clearChatHistory.mockReturnValueOnce(new Promise((r) => (resolveClear = r)))
+      const pendingClear = useChatbotStore.getState().clearHistory()
+
+      // User gửi tin nhắn mới / đổi phiên trước khi API xóa hoàn tất -> không được xóa messages của phiên mới
+      mockService.sendMessage.mockResolvedValueOnce(res('TEXT', { message: 'Tin nhắn phiên mới' }))
+      useChatbotStore.getState().reset()
+      await useChatbotStore.getState().sendMessage('Chào phiên mới')
+      resolveClear()
+      await pendingClear
+
+      expect(lastMessage().content).toBe('Tin nhắn phiên mới')
+    })
+  })
 })

@@ -6,12 +6,13 @@ import { useChatbotStore } from '../stores/useChatbotStore'
 
 interface ItemOptionsCardProps {
   items: AiItemOption[]
+  isHistory?: boolean
 }
 
-export const ItemOptionsCard: React.FC<ItemOptionsCardProps> = ({ items }) => {
+export const ItemOptionsCard: React.FC<ItemOptionsCardProps> = ({ items, isHistory = false }) => {
   const navigate = useNavigate()
   const selectOption = useChatbotStore((s) => s.selectOption)
-  const toggleOpen = useChatbotStore((s) => s.toggleOpen)
+  const setOpen = useChatbotStore((s) => s.setOpen)
   const isLoading = useChatbotStore((s) => s.isLoading)
 
   if (!items || items.length === 0) return null
@@ -23,9 +24,11 @@ export const ItemOptionsCard: React.FC<ItemOptionsCardProps> = ({ items }) => {
 
   const handleViewDetail = (e: React.MouseEvent, item: AiItemOption) => {
     e.stopPropagation()
-    toggleOpen()
-    if (item.itemType === 'MYSTERY_BOX' || item.itemType === 'BUILD_COMBO' || item.itemType === 'COMBO') {
-      navigate('/combo-tui-mu')
+    setOpen(false)
+    if (item.itemType === 'MYSTERY_BOX') {
+      navigate(item.itemId ? `/mystery-box/${item.itemId}` : '/combo-tui-mu')
+    } else if (item.itemType === 'BUILD_COMBO' || item.itemType === 'COMBO') {
+      navigate(item.itemId ? `/combo/${item.itemId}` : '/combo-tui-mu')
     } else {
       navigate(`/san-pham/${item.itemId}`)
     }
@@ -33,9 +36,12 @@ export const ItemOptionsCard: React.FC<ItemOptionsCardProps> = ({ items }) => {
 
   return (
     <div className="mt-3 space-y-2">
-      <div className="text-xs font-bold text-[#326318] flex items-center gap-1.5 uppercase tracking-wider">
-        <Sparkles className="w-3.5 h-3.5 text-[#ffba41]" />
-        <span>Nông sản tươi đề xuất cho bạn:</span>
+      <div className="text-xs font-bold text-[#326318] flex items-center justify-between gap-1.5 uppercase tracking-wider">
+        <span className="flex items-center gap-1.5">
+          <Sparkles className="w-3.5 h-3.5 text-[#ffba41]" />
+          <span>Nông sản tươi đề xuất cho bạn:</span>
+        </span>
+        {isHistory && <span className="text-[10px] font-medium normal-case text-ink-muted">Lịch sử</span>}
       </div>
       <div className="grid grid-cols-1 gap-2.5 max-h-72 overflow-y-auto pr-1">
         {items.map((item) => {
@@ -107,13 +113,13 @@ export const ItemOptionsCard: React.FC<ItemOptionsCardProps> = ({ items }) => {
               <div className="flex flex-col items-end justify-center gap-1 shrink-0">
                 <button
                   type="button"
-                  disabled={isLoading || item.isOutOfStock}
+                  disabled={isLoading || item.isOutOfStock || isHistory}
                   onClick={(e) => {
                     e.stopPropagation()
                     selectOption(item, item.orderQuantity || 1)
                   }}
                   className="py-1 px-3 rounded-lg bg-[#326318] hover:bg-[#254b12] text-white text-xs font-semibold flex items-center gap-1 active:scale-95 transition-all shadow-2xs cursor-pointer disabled:opacity-50 whitespace-nowrap"
-                  title="Chọn mua sản phẩm này"
+                  title={isHistory ? 'Hỏi lại để cập nhật giá & tồn kho mới nhất' : 'Chọn mua sản phẩm này'}
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>{item.isOutOfStock ? 'Hết hàng' : 'Chọn'}</span>

@@ -242,6 +242,9 @@ export const ProductShopCard: React.FC<ProductShopCardProps> = ({
                 onClose={() => setShowShopShareMenu(false)}
                 productUrl={shopUrl}
                 shopUrl={shopUrl}
+                shopId={resolvedShopId}
+                targetType="SHOP"
+                targetId={resolvedShopId}
                 type="shop"
                 align="left"
               />

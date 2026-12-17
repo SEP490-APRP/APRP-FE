@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import {
   ChevronLeft,
   ChevronRight,
@@ -19,7 +19,7 @@ import { usePublicShop } from '@/features/user'
 import { globalShowAlert } from '@/components/common/Popup'
 import { useAuth } from '@/stores'
 import { useChatStore } from '@/stores/useChatStore'
-import { absoluteUrl } from '@/utils'
+import { absoluteUrl, getPublicWebOrigin } from '@/utils'
 import { CapNongLoading } from '@/components/ui/Loading'
 import ShopProducts from './ShopProducts'
 
@@ -40,6 +40,7 @@ const ProductDetail: React.FC<ProductDetailProps> = ({
 }) => {
   const { productId: urlProductId } = useParams<{ productId: string }>()
   const navigate = useNavigate()
+  const location = useLocation()
   const { isAuthenticated } = useAuth()
   const productId = propProductId || urlProductId || ''
 
@@ -131,13 +132,13 @@ const ProductDetail: React.FC<ProductDetailProps> = ({
         product.description?.slice(0, 80) || 'Nông sản sạch, tươi ngon'
       }`
 
-      document.title = `${product.productName} - ${farmName} | Nông Sản Xấu Mã`
+      document.title = `${product.productName} - ${farmName} | CapNong`
       setMeta('og:title', `${product.productName} - ${farmName}`)
       setMeta('og:description', desc)
       setMeta('og:image', product.imageUrl || DEFAULT_IMG)
       setMeta('og:url', window.location.href)
       setMeta('og:type', 'product')
-      setMeta('og:site_name', 'Nông Sản Xấu Mã')
+      setMeta('og:site_name', 'CapNong')
     }
 
     return () => {
@@ -145,15 +146,15 @@ const ProductDetail: React.FC<ProductDetailProps> = ({
       setMeta('og:title', DEFAULT_TITLE)
       setMeta('og:description', DEFAULT_DESC)
       setMeta('og:image', DEFAULT_IMG)
-      setMeta('og:url', 'https://nongsanxauma.vn')
+      setMeta('og:url', getPublicWebOrigin())
       setMeta('og:type', 'website')
-      setMeta('og:site_name', 'Nông Sản Xấu Mã')
+      setMeta('og:site_name', 'CapNong')
     }
   }, [product, farmName])
 
   const handleReact = async (reviewId: number, reactionType: 'LIKE' | 'DISLIKE') => {
     if (!isAuthenticated) {
-      navigate('/login')
+      navigate('/login', { state: { from: location } })
       return
     }
     if (reactingReviewId === reviewId) return
@@ -170,7 +171,7 @@ const ProductDetail: React.FC<ProductDetailProps> = ({
       return
     }
     if (!isAuthenticated) {
-      navigate('/login')
+      navigate('/login', { state: { from: location } })
       return
     }
     const targetId = product?.id ?? Number(productId)

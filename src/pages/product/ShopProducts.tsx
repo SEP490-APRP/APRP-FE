@@ -17,9 +17,6 @@ import {
   ShieldCheck,
   Gift,
   Share2,
-  Copy,
-  Check,
-  X,
   ThumbsUp,
   ThumbsDown,
   Sparkles,
@@ -33,6 +30,7 @@ import {
   Phone,
   Mail,
   Layers,
+  X,
 } from 'lucide-react'
 
 import freshFarmerBanner from '@/assets/fresh-farmer-banner.jpg'
@@ -59,13 +57,8 @@ import { absoluteUrl, getErrorMessage } from '@/utils'
 import { CapNongLoading } from '@/components/ui/Loading'
 import Pagination from '@/components/ui/Pagination'
 import { getProduceFallback, resolveProductImage } from './components/productDetail.utils'
+import { ProductSharePopover } from './components/ProductSharePopover'
 import logoIcon from '@/assets/logo-icon.png'
-
-const Facebook = ({ className }: { className?: string }) => (
-  <svg className={className} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
-  </svg>
-)
 
 interface ShopProductsProps {
   shopId: number
@@ -90,7 +83,6 @@ const ShopProducts: React.FC<ShopProductsProps> = ({
   const [sortBy, setSortBy] = useState('default')
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
   const [showShareMenu, setShowShareMenu] = useState(false)
-  const [copied, setCopied] = useState(false)
   const followStorageKey = `capnong_follow_shop_${shopId}`
   const [isFollowing, setIsFollowing] = useState<boolean>(() => {
     return localStorage.getItem(followStorageKey) === 'true'
@@ -529,87 +521,26 @@ const ShopProducts: React.FC<ShopProductsProps> = ({
 
                 <div className="relative">
                   <button
+                    type="button"
                     onClick={() => setShowShareMenu((v) => !v)}
-                    className="h-8 px-2.5 bg-white hover:bg-paper-warm text-ink font-semibold text-xs rounded-lg border border-line transition-colors cursor-pointer shadow-2xs flex items-center justify-center"
-                    title="Chia sẻ gian hàng"
+                    className="h-8 px-2.5 bg-white hover:bg-paper-warm text-ink font-semibold text-xs rounded-lg border border-line transition-colors cursor-pointer shadow-2xs flex items-center justify-center gap-1"
+                    title="Chia sẻ nhà vườn"
                   >
                     <Share2 className="size-3.5" />
+                    <span className="hidden sm:inline">Chia sẻ</span>
                   </button>
 
-                  {showShareMenu && (
-                    <div className="absolute right-0 top-10 z-40 bg-white rounded-xl shadow-lg border border-line p-2.5 w-52 animate-in fade-in slide-in-from-top-2">
-                      <div className="flex items-center justify-between mb-1.5 pb-1.5 border-b border-line">
-                        <p className="text-[10px] font-black text-ink-muted uppercase tracking-widest">
-                          Chia sẻ gian hàng
-                        </p>
-                        <button
-                          type="button"
-                          aria-label="Đóng"
-                          onClick={() => setShowShareMenu(false)}
-                          className="size-5 flex items-center justify-center hover:bg-paper rounded-lg cursor-pointer"
-                        >
-                          <X className="size-3 text-ink-muted" />
-                        </button>
-                      </div>
-
-                      <div className="space-y-1">
-                        <button
-                          onClick={async () => {
-                            await navigator.clipboard.writeText(absoluteUrl(`/cua-hang/${shopId}`))
-                            setCopied(true)
-                            setTimeout(() => setCopied(false), 2000)
-                          }}
-                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-paper text-xs font-semibold text-ink transition-colors cursor-pointer"
-                        >
-                          {copied ? (
-                            <Check className="size-3.5 text-leaf-700" />
-                          ) : (
-                            <Copy className="size-3.5 text-ink-muted" />
-                          )}
-                          <span>{copied ? 'Đã sao chép link!' : 'Sao chép liên kết'}</span>
-                        </button>
-
-                        <button
-                          onClick={() =>
-                            window.open(
-                              `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(
-                                absoluteUrl(`/cua-hang/${shopId}`),
-                              )}`,
-                              '_blank',
-                              'width=600,height=400',
-                            )
-                          }
-                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-50 text-xs font-semibold text-blue-600 transition-colors cursor-pointer"
-                        >
-                          <Facebook className="size-3.5" />
-                          <span>Chia sẻ Facebook</span>
-                        </button>
-
-                        <button
-                          onClick={() => {
-                            const rawUrl = absoluteUrl(`/cua-hang/${shopId}`)
-                            const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
-                            if (isMobile) {
-                              window.location.href = `zalo://share?url=${encodeURIComponent(rawUrl)}`
-                            } else {
-                              navigator.clipboard.writeText(rawUrl)
-                              globalShowAlert(
-                                'Đã sao chép link! Hãy dán vào Zalo để chia sẻ với bạn bè.',
-                                'Zalo',
-                                'info',
-                              )
-                            }
-                          }}
-                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-sky-50 text-xs font-semibold text-sky-600 transition-colors cursor-pointer"
-                        >
-                          <span className="size-3.5 rounded-full bg-sky-500 text-white text-[7px] font-black flex items-center justify-center shrink-0">
-                            Z
-                          </span>
-                          <span>Chia sẻ qua Zalo</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
+                  <ProductSharePopover
+                    isOpen={showShareMenu}
+                    onClose={() => setShowShareMenu(false)}
+                    productUrl={absoluteUrl(`/cua-hang/${shopId}`)}
+                    shopUrl={absoluteUrl(`/cua-hang/${shopId}`)}
+                    shopId={shopId}
+                    targetType="SHOP"
+                    targetId={shopId}
+                    type="shop"
+                    align="right"
+                  />
                 </div>
               </div>
 
