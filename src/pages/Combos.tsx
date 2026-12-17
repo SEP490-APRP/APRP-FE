@@ -329,37 +329,39 @@ export default function Combos({ onAdd, onInfo }: CombosProps) {
   return (
     <div className="w-full bg-[#fdfcf9] min-h-screen">
       {/* 1. Top Combo & Mystery Box Hero Banner */}
-      <div className="relative w-full h-72 sm:h-84 md:h-96 lg:h-[360px] overflow-hidden flex items-center justify-center text-center shadow-lg">
+      <div className="relative flex h-72 w-full items-center justify-center overflow-hidden text-center shadow-lg sm:h-84 md:h-96 lg:h-[380px]">
         <img
           src={comboHeroBanner}
           alt="Hộp quà nông sản và các gói combo tươi xanh"
-          className="absolute inset-0 w-full h-full object-cover object-center scale-105 transition-transform duration-700"
+          className="absolute inset-0 h-full w-full scale-105 object-cover object-center transition-transform duration-700"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/40" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/55 to-black/35" aria-hidden />
 
-        <div className="relative z-10 flex flex-col items-center gap-3 px-4 max-w-3xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-[#ffea79] text-xs font-bold uppercase tracking-wider shadow-sm">
-            <Gift size={13} />
-            <span>Mua Theo Gói Tiết Kiệm 30% - 60% · Thu Hoạch Trong Ngày</span>
-          </div>
+        <div className="relative z-10 mx-auto flex max-w-3xl flex-col items-center gap-3 px-4">
+          <nav aria-label="Breadcrumb" className="text-caption font-medium text-white/85 sm:text-sm">
+            <ol className="flex items-center gap-2">
+              <li>
+                <Link
+                  to="/"
+                  className="rounded hover:text-sun-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sun-300"
+                >
+                  Trang chủ
+                </Link>
+              </li>
+              <li aria-hidden>›</li>
+              <li aria-current="page" className="font-bold text-sun-300">
+                {activeCategory.breadcrumb}
+              </li>
+            </ol>
+          </nav>
 
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-white tracking-tight drop-shadow-lg leading-tight">
+          <h1 className="text-3xl font-black leading-tight tracking-tight text-white drop-shadow-lg sm:text-4xl md:text-5xl">
             {activeCategory.bannerTitle}
           </h1>
 
-          <p className="text-xs sm:text-sm md:text-base text-white/85 font-normal max-w-xl mx-auto leading-relaxed drop-shadow">
+          <p className="max-w-xl text-xs leading-relaxed text-white/85 drop-shadow sm:text-sm md:text-base">
             Tiết kiệm chi phí đi chợ mỗi ngày, đón giỏ quà bất ngờ từ nông trại và cùng chung tay giải cứu nông sản với CapNong.
           </p>
-
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-black/35 backdrop-blur-md border border-white/20 text-xs sm:text-sm text-white/90 font-medium mt-1 shadow-sm">
-            <a href="/" className="hover:text-[#ffea79] transition-colors">
-              Trang chủ
-            </a>
-            <span className="text-white/40">›</span>
-            <span className="text-[#ffea79] font-bold">
-              {activeCategory.breadcrumb}
-            </span>
-          </div>
         </div>
       </div>
 

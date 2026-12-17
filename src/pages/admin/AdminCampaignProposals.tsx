@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useChatStore } from '@/stores'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BadgeDollarSign, CalendarDays, Combine, MessageCircle, Eye, Loader2, MapPin, MessageSquareWarning, Quote, ShieldCheck, Store, Users, X, XCircle, type LucideIcon } from 'lucide-react'
+import { BadgeDollarSign, CalendarDays, Combine, FileSignature, FileText, MessageCircle, Eye, Loader2, MapPin, MessageSquareWarning, Quote, ShieldCheck, Store, Users, X, XCircle, type LucideIcon } from 'lucide-react'
 import { campaignProposalService, type CampaignProposal, type ProposalMember } from '@/services'
 import type { AddressValue } from '@/components/common/AddressPicker'
 import { EMPTY_ADDRESS } from '@/components/common/AddressPicker'
@@ -229,11 +229,12 @@ function DetailDialog({ p, onClose, onApprove }: { p: CampaignProposal; onClose:
   const qc = useQueryClient()
   const [note, setNote] = useState('')
   const [zoom, setZoom] = useState<string | null>(null)
+  const [contractOpen, setContractOpen] = useState(false)
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && (zoom ? setZoom(null) : onClose())
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && (zoom ? setZoom(null) : contractOpen ? setContractOpen(false) : onClose())
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose, zoom])
+  }, [onClose, zoom, contractOpen])
   const done = () => { qc.invalidateQueries({ queryKey: ['admin-campaign-proposals'] }); onClose() }
   const changes = useMutation({ mutationFn: () => campaignProposalService.requestChanges(p.proposalId, note.trim()), onSuccess: done })
   const reject = useMutation({ mutationFn: () => campaignProposalService.reject(p.proposalId, note.trim()), onSuccess: done })
@@ -269,12 +270,22 @@ function DetailDialog({ p, onClose, onApprove }: { p: CampaignProposal; onClose:
   return createPortal(
     <div className="fixed inset-0 z-[1000] flex items-end justify-center bg-black/50 sm:items-center sm:p-6" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={`Đề xuất ${p.code}`} onClick={(e) => e.stopPropagation()} className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
-        <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
-          <div>
-            <h3 className="text-lg font-black text-gray-900">{p.productName}</h3>
+        <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
+          <div className="min-w-0">
+            <h3 className="truncate text-lg font-black text-gray-900">{p.productName}</h3>
             <p className="text-xs text-gray-500">{p.code} · gửi {fmtDate(p.submittedAt)}</p>
           </div>
-          <button type="button" aria-label="Đóng" onClick={onClose} className="rounded-full p-2 hover:bg-gray-100"><X size={18} /></button>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setContractOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#c6dfb8] bg-[#f3f9ee] px-3.5 py-1.5 text-xs font-bold text-[#2b5619] transition hover:bg-[#e5f2db]"
+            >
+              <FileText size={14} />
+              <span>Xem hợp đồng</span>
+            </button>
+            <button type="button" aria-label="Đóng" onClick={onClose} className="rounded-full p-2 hover:bg-gray-100"><X size={18} /></button>
+          </div>
         </div>
         <div className="space-y-5 overflow-y-auto p-5">
           <div className="flex flex-wrap gap-2">
@@ -466,6 +477,7 @@ function DetailDialog({ p, onClose, onApprove }: { p: CampaignProposal; onClose:
           <img src={zoom} alt="" className="max-h-full max-w-full rounded-xl" />
         </div>
       )}
+      {contractOpen && <ProposalContractModal proposal={p} onClose={() => setContractOpen(false)} />}
     </div>,
     document.body,
   )
@@ -554,5 +566,114 @@ function InfoRow({ label, children }: { label: string; children: React.ReactNode
       <dt className="text-xs text-gray-500">{label}</dt>
       <dd className="mt-0.5 break-words text-sm font-bold text-gray-900">{children}</dd>
     </div>
+  )
+}
+
+const SHELF_LABEL: Record<string, string> = {
+  DAYS_2_3: 'Nhóm nhanh: 2 – 3 ngày',
+  DAYS_3_4: 'Nhóm trung bình: 3 – 4 ngày',
+  DAYS_5_6: 'Nhóm bền: 5 – 6 ngày',
+}
+
+function ProposalContractModal({ proposal: p, onClose }: { proposal: CampaignProposal; onClose: () => void }) {
+  const shelfText = (p.shelfLifeTier && SHELF_LABEL[p.shelfLifeTier]) || 'Theo tiêu chuẩn chiến dịch'
+  const initiator = p.members.find((m) => m.role === 'INITIATOR')
+  const estKg = Number(initiator?.estimatedKg ?? p.totalEstimatedKg ?? 0)
+  const price = Number(p.desiredPricePerKg ?? 0)
+  const estNet = price > 0 && estKg > 0 ? Math.round(price * estKg * 0.7) : 0
+
+  return createPortal(
+    <div className="fixed inset-0 z-[1050] flex items-end justify-center bg-black/55 sm:items-center sm:p-6" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Hợp đồng đề xuất ${p.code}`}
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
+      >
+        <div className="flex items-center justify-between border-b border-[#e4ede0] bg-[#f6faf2] px-5 py-4">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#326318] text-white">
+              <FileSignature size={18} />
+            </span>
+            <div>
+              <h3 className="text-base font-black text-[#1c2216]">Biên bản cam kết cung ứng nông sản (Bên B)</h3>
+              <p className="text-xs text-[#5d6657]">Đề xuất {p.code} · {p.initiatorShopName}</p>
+            </div>
+          </div>
+          <button type="button" aria-label="Đóng" onClick={onClose} className="rounded-full p-2 text-gray-500 hover:bg-white">
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="space-y-4 overflow-y-auto p-5 text-xs text-[#2c3428]">
+          <div className="grid gap-3 rounded-2xl border border-[#e4ede0] bg-[#fbfdf9] p-4 sm:grid-cols-2">
+            <div>
+              <p className="font-bold text-[#326318]">THÔNG TIN LÔ HÀNG ĐỀ XUẤT</p>
+              <p className="mt-1">Nông sản: <b>{p.productName || '—'}</b></p>
+              <p>Sản lượng khởi xướng: <b>{estKg > 0 ? formatKg(estKg) : '—'}</b></p>
+              <p>Thu hoạch: <b>{fmtDate(p.harvestFrom)} – {fmtDate(p.harvestTo)}</b></p>
+              <p>Bảo quản: <b>{shelfText}</b></p>
+            </div>
+            <div>
+              <p className="font-bold text-[#326318]">ĐIỂM TẬP KẾT &amp; TÀI CHÍNH</p>
+              <p className="mt-1">Điểm tập kết: <b>{p.siteName || '—'}</b></p>
+              <p className="line-clamp-2">Địa chỉ: {p.siteAddress || '—'}</p>
+              <p>Giá mong muốn: <b>{price > 0 ? `${formatVnd(price)}/kg` : '—'}</b></p>
+              <p>Ước tính thực nhận (70%): <b className="text-[#326318]">{estNet > 0 ? formatVnd(estNet) : 'Theo giá chốt'}</b></p>
+            </div>
+          </div>
+
+          <div className="space-y-2 rounded-2xl border border-[#e4ede0] bg-white p-4 leading-relaxed">
+            <p className="text-xs font-black text-[#1c2216]">Điều kiện kiểm tra chất lượng đầu vào &amp; Nghiệm thu:</p>
+            <ul className="list-disc space-y-1.5 pl-4 text-[11.5px] text-[#4c5746]">
+              <li><b>Nguồn gốc &amp; An toàn:</b> Giao đúng chủng loại và vườn đã đăng ký; đảm bảo hết thời gian cách ly phân bón, thuốc BVTV; không lẫn đất đá, tạp chất hay mùi hóa chất.</li>
+              <li><b>Độ chín &amp; Bảo quản:</b> Đạt độ chín thương mại phù hợp với gói bảo quản (<b>{shelfText}</b>) để chịu được trung chuyển ra Hub và giao tới khách; không giao hàng quá non hoặc chín nhũn, héo úa.</li>
+              <li><b>Cảm quan &amp; Dung sai dập nát:</b> Tuyệt đối không lẫn hàng dập nát chảy nước, thối nhũn, nấm mốc hoặc sâu đục. Khuyết tật nhẹ ngoài vỏ không quá <b>3%–5%</b> trọng lượng lô.</li>
+              <li><b>Đóng gói &amp; Thanh toán:</b> Đóng sọt nhựa/thùng thoáng khí, không chất đè gây dập. Tại điểm tập kết, CapNong cân thực tế và tách phần hư hỏng; chỉ thanh toán trên sản lượng đạt chuẩn (tối đa theo phân bổ) × giá chốt × 70%.</li>
+            </ul>
+          </div>
+
+          <div className="grid gap-3 rounded-2xl border border-[#e4ede0] bg-[#fbfdf9] p-4 sm:grid-cols-2">
+            <div>
+              <p className="font-bold text-[#326318]">ĐẠI DIỆN BÊN A (CAPNONG)</p>
+              <p className="mt-1 text-[11.5px] text-[#5d6657]">Nền tảng giải cứu nông sản CapNong</p>
+              <p className="mt-2 italic text-[#4c5746]">Chờ Admin duyệt &amp; xác nhận chiến dịch</p>
+            </div>
+            <div>
+              <p className="font-bold text-[#326318]">ĐẠI DIỆN BÊN B (NHÀ VƯỜN / SHOP)</p>
+              <p className="mt-1 font-semibold text-[#1c2216]">{p.initiatorShopName}</p>
+              {p.shopSignature ? (
+                <div className="mt-2">
+                  <img
+                    src={p.shopSignature}
+                    alt={`Chữ ký của ${p.initiatorShopName}`}
+                    className="h-20 w-full rounded-xl border border-[#d6e8c6] bg-white object-contain p-1.5"
+                  />
+                  {p.shopSignedAt && (
+                    <p className="mt-1 text-[11px] text-[#5d6657]">
+                      Đã ký điện tử lúc {new Date(p.shopSignedAt).toLocaleString('vi-VN')}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="mt-2 italic text-amber-700">Chưa có chữ ký điện tử đính kèm</p>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex justify-end border-t border-gray-100 px-5 py-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full bg-[#326318] px-5 py-2 text-xs font-bold text-white hover:bg-[#254b12]"
+          >
+            Đóng
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
   )
 }

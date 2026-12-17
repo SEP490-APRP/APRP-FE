@@ -145,13 +145,14 @@ export function usePendingProducts() {
 }
 
 /** Lấy danh sách sản phẩm thuộc shop của nông dân đang đăng nhập */
-export function useMyProducts(params: GetMyProductsParams = {}) {
+export function useMyProducts(params: GetMyProductsParams = {}, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: productKeys.myShop(params),
     queryFn: async () => {
       const res = await productService.getMyProducts(params)
       return res.result
     },
+    enabled: options?.enabled ?? true,
   })
 }
 

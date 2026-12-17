@@ -1,4 +1,6 @@
 import React, { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { campaignService } from '@/services'
 import {
   Package,
   Boxes,
@@ -141,6 +143,21 @@ export default function Dashboard({ onNavigate, onOpenAddProduct, onInfo }: Dash
     (sum, o) => sum + Number(o.totalAmount || 0),
     0,
   )
+
+  const { data: myCampaignRegs = [] } = useQuery({
+    queryKey: ['farmer-campaigns', 'mine'],
+    queryFn: () => campaignService.getMyRegistrations(),
+    retry: 1,
+  })
+  const pendingCampaignRegs = myCampaignRegs.filter(
+    (r) =>
+      r.status === 'APPROVED' &&
+      r.qualityPassed !== false &&
+      r.payoutAmount == null &&
+      !r.paidOutAt &&
+      Number(r.estimatedPayoutAmount ?? 0) > 0,
+  )
+  const pendingCampaignTotal = pendingCampaignRegs.reduce((sum, r) => sum + Number(r.estimatedPayoutAmount ?? 0), 0)
 
   const totalSalesRevenue = realOrders
     .filter((o) => o.status !== 'CANCELLED' && o.status !== 'FAILED')
@@ -830,6 +847,11 @@ export default function Dashboard({ onNavigate, onOpenAddProduct, onInfo }: Dash
             <span className="text-xs text-[#4B5563] font-semibold mt-1 block">
               Từ {shippingOrPendingOrders.length} đơn hàng đang xử lý / vận chuyển
             </span>
+            {pendingCampaignTotal > 0 && (
+              <span className="mt-1.5 inline-block rounded-md bg-[#f3e6cf]/60 px-2 py-0.5 text-[11px] font-bold text-[#8a4e1d]">
+                + {pendingCampaignTotal.toLocaleString('vi-VN')} đ từ {pendingCampaignRegs.length} lô chiến dịch đã cân (chờ hoàn tất)
+              </span>
+            )}
           </div>
 
           <div className="p-4 sm:p-5 rounded-lg bg-[#f5f8fc] border border-[#d6e3f5]">

@@ -18,7 +18,6 @@ import campaignImg from '@/assets/farmer-forum-banner.jpg'
 import comboImg from '@/assets/combo-hotpot.jpg'
 import aiImg from '@/assets/ai-meal.jpg'
 import { useActiveCampaigns, useHomeBanners } from '@/features/campaign/hooks/useCampaignQueries'
-import { bannerOf } from '@/features/campaign/components/CampaignBanner'
 import { formatKg, formatVnd, progressOf, timeLeftLabel } from '@/features/campaign/utils'
 import type { CampaignResponse } from '@/services'
 
@@ -40,23 +39,21 @@ type Slide = {
  * - Vuốt trái/phải trên điện thoại, phím ← → khi focus vào banner.
  */
 export default function HeroCarousel() {
-  const { data } = useActiveCampaigns(0, 1)
-  const featured = data?.content?.[0]
+  const { data } = useActiveCampaigns(0, 6)
   const { data: home } = useHomeBanners()
-  const picked = home?.campaigns ?? []
   const autoplayMs = home?.intervalSeconds ? home.intervalSeconds * 1000 : AUTOPLAY_MS
 
-  const campaignSlides: Slide[] = picked.length
-    ? picked.map((c) => ({
-        id: `campaign-${c.campaignId}`,
-        label: c.title,
-        render: (a: boolean) => <PickedCampaignSlide active={a} campaign={c} />,
-      }))
-    : [{ id: 'campaign', label: 'Chiến dịch giải cứu', render: (a) => <CampaignSlide active={a} campaign={featured} /> }]
+  // Luôn dùng cố định 1 banner Chiến dịch giải cứu (ưu tiên chiến dịch còn hạn và sát ngày chốt nhất)
+  const activeList = data?.content ?? []
+  const now = Date.now()
+  const featured =
+    activeList
+      .filter((c) => c.cutoffAt && new Date(c.cutoffAt).getTime() > now)
+      .sort((a, b) => new Date(a.cutoffAt).getTime() - new Date(b.cutoffAt).getTime())[0] ?? activeList[0]
 
   const slides: Slide[] = [
     { id: 'rescue', label: 'Giải cứu hôm nay', render: (a) => <RescueSlide active={a} /> },
-    ...campaignSlides,
+    { id: 'campaign', label: 'Chiến dịch giải cứu', render: (a) => <CampaignSlide active={a} campaign={featured} /> },
     { id: 'combo', label: 'Combo & Túi mù', render: (a) => <ComboSlide active={a} /> },
     { id: 'ai', label: 'Thực đơn AI', render: (a) => <AiSlide active={a} /> },
   ]
@@ -271,9 +268,23 @@ function Pill({ children, live = false }: { children: ReactNode; live?: boolean 
 }
 
 /** Tiêu đề 2 dòng: dòng 1 trắng, dòng 2 vàng (giống "Nông sản xấu mã – / Ngon thật, rẻ thật.") */
-function Headline({ as: Tag = 'h2', line1, line2 }: { as?: 'h1' | 'h2'; line1: string; line2: string }) {
+function Headline({
+  as: Tag = 'h2',
+  line1,
+  line2,
+  size = 'default',
+}: {
+  as?: 'h1' | 'h2'
+  line1: string
+  line2: string
+  size?: 'default' | 'compact'
+}) {
+  const sizeCls =
+    size === 'compact'
+      ? 'text-2xl sm:text-3xl md:text-4xl lg:text-[42px] xl:text-[44px]'
+      : 'text-3xl sm:text-4xl md:text-5xl lg:text-5xl xl:text-6xl'
   return (
-    <Tag className="text-3xl sm:text-4xl md:text-5xl lg:text-5xl xl:text-6xl text-surface-bright font-extrabold tracking-tight leading-[1.18] sm:leading-[1.15]">
+    <Tag className={`${sizeCls} text-surface-bright font-extrabold tracking-tight leading-[1.18] sm:leading-[1.15]`}>
       {line1} <br />
       <span className="text-tertiary-fixed-dim inline-block">{line2}</span>
     </Tag>
@@ -281,7 +292,11 @@ function Headline({ as: Tag = 'h2', line1, line2 }: { as?: 'h1' | 'h2'; line1: s
 }
 
 function Lead({ children }: { children: ReactNode }) {
-  return <p className="text-sm sm:text-base lg:text-lg text-surface-container-high leading-relaxed max-w-xl">{children}</p>
+  return (
+    <p className="text-sm sm:text-base lg:text-lg text-surface-container-high leading-relaxed max-w-xl sm:min-h-[4.875rem] lg:min-h-[5.5rem]">
+      {children}
+    </p>
+  )
 }
 
 const ctaPrimary =
@@ -349,7 +364,7 @@ function RescueSlide({ active }: { active: boolean }) {
   return (
     <PhotoSlide active={active} img={heroFarmerImg} alt="Hai cô chú nông dân Việt Nam tươi cười với nông sản tươi ngon thu hoạch từ vườn">
       <Pill>Nền tảng nông sản Việt Nam</Pill>
-      <Headline as="h1" line1="Nông sản xấu mã –" line2="Ngon thật, rẻ thật." />
+      <Headline as="h1" line1="Nông sản xấu mã" line2="Ngon thật, rẻ thật." />
       <Lead>
         Cứu rau củ lỡ "mất dáng" khỏi bãi rác, bảo vệ túi tiền của bạn và giúp nông dân Việt Nam bán được trọn vẹn mùa vụ.
         Tươi ngon, an lành và giao thần tốc mỗi ngày.
@@ -380,10 +395,10 @@ function CampaignSlide({ active, campaign: c }: { active: boolean; campaign?: Ca
       imgPosition="object-center"
     >
       <Pill live>Chiến dịch giải cứu · Đang mở</Pill>
-      <Headline line1="Góp một thùng –" line2="Cứu cả mùa vụ." />
+      <Headline line1="Góp một thùng" line2="Cứu cả mùa vụ." />
       <Lead>
-        {c ? `${c.title}. ` : ''}Khi giá rớt hay thương lái bỏ đi, cả vườn có thể phải đổ bỏ. Thùng bạn đặt trước giúp
-        nhà vườn có lý do thu hoạch tiếp, và nếu chiến dịch không thành, tiền cọc luôn trở về với bạn.
+        {c ? `${c.title}. ` : ''}Đặt trước theo thùng giúp nhà vườn yên tâm thu hoạch đúng vụ, hoàn 100% tiền cọc nếu
+        chiến dịch chưa đủ ngưỡng khi chốt.
       </Lead>
       <Ctas
         primary={{ href: c ? `/chien-dich/${c.campaignId}` : '/chien-dich', label: c ? 'Đọc chiến dịch' : 'Xem chiến dịch', icon: BookOpen }}
@@ -408,83 +423,13 @@ function CampaignSlide({ active, campaign: c }: { active: boolean; campaign?: Ca
   )
 }
 
-/* ──────────────── 2b. Banner từng chiến dịch Admin gắn vào trang chủ ──────────────── */
-
-function PickedCampaignSlide({ active, campaign: c }: { active: boolean; campaign: CampaignResponse }) {
-  const b = bannerOf(c)
-  const href = `/chien-dich/${c.campaignId}`
-  // Chiến dịch còn ở bước kêu gọi nhà vườn góp hàng, chưa mở đặt trước
-  const farmCall = c.status === 'DRAFT'
-
-  if (b.mode === 'IMAGE') {
-    // Ảnh banner hoàn chỉnh Admin tải lên: hiện trọn ảnh, nền là chính ảnh đó làm mờ
-    return (
-      <Link to={href} aria-label={`Xem chiến dịch ${c.title}`} className="absolute inset-0 block overflow-hidden bg-on-surface">
-        <img src={b.imageUrl} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-60" />
-        <div className="absolute inset-0 bg-on-surface/40" />
-        <div className="relative z-10 h-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 pt-6 sm:pt-8 pb-24 sm:pb-28 flex items-center justify-center">
-          <img
-            src={b.imageUrl}
-            alt={b.headline}
-            decoding="async"
-            className={`max-w-full max-h-full object-contain rounded-2xl shadow-2xl ${active ? 'capnong-hero-zoom' : ''}`}
-          />
-        </div>
-      </Link>
-    )
-  }
-
-  return (
-    <PhotoSlide active={active} img={c.coverImageUrl || campaignImg} alt={c.title} imgPosition="object-center">
-      <Pill live>{farmCall ? 'Chiến dịch · Đang kêu gọi nhà vườn' : 'Chiến dịch giải cứu · Đang mở'}</Pill>
-      <h2 className="text-3xl sm:text-4xl md:text-5xl text-surface-bright font-extrabold tracking-tight leading-[1.18] line-clamp-3">
-        {b.headline}
-        {b.subline && (
-          <>
-            <br />
-            <span className="text-tertiary-fixed-dim text-2xl sm:text-3xl md:text-4xl">{b.subline}</span>
-          </>
-        )}
-      </h2>
-      {c.description && (
-        <p className="text-sm sm:text-base lg:text-lg text-surface-container-high leading-relaxed max-w-xl line-clamp-3">{c.description}</p>
-      )}
-      <Ctas
-        primary={{ href, label: farmCall ? 'Đọc lời kêu gọi' : b.ctaText ? capitalize(b.ctaText) : 'Đặt trước ngay', icon: BookOpen }}
-        ghost={{ href: '/chien-dich', label: 'Tất cả chiến dịch', icon: CalendarClock }}
-      />
-      <Stats
-        items={
-          farmCall
-            ? [
-                [`${c.approvedFarmCount ?? 0}`, 'Nhà vườn đã góp'],
-                [formatKg(c.targetVolumeKg), 'Mục tiêu'],
-                [timeLeftLabel(c.farmCutoffAt ?? c.cutoffAt).replace('Còn ', ''), 'Đến hạn góp hàng'],
-              ]
-            : [
-                [`${progressOf(c)}%`, `Đã đặt ${formatKg(c.bookedVolumeKg)}`],
-                [`${formatVnd(c.rescuePricePerKg)}`, 'Giá giải cứu / kg'],
-                [timeLeftLabel(c.cutoffAt).replace('Còn ', ''), 'Đến ngày chốt đơn'],
-              ]
-        }
-      />
-    </PhotoSlide>
-  )
-}
-
-/** "ĐẶT TRƯỚC NGAY" -> "Đặt trước ngay" cho nút trên banner lớn */
-const capitalize = (t: string) => {
-  const low = t.toLocaleLowerCase('vi-VN')
-  return low.charAt(0).toLocaleUpperCase('vi-VN') + low.slice(1)
-}
-
 /* ───────────────────────── 3. Combo & Túi mù ───────────────────────── */
 
 function ComboSlide({ active }: { active: boolean }) {
   return (
     <PhotoSlide active={active} img={comboImg} alt="Mâm rau củ tươi được chọn sẵn cho một bữa lẩu" imgPosition="object-center">
       <Pill>Combo &amp; Túi mù</Pill>
-      <Headline line1="Mở túi bất ngờ –" line2="Bữa nào cũng tươi." />
+      <Headline line1="Mở túi bất ngờ" line2="Bữa nào cũng tươi." />
       <Lead>
         Combo rau củ theo bữa và túi mù nông sản giải cứu được nhà vườn chọn sẵn mỗi ngày. Ít phải nghĩ, nhiều món ngon,
         giá mềm hơn mua lẻ.
@@ -510,9 +455,10 @@ function AiSlide({ active }: { active: boolean }) {
   return (
     <PhotoSlide active={active} img={aiImg} alt="Nông dân dùng máy tính bảng kiểm tra rau trong nhà kính thông minh" imgPosition="object-center">
       <Pill>CapNong AI</Pill>
-      <Headline line1="Thực đơn cả tuần –" line2="Từ nông sản đang có." />
+      <Headline line1="Thực đơn cả tuần" line2="Từ nông sản đang có." />
       <Lead>
-        AI gợi ý thực đơn chay hoặc mặn, chia khẩu phần và lên sẵn danh sách đi chợ từ chính hàng giải cứu trên sàn.
+        AI gợi ý thực đơn chay hoặc mặn theo khẩu vị, tự động lọc thành phần dị ứng, chia khẩu phần dinh dưỡng và lên
+        sẵn danh sách đi chợ từ nông sản giải cứu.
       </Lead>
       <Ctas
         primary={{ href: '/ke-hoach-an-uong', label: 'Tạo thực đơn miễn phí', icon: Sparkles }}

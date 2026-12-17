@@ -288,28 +288,32 @@ export default function FarmerStoriesPage({ onInfo }: FarmerStoriesPageProps) {
       />
 
       {/* Modal: Create Shop Blog */}
-      <BlogCreateModal
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        onSuccess={(msg) => {
-          if (onInfo) onInfo(msg)
-          else globalShowAlert(msg, 'Thành công', 'success')
-        }}
-      />
+      {isCreateModalOpen && (
+        <BlogCreateModal
+          isOpen={isCreateModalOpen}
+          onClose={() => setIsCreateModalOpen(false)}
+          onSuccess={(msg) => {
+            if (onInfo) onInfo(msg)
+            else globalShowAlert(msg, 'Thành công', 'success')
+          }}
+        />
+      )}
 
       {/* Modal: Edit Blog from 3-dots */}
-      <BlogEditorModal
-        isOpen={isEditorModalOpen}
-        onClose={() => {
-          setIsEditorModalOpen(false)
-          setEditingBlogData(null)
-        }}
-        editingBlog={editingBlogData}
-        onSuccess={(msg) => {
-          if (onInfo) onInfo(msg)
-          else globalShowAlert(msg, 'Thành công', 'success')
-        }}
-      />
+      {isEditorModalOpen && (
+        <BlogEditorModal
+          isOpen={isEditorModalOpen}
+          onClose={() => {
+            setIsEditorModalOpen(false)
+            setEditingBlogData(null)
+          }}
+          editingBlog={editingBlogData}
+          onSuccess={(msg) => {
+            if (onInfo) onInfo(msg)
+            else globalShowAlert(msg, 'Thành công', 'success')
+          }}
+        />
+      )}
     </div>
   )
 }

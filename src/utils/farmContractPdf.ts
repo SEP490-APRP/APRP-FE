@@ -340,7 +340,12 @@ function buildContractDefinition(r: FarmRegistrationResponse): object {
             color: '#4c5746',
             margin: [0, 4, 0, 0],
           },
-          { text: r.reviewNote ? `Ghi chú: ${r.reviewNote}` : '', fontSize: 8, color: '#5d6657', margin: [0, 4, 0, 0] },
+          {
+            text: r.reviewNote && !/^Tự động duyệt theo đề xuất/i.test(r.reviewNote) ? `Ghi chú: ${r.reviewNote}` : '',
+            fontSize: 8,
+            color: '#5d6657',
+            margin: [0, 4, 0, 0],
+          },
         ],
       },
       {
