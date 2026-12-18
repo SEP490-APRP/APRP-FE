@@ -152,7 +152,7 @@ const AdminDashboard: React.FC = () => {
   }
 
   return (
-    <div className="flex flex-col gap-6 p-6 sm:p-8 animate-in fade-in duration-300">
+    <div className="flex flex-col gap-6 p-6 pb-24 sm:p-8 sm:pb-24 animate-in fade-in duration-300">
       {/* Top Header & Quick Export Toolbar */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 pb-2 border-b border-gray-100">
         <div>
@@ -525,16 +525,21 @@ const AdminDashboard: React.FC = () => {
         <div className="flex flex-col gap-6">
           {/* Giám sát shop tín nhiệm thấp - Làm gọn Empty State */}
           <div className="bg-white rounded-3xl border border-gray-100 shadow-xs p-6">
-            <div className="flex items-center gap-2.5 pb-3 border-b border-gray-100 mb-4">
-              <div className="size-8 rounded-xl bg-red-50 text-red-500 flex items-center justify-center">
-                <ShieldCheck className="size-4" />
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-gray-100 mb-4">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="size-8 shrink-0 rounded-xl bg-red-50 text-red-500 flex items-center justify-center">
+                  <ShieldCheck className="size-4" />
+                </div>
+                <div className="min-w-0">
+                  <h4 className="font-bold text-gray-800 uppercase tracking-tight text-[13px] leading-snug">
+                    Giám sát Cửa hàng
+                  </h4>
+                  <p className="text-[11px] text-gray-400">Kiểm soát rủi ro vi phạm và hủy đơn</p>
+                </div>
               </div>
-              <div>
-                <h4 className="font-bold text-gray-800 uppercase tracking-tight text-sm">
-                  Giám sát Cửa hàng (Tín nhiệm thấp)
-                </h4>
-                <p className="text-[11px] text-gray-400">Kiểm soát rủi ro vi phạm và hủy đơn</p>
-              </div>
+              <span className="shrink-0 whitespace-nowrap rounded-lg bg-red-50 border border-red-100 px-2.5 py-1 text-[11px] font-bold text-red-600">
+                Tín nhiệm thấp
+              </span>
             </div>
 
             {shopOwners.filter((s) => s.status === 'INACTIVE').length === 0 ? (
@@ -543,7 +548,7 @@ const AdminDashboard: React.FC = () => {
                   <ShieldCheck className="size-6" />
                 </div>
                 <p className="text-sm font-bold text-gray-700">Hệ thống vận hành an toàn</p>
-                <p className="text-xs text-gray-400">
+                <p className="text-xs text-gray-400 text-balance leading-relaxed">
                   Tất cả các cửa hàng đều đạt chuẩn và duy trì uy tín tốt, không có trường hợp nào bị tạm khóa.
                 </p>
               </div>
@@ -576,36 +581,38 @@ const AdminDashboard: React.FC = () => {
 
           {/* Thay thế khối TỔNG QUAN HỆ THỐNG bị trùng lặp bằng: Biểu đồ doanh thu tuần & Thống kê giao dịch */}
           <div className="bg-white rounded-3xl border border-gray-100 shadow-xs p-6 flex flex-col gap-4">
-            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-              <div className="flex items-center gap-2.5">
-                <div className="size-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-gray-100">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="size-8 shrink-0 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
                   <TrendingUp className="size-4" />
                 </div>
-                <div>
-                  <h4 className="font-bold text-gray-800 uppercase tracking-tight text-sm">
+                <div className="min-w-0">
+                  <h4 className="font-bold text-gray-800 uppercase tracking-tight text-[13px] leading-snug">
                     Hiệu suất đơn hàng 7 ngày
                   </h4>
-                  <p className="text-[11px] text-gray-400">Doanh thu và tần suất đặt hàng tuần qua</p>
+                  <p className="text-[11px] text-gray-400 leading-snug">
+                    Doanh thu và tần suất đặt hàng tuần qua
+                  </p>
                 </div>
               </div>
-              <span className="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-100">
+              <span className="shrink-0 whitespace-nowrap text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-100">
                 Tỷ lệ hoàn tất: {weeklyStats.completionRate}%
               </span>
             </div>
 
             {/* Doanh thu tuần tóm tắt */}
-            <div className="p-3.5 bg-gradient-to-r from-emerald-50/80 to-teal-50/40 rounded-2xl border border-emerald-100 flex items-center justify-between">
-              <div>
+            <div className="p-3.5 bg-gradient-to-r from-emerald-50/80 to-teal-50/40 rounded-2xl border border-emerald-100 flex items-center justify-between gap-3">
+              <div className="min-w-0">
                 <p className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider">
                   Tổng giá trị giao dịch 7 ngày
                 </p>
-                <p className="text-lg font-black text-emerald-700 mt-0.5">
+                <p className="text-lg font-black text-emerald-700 mt-0.5 tabular-nums">
                   {weeklyStats.totalWeeklyRevenue.toLocaleString('vi-VN')}đ
                 </p>
               </div>
-              <div className="text-right">
-                <p className="text-[10px] text-gray-400 font-semibold">Tổng đơn</p>
-                <p className="text-base font-black text-gray-800">{orders.length}</p>
+              <div className="text-right shrink-0">
+                <p className="text-[10px] text-gray-400 font-semibold whitespace-nowrap">Tổng đơn</p>
+                <p className="text-base font-black text-gray-800 tabular-nums">{orders.length}</p>
               </div>
             </div>
 
@@ -614,7 +621,7 @@ const AdminDashboard: React.FC = () => {
               <p className="text-[10px] font-black text-gray-400 uppercase tracking-wider">
                 Phân bổ lượng đơn theo ngày
               </p>
-              <div className="flex items-end justify-between gap-2 h-28 pt-4 pb-2 px-1 border-b border-gray-100">
+              <div className="flex items-end justify-between gap-1 h-28 pt-4 pb-2 px-1 border-b border-gray-100">
                 {weeklyStats.days.map((d, idx) => {
                   const heightPercent = Math.max((d.count / weeklyStats.maxCount) * 100, 10)
                   const isToday = idx === weeklyStats.days.length - 1
@@ -622,25 +629,29 @@ const AdminDashboard: React.FC = () => {
                   return (
                     <div
                       key={d.dateStr}
-                      className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group relative"
+                      className="flex-1 min-w-0 flex flex-col items-center gap-1.5 h-full justify-end group relative"
                     >
                       {/* Tooltip khi hover */}
                       <div className="absolute -top-7 opacity-0 group-hover:opacity-100 transition-opacity bg-gray-900 text-white text-[10px] px-2 py-0.5 rounded shadow pointer-events-none whitespace-nowrap z-10 font-bold">
                         {d.count} đơn ({d.revenue.toLocaleString('vi-VN')}đ)
                       </div>
 
-                      <div
-                        style={{ height: `${heightPercent}%` }}
-                        className={`w-full max-w-[24px] rounded-t-lg transition-all group-hover:opacity-90 ${
-                          isToday
-                            ? 'bg-primary shadow-xs'
-                            : d.count > 0
-                              ? 'bg-primary/50'
-                              : 'bg-gray-200/70'
-                        }`}
-                      />
+                      <div className="flex-1 w-full flex items-end justify-center min-h-0">
+                        <div
+                          style={{ height: `${heightPercent}%` }}
+                          className={`w-full max-w-[24px] rounded-t-lg transition-all group-hover:opacity-90 ${
+                            isToday
+                              ? 'bg-primary shadow-xs'
+                              : d.count > 0
+                                ? 'bg-primary/50'
+                                : 'bg-gray-200/70'
+                          }`}
+                        />
+                      </div>
                       <span
-                        className={`text-[10px] font-bold ${isToday ? 'text-primary font-black' : 'text-gray-400'}`}
+                        className={`h-4 flex items-center justify-center whitespace-nowrap leading-none text-[10px] font-bold ${
+                          isToday ? 'text-primary font-black' : 'text-gray-400'
+                        }`}
                       >
                         {d.label}
                       </span>
@@ -652,21 +663,21 @@ const AdminDashboard: React.FC = () => {
 
             {/* Nông sản cần duyệt nhanh */}
             <div className="pt-2 border-t border-gray-100">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <PackageCheck className="size-4 text-emerald-600" />
-                  <span className="text-xs font-bold text-gray-700">Duyệt nông sản mới:</span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <PackageCheck className="size-4 shrink-0 text-emerald-600" />
+                  <span className="text-xs font-bold text-gray-700 whitespace-nowrap">Duyệt nông sản mới:</span>
                 </div>
                 {pendingProducts.length > 0 ? (
                   <Link
                     to="/admin/products"
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 text-xs font-bold hover:bg-amber-100 transition-colors"
+                    className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 text-xs font-bold hover:bg-amber-100 transition-colors"
                   >
                     <span>{pendingProducts.length} chờ duyệt</span>
                     <ArrowRight className="size-3" />
                   </Link>
                 ) : (
-                  <span className="text-xs font-semibold text-emerald-600 flex items-center gap-1">
+                  <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-emerald-600 flex items-center gap-1">
                     <CheckCircle2 className="size-3.5" /> Đã duyệt hết
                   </span>
                 )}

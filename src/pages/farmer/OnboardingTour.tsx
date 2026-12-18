@@ -170,9 +170,9 @@ const TOUR_STEPS: SidebarStep[] = [
         extraPad: 4,
       },
       {
-        label: '⚖️ Quy tắc góp lô & Chi trả 70/30',
+        label: '⚖️ Quy tắc góp lô, Ký cam kết & Chi trả 70/30',
         description:
-          'Khi góp lô, chọn đúng mức bảo quản (2–3, 3–4 hoặc 5–6 ngày tính từ ngày chốt) và số lượng cam kết. Sau khi cân nhận và hoàn tất chiến dịch, nhà vườn thực nhận 70% tiền hàng (phí dịch vụ chiến dịch 30%).',
+          'Khi góp lô, chọn đúng mức bảo quản (2–3, 3–4 hoặc 5–6 ngày tính từ ngày chốt), sản lượng cam kết và ký biên bản hợp đồng điện tử. Sau khi cân nhận và hoàn tất chiến dịch, nhà vườn thực nhận 70% tiền hàng về ví (phí dịch vụ chiến dịch 30%).',
         targetId: 'tour-campaigns-content',
         firstChildOnly: true,
       },
@@ -195,7 +195,7 @@ const TOUR_STEPS: SidebarStep[] = [
       {
         label: '⚖️ 3 hướng xử lý trả hàng/hoàn tiền',
         description:
-          'Mở chi tiết để xem ảnh/video khui hàng của khách, sau đó chọn: (1) Đồng ý nhận hàng hoàn & trả phí ship hoàn qua Ví/COD để gọi Shipper, (2) Hoàn tiền không cần trả hàng, hoặc (3) Từ chối để chuyển Admin hòa giải.',
+          'Mở chi tiết để xem ảnh/video khui hàng của khách, sau đó chọn: (1) Đồng ý nhận hàng hoàn & trả phí ship hoàn qua Ví/COD để gọi Shipper (nếu ví thiếu tiền, hãy nạp thêm qua PayOS ở mục Ví tiền), (2) Hoàn tiền không cần trả hàng, hoặc (3) Từ chối để chuyển Admin hòa giải.',
         targetId: 'tour-disputes-list',
         firstChildOnly: true,
       },
@@ -330,14 +330,21 @@ const TOUR_STEPS: SidebarStep[] = [
     routePath: 'wallet',
     title: '💰 Ví tiền',
     description:
-      'Theo dõi số dư khả dụng, tiền tạm giữ, doanh thu quyết toán thực nhận và tạo lệnh rút tiền về ngân hàng.',
+      'Theo dõi số dư khả dụng, tiền tạm giữ, nạp tiền qua PayOS và tạo lệnh rút tiền về ngân hàng.',
     details: [
       {
         label: '💳 3 thẻ tổng quan ví & Phí sàn 10%',
         description:
-          'Gồm: (1) Số dư ví khả dụng (kèm tiền Đang tạm giữ chờ khách xác nhận nhận hàng & Đã rút thành công), (2) Tổng doanh thu đã quyết toán thực nhận sau khấu trừ 10% phí vận hành sàn, và (3) Tài khoản ngân hàng nhận tiền.',
+          'Gồm: (1) Số dư khả dụng (kèm Đang tạm giữ, Đang chờ rút & Đã rút ngân hàng), (2) Tổng doanh thu đã quyết toán sau khấu trừ 10% phí sàn, và (3) Tài khoản ngân hàng nhận tiền (bấm "+ Thêm TK" để liên kết nhiều tài khoản).',
         targetId: 'tour-wallet-cards',
         extraPad: 6,
+      },
+      {
+        label: '➕ Nạp Tiền Vào Ví (PayOS)',
+        description:
+          'Bấm "Nạp Tiền Vào Ví" để nạp tiền qua QR/chuyển khoản PayOS khi cần trả cước ship hoàn hàng hoặc bù số dư âm. Tiền nạp vào số dư khả dụng ngay và không tính vào doanh thu bán hàng.',
+        targetId: 'tour-wallet-topup-btn',
+        extraPad: 4,
       },
       {
         label: '🏦 Rút Tiền Về Ngân Hàng',
@@ -347,9 +354,9 @@ const TOUR_STEPS: SidebarStep[] = [
         extraPad: 4,
       },
       {
-        label: '📜 Sổ giao dịch & Lệnh rút tiền',
+        label: '📜 Biến động, Lịch sử nạp & Lệnh rút',
         description:
-          'Cột trái ghi nhận chi tiết từng khoản cộng/trừ của ví; cột phải hiển thị 5 lệnh rút tiền gần nhất cùng trạng thái xử lý từ Admin.',
+          'Cột trái có 2 tab "Biến động số dư" và "Lịch sử nạp tiền" (hỗ trợ kiểm tra lại lệnh PayOS đang chờ); cột phải hiển thị 5 lệnh rút tiền gần nhất cùng trạng thái xử lý.',
         targetId: 'tour-wallet-history',
       },
     ],

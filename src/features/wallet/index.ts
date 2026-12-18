@@ -33,4 +33,5 @@ export {
 export { PaginationBar } from './components/PaginationBar'
 export { WithdrawDialog } from './components/WithdrawDialog'
 export { MyWithdrawalList } from './components/MyWithdrawalList'
+export { MyTopupList } from './components/MyTopupList'
 export { TopupDialog } from './components/TopupDialog'
