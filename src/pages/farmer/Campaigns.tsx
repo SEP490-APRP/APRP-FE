@@ -196,9 +196,9 @@ export default function Campaigns({ onInfo, initialView }: { onInfo?: (msg: stri
       <div id="tour-campaigns-tabs" role="tablist" aria-label="Chiến dịch giải cứu" className="grid gap-3 sm:grid-cols-3">
         {(
           [
-            { id: 'calls', icon: Megaphone, title: 'Đang kêu gọi', desc: 'Chiến dịch CapNong đang cần hàng, đăng ký góp lô', n: calls.data?.length ?? 0, alert: 0 },
-            { id: 'mine', icon: ClipboardList, title: 'Đăng ký của tôi', desc: 'Lô hàng bạn đã góp: duyệt, cân hàng, chi trả', n: mine.data?.length ?? 0, alert: 0 },
-            { id: 'propose', icon: Lightbulb, title: 'Đề xuất chiến dịch', desc: 'Tự đề xuất mở chiến dịch, rủ shop lân cận', n: null, alert: pendingInvites.length },
+            { id: 'calls', icon: Megaphone, title: 'Đang kêu gọi', desc: 'Đợt thu mua cần hàng, đăng ký góp lô', n: calls.data?.length ?? 0, alert: 0 },
+            { id: 'mine', icon: ClipboardList, title: 'Đăng ký của tôi', desc: 'Theo dõi lô góp: duyệt, cân, chi trả', n: mine.data?.length ?? 0, alert: 0 },
+            { id: 'propose', icon: Lightbulb, title: 'Đề xuất chiến dịch', desc: 'Tự đề xuất chiến dịch, rủ vườn lân cận', n: null, alert: pendingInvites.length },
           ] as const
         ).map(({ id, icon: Icon, title, desc, n, alert }) => {
           const on = view === id

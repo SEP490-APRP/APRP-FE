@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { campaignService } from '@/services'
 import {
@@ -18,10 +19,14 @@ import {
   Loader2,
 } from 'lucide-react'
 import {
+  MyTopupList,
   MyWithdrawalList,
+  TopupDialog,
   useAddBankAccount,
+  useConfirmTopup,
   useDeleteBankAccount,
   useMyBankAccounts,
+  useMyTopups,
   useMyWallet,
   useMyWalletTransactions,
   useMyWithdrawals,
@@ -31,6 +36,7 @@ import {
 import { ShopPageHeader, useShopProfile } from '@/features/shop'
 import { CustomSelect } from '@/components/common/CustomSelect'
 import { VN_BANKS, formatVnd } from '@/services/wallet.service'
+import { getErrorMessage } from '@/utils/errors'
 
 interface WalletProps {
   onOpenWithdraw: () => void
@@ -46,8 +52,15 @@ function maskBankNumber(raw?: string | null): string {
   return `•••• ${clean.slice(-4)}`
 }
 
-export default function Wallet({ onOpenWithdraw }: WalletProps) {
+export default function Wallet({ onOpenWithdraw, onInfo }: WalletProps) {
+  const [searchParams, setSearchParams] = useSearchParams()
   const [page, setPage] = useState(0)
+  const [historyTab, setHistoryTab] = useState<'tx' | 'topups'>(() =>
+    searchParams.get('subtab') === 'topups' ? 'topups' : 'tx',
+  )
+  const [topupOpen, setTopupOpen] = useState(false)
+  const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null)
+  const handledOrderCode = useRef<string | null>(null)
   const [addingBank, setAddingBank] = useState(false)
   const [newBankName, setNewBankName] = useState('')
   const [newBankNumber, setNewBankNumber] = useState('')
@@ -57,15 +70,51 @@ export default function Wallet({ onOpenWithdraw }: WalletProps) {
 
   const walletQuery = useMyWallet()
   const txQuery = useMyWalletTransactions(page, PAGE_SIZE)
+  const topupsQuery = useMyTopups()
   const withdrawalsQuery = useMyWithdrawals()
   const bankAccountsQuery = useMyBankAccounts()
+  const confirmTopup = useConfirmTopup()
   const addBankMutation = useAddBankAccount()
   const setDefaultBankMutation = useSetDefaultBankAccount()
   const deleteBankMutation = useDeleteBankAccount()
   const { data: profile } = useShopProfile()
 
+  useEffect(() => {
+    const orderCode = searchParams.get('orderCode')
+    if (!orderCode || handledOrderCode.current === orderCode) return
+    handledOrderCode.current = orderCode
+    const clear = () => {
+      const next = new URLSearchParams(searchParams)
+      ;['orderCode', 'code', 'id', 'cancel', 'status'].forEach((k) => next.delete(k))
+      setSearchParams(next, { replace: true })
+    }
+    confirmTopup.mutate(orderCode, {
+      onSuccess: (t) => {
+        if (t.status === 'PAID') {
+          const msg = `Đã nạp thành công ${formatVnd(t.amount)} vào ví nhà vườn.`
+          setNotice({ text: msg })
+          onInfo?.(msg)
+        } else if (t.status === 'CANCELLED') {
+          setNotice({ text: 'Lệnh nạp tiền qua PayOS đã bị huỷ, số dư ví không thay đổi.', error: true })
+        } else {
+          setNotice({ text: 'Đang chờ PayOS xác nhận thanh toán. Bấm Tải lại sau ít phút.' })
+        }
+      },
+      onError: (err) => {
+        setNotice({
+          text: getErrorMessage(err, 'Không kiểm tra được lệnh nạp tiền. Vui lòng thử lại.'),
+          error: true,
+        })
+      },
+      onSettled: clear,
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams])
+
   const wallet = walletQuery.data
   const availableBalance = Number(wallet?.availableBalance ?? wallet?.balance ?? 0)
+  const isNegativeBalance = availableBalance < 0
+  const pendingTopupCount = (topupsQuery.data ?? []).filter((t) => t.status === 'PENDING').length
   const pendingWithdrawTotal = (withdrawalsQuery.data ?? [])
     .filter((item) => item.status === 'PENDING')
     .reduce((sum, item) => sum + Number(item.amount || 0), 0)
@@ -91,6 +140,7 @@ export default function Wallet({ onOpenWithdraw }: WalletProps) {
   const refresh = () => {
     void walletQuery.refetch()
     void txQuery.refetch()
+    void topupsQuery.refetch()
     void withdrawalsQuery.refetch()
     void bankAccountsQuery.refetch()
   }
@@ -148,7 +198,7 @@ export default function Wallet({ onOpenWithdraw }: WalletProps) {
       {/* Header */}
       <ShopPageHeader
         title="Ví Tiền & Quyết Toán Nhà Vườn"
-        subtitle="Doanh thu bán nông sản được tự động quyết toán về ví sau khi hoàn tất đơn hàng, hỗ trợ rút tiền nhanh về mọi ngân hàng"
+        subtitle="Doanh thu tự động về ví khi hoàn tất đơn · Hỗ trợ rút ngân hàng và nạp ví PayOS"
         actions={
           <>
             <button
@@ -158,6 +208,15 @@ export default function Wallet({ onOpenWithdraw }: WalletProps) {
               title="Tải lại dữ liệu ví"
             >
               <RefreshCw size={15} className={walletQuery.isFetching ? 'animate-spin' : ''} />
+            </button>
+            <button
+              id="tour-wallet-topup-btn"
+              type="button"
+              onClick={() => setTopupOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#2b5619] bg-white hover:bg-[#f4f7f1] text-[#2b5619] font-bold text-xs shadow-2xs cursor-pointer transition-all"
+            >
+              <Plus size={15} />
+              <span>Nạp Tiền Vào Ví</span>
             </button>
             <button
               id="tour-wallet-withdraw-btn"
@@ -172,6 +231,49 @@ export default function Wallet({ onOpenWithdraw }: WalletProps) {
         }
       />
 
+      {notice && (
+        <div
+          className={`rounded-2xl p-4 text-xs font-bold flex items-center justify-between gap-3 ${
+            notice.error ? 'bg-[#fdeeed] text-[#c5221f] border border-[#fac8c6]' : 'bg-[#eaf5e1] text-[#2b5619] border border-[#cbe5bd]'
+          }`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            {notice.error ? <AlertCircle size={16} className="shrink-0" /> : <CheckCircle2 size={16} className="shrink-0" />}
+            <span>{notice.text}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            aria-label="Đóng thông báo"
+            className="p-1 rounded-lg hover:bg-black/5 cursor-pointer shrink-0"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      {isNegativeBalance && (
+        <div className="rounded-2xl bg-[#fdeeed] border border-[#fac8c6] p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-xs text-[#c5221f]">
+            <AlertCircle size={18} className="shrink-0" />
+            <div>
+              <span className="font-black">Ví nhà vườn đang âm {formatVnd(Math.abs(availableBalance))}.</span>{' '}
+              <span className="font-medium">
+                (Thường do khấu trừ hoàn hàng sau quyết toán.) Bạn có thể nạp bù qua PayOS để thanh toán cước hoàn hàng.
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setTopupOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#c5221f] hover:bg-[#a31b18] text-white text-xs font-bold cursor-pointer shrink-0"
+          >
+            <Plus size={14} />
+            <span>Nạp bù ngay</span>
+          </button>
+        </div>
+      )}
+
       {walletQuery.error && (
         <div className="rounded-2xl bg-[#fdeeed] text-[#c5221f] text-xs font-bold p-4 flex items-center gap-2">
           <AlertCircle size={16} className="shrink-0" />
@@ -182,11 +284,18 @@ export default function Wallet({ onOpenWithdraw }: WalletProps) {
       {/* Wallet Summary 3 Cards */}
       <div id="tour-wallet-cards" className="grid grid-cols-1 md:grid-cols-3 gap-5">
         {/* Card 1: Số dư khả dụng */}
-        <div className="bg-gradient-to-br from-[#234b12] via-[#2d5f17] to-[#15310b] text-white rounded-3xl p-6 shadow-md border border-white/10 flex flex-col justify-between space-y-4">
+        <div
+          className={`text-white rounded-3xl p-6 shadow-md border border-white/10 flex flex-col justify-between space-y-4 ${
+            isNegativeBalance
+              ? 'bg-gradient-to-br from-[#9e1c19] via-[#b7221f] to-[#731210]'
+              : 'bg-gradient-to-br from-[#234b12] via-[#2d5f17] to-[#15310b]'
+          }`}
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold tracking-wider uppercase text-emerald-100/90">SỐ DƯ VÍ KHẢ DỤNG</span>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/15 backdrop-blur-md text-emerald-200 border border-white/10">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> Sẵn sàng rút
+              <span className={`w-1.5 h-1.5 rounded-full ${isNegativeBalance ? 'bg-amber-300' : 'bg-emerald-400 animate-pulse'}`} />{' '}
+              {isNegativeBalance ? 'Đang âm ví' : 'Sẵn sàng rút'}
             </span>
           </div>
 
@@ -393,42 +502,74 @@ export default function Wallet({ onOpenWithdraw }: WalletProps) {
 
       {/* Main Content Grid: Transactions (8 cols) & Withdrawals + Policy (4 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column: Transaction Ledger */}
+        {/* Left Column: Transaction Ledger & Topup History Tabs */}
         <div
           id="tour-wallet-history"
           className="lg:col-span-7 xl:col-span-8 bg-white rounded-3xl p-6 border border-[#e8ece3] shadow-sm space-y-4"
         >
-          <WalletTransactionList
-            items={txPage?.content ?? []}
-            withdrawals={withdrawalsQuery.data}
-            isLoading={txQuery.isLoading}
-            mainBalance={wallet?.balance ?? 0}
-            frozenBalance={wallet?.frozenBalance ?? 0}
-            showHoldTab={true}
-          />
+          <div className="inline-flex rounded-xl border border-[#e3e8dd] bg-[#f4f7f1] p-1">
+            <button
+              type="button"
+              onClick={() => setHistoryTab('tx')}
+              className={`rounded-lg px-4 py-1.5 text-xs font-bold transition cursor-pointer ${
+                historyTab === 'tx' ? 'bg-white text-[#2b5619] shadow-2xs' : 'text-[#5e6957] hover:text-[#1c2216]'
+              }`}
+            >
+              Biến động số dư
+            </button>
+            <button
+              type="button"
+              onClick={() => setHistoryTab('topups')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-bold transition cursor-pointer ${
+                historyTab === 'topups' ? 'bg-white text-[#2b5619] shadow-2xs' : 'text-[#5e6957] hover:text-[#1c2216]'
+              }`}
+            >
+              <span>Lịch sử nạp tiền</span>
+              {pendingTopupCount > 0 && (
+                <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-black text-amber-800">
+                  {pendingTopupCount}
+                </span>
+              )}
+            </button>
+          </div>
 
-          {txPage && txPage.totalPages > 1 && (
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#f1f4ed]">
-              <button
-                type="button"
-                disabled={page === 0}
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold border border-[#e8ece3] text-[#2b5619] hover:bg-[#f3f6ef] disabled:opacity-40 cursor-pointer transition-colors"
-              >
-                <ChevronLeft size={14} /> Trước
-              </button>
-              <span className="text-xs text-[#6e7767] font-medium px-2">
-                Trang {page + 1} / {txPage.totalPages}
-              </span>
-              <button
-                type="button"
-                disabled={page + 1 >= txPage.totalPages}
-                onClick={() => setPage((p) => p + 1)}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold border border-[#e8ece3] text-[#2b5619] hover:bg-[#f3f6ef] disabled:opacity-40 cursor-pointer transition-colors"
-              >
-                Sau <ChevronRight size={14} />
-              </button>
-            </div>
+          {historyTab === 'tx' ? (
+            <>
+              <WalletTransactionList
+                items={txPage?.content ?? []}
+                withdrawals={withdrawalsQuery.data}
+                isLoading={txQuery.isLoading}
+                mainBalance={wallet?.balance ?? 0}
+                frozenBalance={wallet?.frozenBalance ?? 0}
+                showHoldTab={true}
+              />
+
+              {txPage && txPage.totalPages > 1 && (
+                <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#f1f4ed]">
+                  <button
+                    type="button"
+                    disabled={page === 0}
+                    onClick={() => setPage((p) => Math.max(0, p - 1))}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold border border-[#e8ece3] text-[#2b5619] hover:bg-[#f3f6ef] disabled:opacity-40 cursor-pointer transition-colors"
+                  >
+                    <ChevronLeft size={14} /> Trước
+                  </button>
+                  <span className="text-xs text-[#6e7767] font-medium px-2">
+                    Trang {page + 1} / {txPage.totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={page + 1 >= txPage.totalPages}
+                    onClick={() => setPage((p) => p + 1)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold border border-[#e8ece3] text-[#2b5619] hover:bg-[#f3f6ef] disabled:opacity-40 cursor-pointer transition-colors"
+                  >
+                    Sau <ChevronRight size={14} />
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <MyTopupList onStatusMessage={(text, error) => setNotice({ text, error })} />
           )}
         </div>
 
@@ -449,6 +590,14 @@ export default function Wallet({ onOpenWithdraw }: WalletProps) {
           </div>
         </div>
       </div>
+
+      <TopupDialog
+        open={topupOpen}
+        onClose={() => setTopupOpen(false)}
+        returnPath="/shop?tab=wallet"
+        suggestedAmount={isNegativeBalance ? Math.abs(availableBalance) : undefined}
+        description="Thanh toán qua PayOS (QR / chuyển khoản). Tiền vào số dư khả dụng ngay và không tính vào doanh thu."
+      />
     </div>
   )
 }
