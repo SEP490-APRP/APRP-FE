@@ -35,6 +35,7 @@ import { failReasonLabel } from '@/features/shipper'
 import { ShopPageHeader } from '@/features/shop'
 import { getOrderStatusConfig } from '@/features/shop/utils/orderStatus'
 import { exportService } from '@/services/export.service'
+import { getOrderById } from '@/services/order.service'
 import { CustomSelect } from '@/components/common/CustomSelect'
 
 const CANCEL_REASON_OPTIONS = [
@@ -73,8 +74,9 @@ const ORDER_TABS: { label: string; statuses: OrderStatus[]; badgeColor: string }
 ]
 
 export default function Orders({ onOpenOrderPrep, onInfo }: OrdersProps) {
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const urlSearch = searchParams.get('search') || ''
+  const urlOrderId = searchParams.get('orderId') || ''
   const [activeTabIdx, setActiveTabIdx] = useState(0)
   const [page, setPage] = useState(0)
   const [search, setSearch] = useState(urlSearch)
@@ -89,6 +91,51 @@ export default function Orders({ onOpenOrderPrep, onInfo }: OrdersProps) {
 
   // Modal xem chi tiết đơn hàng
   const [selectedOrder, setSelectedOrder] = useState<OrderResponse | null>(null)
+
+  const closeOrderDetailModal = () => {
+    setSelectedOrder(null)
+    if (searchParams.has('orderId')) {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          next.delete('orderId')
+          return next
+        },
+        { replace: true },
+      )
+    }
+  }
+
+  // Tự động tải và mở modal chi tiết khi điều hướng từ Thông báo (?tab=orders&orderId=...)
+  useEffect(() => {
+    const parsedId = Number(urlOrderId)
+    if (!urlOrderId || !Number.isFinite(parsedId) || parsedId <= 0) return
+
+    let cancelled = false
+    getOrderById(parsedId)
+      .then((order) => {
+        if (!cancelled && order) {
+          setSelectedOrder(order)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          onInfo?.(`Không thể tải chi tiết đơn hàng #${urlOrderId}.`)
+          setSearchParams(
+            (prev) => {
+              const next = new URLSearchParams(prev)
+              next.delete('orderId')
+              return next
+            },
+            { replace: true },
+          )
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [urlOrderId, setSearchParams, onInfo])
 
   // Modal theo dõi Shipper Google Maps
   const [trackingModalOrder, setTrackingModalOrder] = useState<OrderResponse | null>(null)
@@ -922,7 +969,7 @@ export default function Orders({ onOpenOrderPrep, onInfo }: OrdersProps) {
                 <button
                   type="button"
                   aria-label="Đóng"
-                  onClick={() => setSelectedOrder(null)}
+                  onClick={closeOrderDetailModal}
                   className="size-7 rounded-lg bg-[#f4f7f1] hover:bg-[#eaf0e6] flex items-center justify-center text-[#555d4e] cursor-pointer"
                 >
                   ✕
@@ -1114,7 +1161,7 @@ export default function Orders({ onOpenOrderPrep, onInfo }: OrdersProps) {
             <div className="pt-2 text-right">
               <button
                 type="button"
-                onClick={() => setSelectedOrder(null)}
+                onClick={closeOrderDetailModal}
                 className="px-5 py-2 rounded-lg bg-[#326318] text-white text-xs font-bold hover:bg-[#254b12] transition-colors cursor-pointer"
               >
                 Đóng

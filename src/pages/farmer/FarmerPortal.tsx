@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   LayoutDashboard,
@@ -131,16 +131,24 @@ export default function FarmerPortal({
   const normalizedTabParam = tabParam === 'revenue_report' ? 'revenue-report' : tabParam
   const initialTab = normalizedTabParam && validTabs.includes(normalizedTabParam) ? normalizedTabParam : 'overview'
   const [currentTab, setCurrentTab] = useState<string>(initialTab)
+  const prevUrlTabRef = useRef<string>(initialTab)
 
   useEffect(() => {
     const rawTab = searchParams.get('tab')
     const tab = rawTab === 'revenue_report' ? 'revenue-report' : rawTab
+    const action = searchParams.get('action')
+    const urlOrderId = searchParams.get('orderId')
+
     if (tab && validTabs.includes(tab)) {
+      if (tab !== prevUrlTabRef.current) {
+        prevUrlTabRef.current = tab
+        if (action !== 'prep') {
+          setSelectedOrderIdForPrep(null)
+        }
+      }
       setCurrentTab(tab)
-      setSelectedOrderIdForPrep(null)
     }
 
-    const action = searchParams.get('action')
     if (action === 'add' || action === 'dang-ban') {
       setShowAddProductModal(true)
     } else if (action === 'blindbox' || action === 'tui-mu') {
@@ -149,6 +157,11 @@ export default function FarmerPortal({
       setShowComboBuilder(true)
     } else if (action === 'withdraw' || action === 'rut-tien') {
       setShowWithdrawModal(true)
+    } else if (action === 'prep' && urlOrderId) {
+      setSelectedOrderIdForPrep(urlOrderId)
+    } else if (tab === 'orders' && urlOrderId) {
+      // Điều hướng tới chi tiết đơn hàng thì thoát chế độ đóng gói nếu đang mở
+      setSelectedOrderIdForPrep(null)
     }
 
     if (action) {
@@ -156,6 +169,9 @@ export default function FarmerPortal({
         (prev) => {
           const next = new URLSearchParams(prev)
           next.delete('action')
+          if (action === 'prep') {
+            next.delete('orderId')
+          }
           return next
         },
         { replace: true },
@@ -237,6 +253,7 @@ export default function FarmerPortal({
   }, [searchParams])
 
   const handleTabChange = (tabId: string) => {
+    prevUrlTabRef.current = tabId
     setCurrentTab(tabId)
     setSelectedOrderIdForPrep(null)
     setSearchParams(
@@ -245,6 +262,63 @@ export default function FarmerPortal({
         next.set('tab', tabId)
         next.delete('search')
         next.delete('action')
+        next.delete('orderId')
+        next.delete('returnId')
+        return next
+      },
+      { replace: true },
+    )
+  }
+
+  const handleOpenOrderPrepFromNoti = (orderId: string) => {
+    prevUrlTabRef.current = 'orders'
+    setCurrentTab('orders')
+    setSelectedOrderIdForPrep(orderId)
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.set('tab', 'orders')
+        next.delete('search')
+        next.delete('action')
+        next.delete('orderId')
+        next.delete('returnId')
+        return next
+      },
+      { replace: true },
+    )
+  }
+
+  const handleOpenOrderDetailFromNoti = (orderId: string) => {
+    prevUrlTabRef.current = 'orders'
+    setCurrentTab('orders')
+    setSelectedOrderIdForPrep(null)
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.set('tab', 'orders')
+        next.set('orderId', orderId)
+        next.delete('action')
+        next.delete('returnId')
+        return next
+      },
+      { replace: true },
+    )
+  }
+
+  const handleOpenDisputeFromNoti = ({ returnId, orderId }: { returnId?: string | null; orderId?: string | null }) => {
+    prevUrlTabRef.current = 'disputes'
+    setCurrentTab('disputes')
+    setSelectedOrderIdForPrep(null)
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.set('tab', 'disputes')
+        next.delete('action')
+        next.delete('search')
+        if (returnId) next.set('returnId', returnId)
+        else next.delete('returnId')
+        if (orderId) next.set('orderId', orderId)
+        else next.delete('orderId')
         return next
       },
       { replace: true },
@@ -844,10 +918,9 @@ export default function FarmerPortal({
             <Vouchers onInfo={handleInfo} />
           ) : currentTab === 'notifications' ? (
             <Notifications
-              onOpenOrderPrep={(orderId) => {
-                handleTabChange('orders')
-                setSelectedOrderIdForPrep(orderId)
-              }}
+              onOpenOrderPrep={handleOpenOrderPrepFromNoti}
+              onOpenOrderDetail={handleOpenOrderDetailFromNoti}
+              onOpenDispute={handleOpenDisputeFromNoti}
               onNavigateTab={(tab) => handleTabChange(tab)}
               onNavigateToProducts={(name) => handleNavigateToProductInventory(name)}
               onNavigateToCampaigns={(view) => {
