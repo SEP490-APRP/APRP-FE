@@ -107,18 +107,20 @@ export default function TodayRescue({ onAdd, cart }: { onAdd: (id: string) => vo
                 Nông sản thu hoạch sáng sớm từ nhà vườn liên kết, tươi ngon mỗi ngày với giá giải cứu tốt nhất.
               </p>
 
-              <div className="rounded-xl border border-white/20 bg-black/20 p-3.5 backdrop-blur-xs flex flex-col gap-1.5 shadow-inner">
-                <div className="flex items-center justify-between gap-2 text-[11px] uppercase tracking-wider text-white/80 font-semibold">
-                  <span className="whitespace-nowrap">Ưu đãi hôm nay</span>
-                  <span className="whitespace-nowrap text-sun-300 text-[10px] font-bold px-2 py-0.5 rounded-full bg-sun-300/20 border border-sun-300/30">
+              <div className="rounded-xl border border-white/20 bg-black/20 p-3 backdrop-blur-xs flex flex-col gap-1.5 shadow-inner">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="whitespace-nowrap text-[10px] uppercase tracking-wide text-white/80 font-semibold">
+                    Ưu đãi hôm nay
+                  </span>
+                  <span className="whitespace-nowrap text-sun-300 text-[10px] font-bold uppercase tracking-normal px-2 py-0.5 rounded-full bg-sun-300/20 border border-sun-300/30">
                     Tươi chuẩn 100%
                   </span>
                 </div>
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-2xl font-black text-sun-300 tracking-tight">
+                <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                  <span className="whitespace-nowrap text-2xl font-black text-sun-300 tracking-tight">
                     Chỉ từ {formatCurrency(lowestPrice)}
                   </span>
-                  <span className="text-caption text-white/80">/kg</span>
+                  <span className="whitespace-nowrap text-caption text-white/80">/kg</span>
                 </div>
               </div>
 

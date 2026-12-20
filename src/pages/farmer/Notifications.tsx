@@ -10,21 +10,66 @@ import {
   XCircle,
   AlertCircle,
   ShoppingBag,
-  Truck,
   Wallet,
   ArrowRight,
-  Filter,
   Flame,
 } from 'lucide-react'
 import { useNotificationStore } from '@/stores'
 import { ShopPageHeader } from '@/features/shop'
-import type { NotificationItem } from '@/services/notification.types'
+import {
+  classifyShopNotification,
+  type ShopNotificationAction,
+  type ShopNotificationCategory,
+  type ShopNotificationTone,
+} from '@/features/shop/utils/shopNotifications'
 
 interface NotificationsProps {
   onOpenOrderPrep?: (orderId: string) => void
+  onOpenOrderDetail?: (orderId: string) => void
+  onOpenDispute?: (opts: { returnId?: string | null; orderId?: string | null }) => void
   onNavigateTab?: (tabId: string) => void
   onNavigateToProducts?: (keyword?: string) => void
   onNavigateToCampaigns?: (view?: 'calls' | 'mine' | 'propose') => void
+}
+
+type NotificationFilter = 'ALL' | 'UNREAD' | 'ORDERS' | 'RETURNS' | 'CAMPAIGNS' | 'WALLET_PRODUCTS'
+
+const TONE_ICON_STYLES: Record<ShopNotificationTone, string> = {
+  campaign: 'bg-orange-50 text-orange-600 border-orange-200',
+  approved: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  rejected: 'bg-rose-50 text-rose-700 border-rose-200',
+  dispute: 'bg-amber-50 text-amber-700 border-amber-200',
+  wallet: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  order: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  system: 'bg-gray-50 text-gray-600 border-gray-200',
+}
+
+const CATEGORY_BADGE_STYLES: Record<ShopNotificationCategory, string> = {
+  ORDERS: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  RETURNS: 'bg-amber-50 text-amber-800 border-amber-200',
+  CAMPAIGNS: 'bg-orange-50 text-orange-700 border-orange-200',
+  PRODUCTS: 'bg-teal-50 text-teal-800 border-teal-200',
+  WALLET: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  SYSTEM: 'bg-stone-100 text-stone-700 border-stone-200',
+}
+
+function renderToneIcon(tone: ShopNotificationTone) {
+  switch (tone) {
+    case 'campaign':
+      return <Flame size={18} />
+    case 'approved':
+      return <CheckCircle2 size={18} />
+    case 'rejected':
+      return <XCircle size={18} />
+    case 'dispute':
+      return <AlertCircle size={18} />
+    case 'wallet':
+      return <Wallet size={18} />
+    case 'order':
+      return <ShoppingBag size={18} />
+    default:
+      return <Bell size={18} />
+  }
 }
 
 function formatRelativeTime(dateStr?: string): string {
@@ -56,146 +101,10 @@ function formatRelativeTime(dateStr?: string): string {
   }
 }
 
-/** Trích xuất mã đơn, mã sản phẩm hoặc gợi ý hành động từ nội dung thông báo */
-function parseNotificationAction(nt: NotificationItem) {
-  const typeUpper = (nt.type || '').toUpperCase()
-  const text = `${nt.title || ''} ${nt.message || ''}`.toLowerCase()
-  const orderMatch = text.match(/#(\d+)/) || text.match(/đơn\s*(?:hàng)?\s*(?:#)?(\d+)/i)
-  const orderId = nt.referenceId ? String(nt.referenceId) : orderMatch ? orderMatch[1] : null
-
-  if (
-    typeUpper.includes('CAMPAIGN') ||
-    text.includes('chiến dịch') ||
-    text.includes('đề xuất') ||
-    text.includes('giải cứu') ||
-    text.includes('điểm tập kết') ||
-    text.includes('lô hàng')
-  ) {
-    const isProposalOrInvite =
-      typeUpper.includes('PROPOSAL') ||
-      text.includes('đề xuất') ||
-      text.includes('cùng đề xuất') ||
-      (text.includes('lời mời') && !text.includes('capnong mời'))
-    const isMyLot =
-      text.includes('lô hàng') ||
-      text.includes('tập kết') ||
-      text.includes('cân thực tế') ||
-      text.includes('được phân bổ') ||
-      text.includes('duyệt lô') ||
-      text.includes('từ chối lô')
-    const campaignView: 'calls' | 'mine' | 'propose' = isProposalOrInvite ? 'propose' : isMyLot ? 'mine' : 'calls'
-    return {
-      type: 'CAMPAIGN' as const,
-      label: isProposalOrInvite
-        ? 'Mở Đề xuất chiến dịch'
-        : isMyLot
-          ? 'Xem lô đã đăng ký'
-          : 'Mở Chiến dịch giải cứu',
-      targetTab: 'campaigns',
-      campaignView,
-    }
-  }
-
-  if (text.includes('đổi trả') || text.includes('khiếu nại') || text.includes('hoàn tiền')) {
-    return {
-      type: 'DISPUTE' as const,
-      label: orderId ? `Xử lý khiếu nại #${orderId}` : 'Kiểm tra khiếu nại',
-      targetTab: 'disputes',
-      orderId,
-    }
-  }
-
-  if (text.includes('quyết toán') || text.includes('ví') || text.includes('doanh thu') || text.includes('rút tiền')) {
-    return {
-      type: 'WALLET' as const,
-      label: 'Xem ví tiền',
-      targetTab: 'wallet',
-      orderId: null,
-    }
-  }
-
-  if (text.includes('đánh giá')) {
-    return {
-      type: 'REVIEWS' as const,
-      label: 'Xem đánh giá',
-      targetTab: 'reviews',
-    }
-  }
-
-  if (text.includes('tin nhắn')) {
-    return {
-      type: 'MESSAGES' as const,
-      label: 'Mở tin nhắn',
-      targetTab: 'messages',
-    }
-  }
-
-  if (text.includes('voucher') || text.includes('mã giảm giá')) {
-    return {
-      type: 'VOUCHERS' as const,
-      label: 'Xem mã giảm giá',
-      targetTab: 'vouchers',
-    }
-  }
-
-  if (text.includes('kyc') || text.includes('xác minh') || text.includes('hồ sơ')) {
-    return {
-      type: 'PROFILE' as const,
-      label: 'Xem hồ sơ shop',
-      targetTab: 'profile',
-    }
-  }
-
-  if (text.includes('đơn hàng') || text.includes('chờ xử lý') || text.includes('giao hàng') || text.includes('tài xế') || text.includes('trả hàng') || text.includes('hoàn về')) {
-    if (orderId) {
-      const isReturnDone = text.includes('đã trả hàng') || text.includes('xác nhận đã nhận lại')
-      const isTrackOrInfo =
-        text.includes('đã hủy') ||
-        text.includes('bị hủy') ||
-        text.includes('hủy đơn') ||
-        text.includes('đang hoàn về') ||
-        text.includes('đã lấy hàng') ||
-        text.includes('giao thất bại') ||
-        text.includes('giao không thành công') ||
-        text.includes('đã nhận đơn') ||
-        text.includes('đã giao')
-      return {
-        type: 'ORDER' as const,
-        label: isReturnDone
-          ? `Kiểm tra & Xác nhận hoàn #${orderId}`
-          : isTrackOrInfo
-            ? `Xem đơn hàng #${orderId}`
-            : `Đóng gói đơn #${orderId}`,
-        targetTab: 'orders',
-        orderId,
-        openPrep: !isReturnDone && !isTrackOrInfo,
-      }
-    }
-    return {
-      type: 'ORDER',
-      label: 'Quản lý đơn hàng',
-      targetTab: 'orders',
-      orderId: null,
-    }
-  }
-
-  if (text.includes('sản phẩm') || text.includes('phê duyệt') || text.includes('từ chối')) {
-    // Trích xuất tên sản phẩm nếu nằm trong dấu ngoặc kép hoặc đơn
-    const nameMatch = text.match(/["'“]([^"'“”]+)["'”]/)
-    const prodName = nameMatch ? nameMatch[1] : undefined
-    return {
-      type: 'PRODUCT',
-      label: prodName ? `Xem nông sản "${prodName}"` : 'Xem kho nông sản',
-      targetTab: 'products',
-      productName: prodName,
-    }
-  }
-
-  return null
-}
-
 export default function Notifications({
   onOpenOrderPrep,
+  onOpenOrderDetail,
+  onOpenDispute,
   onNavigateTab,
   onNavigateToProducts,
   onNavigateToCampaigns,
@@ -210,38 +119,57 @@ export default function Notifications({
     deleteNotification,
   } = useNotificationStore()
 
-  const [activeFilter, setActiveFilter] = useState<'ALL' | 'UNREAD' | 'ORDERS' | 'WALLET_SYSTEM'>('ALL')
+  const [activeFilter, setActiveFilter] = useState<NotificationFilter>('ALL')
 
-  // Phân loại danh sách theo tab lọc
-  const filteredNotifications = useMemo(() => {
+  // Phân loại toàn bộ thông báo 1 lần dùng chung giữa bộ lọc, bộ đếm tab và danh sách hiển thị
+  const classifiedItems = useMemo(() => {
     return notifications
       .filter((nt) => nt && (nt.title || nt.message))
-      .filter((nt) => {
-        if (activeFilter === 'UNREAD') return !nt.isRead
-        const text = `${nt.title || ''} ${nt.message || ''}`.toLowerCase()
-        if (activeFilter === 'ORDERS') {
-          return text.includes('đơn hàng') || text.includes('tài xế') || text.includes('giao hàng')
-        }
-        if (activeFilter === 'WALLET_SYSTEM') {
-          return (
-            text.includes('quyết toán') ||
-            text.includes('ví') ||
-            text.includes('phê duyệt') ||
-            text.includes('khiếu nại')
-          )
-        }
-        return true
-      })
-  }, [notifications, activeFilter])
+      .map((nt) => ({
+        nt,
+        classified: classifyShopNotification(nt),
+      }))
+  }, [notifications])
 
-  const navigateAction = (action: ReturnType<typeof parseNotificationAction>, ntId: number, isRead?: boolean) => {
+  const categoryCounts = useMemo(() => {
+    let orders = 0
+    let returns = 0
+    let campaigns = 0
+    let walletProducts = 0
+    for (const { classified } of classifiedItems) {
+      if (classified.category === 'ORDERS') orders++
+      else if (classified.category === 'RETURNS') returns++
+      else if (classified.category === 'CAMPAIGNS') campaigns++
+      else if (classified.category === 'WALLET' || classified.category === 'PRODUCTS') walletProducts++
+    }
+    return { orders, returns, campaigns, walletProducts }
+  }, [classifiedItems])
+
+  const filteredNotifications = useMemo(() => {
+    return classifiedItems.filter(({ nt, classified }) => {
+      if (activeFilter === 'UNREAD') return !nt.isRead
+      if (activeFilter === 'ORDERS') return classified.category === 'ORDERS'
+      if (activeFilter === 'RETURNS') return classified.category === 'RETURNS'
+      if (activeFilter === 'CAMPAIGNS') return classified.category === 'CAMPAIGNS'
+      if (activeFilter === 'WALLET_PRODUCTS') {
+        return classified.category === 'WALLET' || classified.category === 'PRODUCTS'
+      }
+      return true
+    })
+  }, [classifiedItems, activeFilter])
+
+  const navigateAction = (action: ShopNotificationAction | null, ntId: number, isRead?: boolean) => {
     if (!isRead) markAsRead(ntId)
     if (!action) return
 
     if (action.type === 'CAMPAIGN' && onNavigateToCampaigns) {
       onNavigateToCampaigns(action.campaignView)
+    } else if (action.type === 'DISPUTE' && onOpenDispute) {
+      onOpenDispute({ returnId: action.returnId, orderId: action.orderId })
     } else if (action.type === 'ORDER' && action.orderId && action.openPrep && onOpenOrderPrep) {
       onOpenOrderPrep(action.orderId)
+    } else if (action.type === 'ORDER' && action.orderId && action.openOrderDetail && onOpenOrderDetail) {
+      onOpenOrderDetail(action.orderId)
     } else if (action.type === 'PRODUCT' && onNavigateToProducts) {
       onNavigateToProducts(action.productName)
     } else if (action.targetTab && onNavigateTab) {
@@ -251,11 +179,12 @@ export default function Notifications({
 
   const handleActionClick = (
     e: React.MouseEvent,
-    action: ReturnType<typeof parseNotificationAction>,
+    action: ShopNotificationAction | null,
     ntId: number,
+    isRead?: boolean,
   ) => {
     e.stopPropagation()
-    navigateAction(action, ntId)
+    navigateAction(action, ntId, isRead)
   }
 
   return (
@@ -303,19 +232,19 @@ export default function Notifications({
         <button
           type="button"
           onClick={() => setActiveFilter('ALL')}
-          className={`px-3.5 py-2 rounded-xl font-bold transition-all cursor-pointer shrink-0 ${
+          className={`px-3.5 py-2 rounded-xl font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${
             activeFilter === 'ALL'
               ? 'bg-[#2b5619] text-white shadow-xs'
               : 'bg-white text-[#555d4e] border border-[#e8ece3] hover:bg-[#f4f7f1]'
           }`}
         >
-          Tất cả ({notifications.length})
+          Tất cả ({classifiedItems.length})
         </button>
 
         <button
           type="button"
           onClick={() => setActiveFilter('UNREAD')}
-          className={`px-3.5 py-2 rounded-xl font-bold transition-all cursor-pointer shrink-0 ${
+          className={`px-3.5 py-2 rounded-xl font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${
             activeFilter === 'UNREAD'
               ? 'bg-[#2b5619] text-white shadow-xs'
               : 'bg-white text-[#555d4e] border border-[#e8ece3] hover:bg-[#f4f7f1]'
@@ -327,25 +256,49 @@ export default function Notifications({
         <button
           type="button"
           onClick={() => setActiveFilter('ORDERS')}
-          className={`px-3.5 py-2 rounded-xl font-bold transition-all cursor-pointer shrink-0 ${
+          className={`px-3.5 py-2 rounded-xl font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${
             activeFilter === 'ORDERS'
               ? 'bg-[#2b5619] text-white shadow-xs'
               : 'bg-white text-[#555d4e] border border-[#e8ece3] hover:bg-[#f4f7f1]'
           }`}
         >
-          Đơn hàng &amp; Vận chuyển
+          Đơn &amp; Vận chuyển ({categoryCounts.orders})
         </button>
 
         <button
           type="button"
-          onClick={() => setActiveFilter('WALLET_SYSTEM')}
-          className={`px-3.5 py-2 rounded-xl font-bold transition-all cursor-pointer shrink-0 ${
-            activeFilter === 'WALLET_SYSTEM'
+          onClick={() => setActiveFilter('RETURNS')}
+          className={`px-3.5 py-2 rounded-xl font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+            activeFilter === 'RETURNS'
               ? 'bg-[#2b5619] text-white shadow-xs'
               : 'bg-white text-[#555d4e] border border-[#e8ece3] hover:bg-[#f4f7f1]'
           }`}
         >
-          Ví tiền &amp; Phê duyệt
+          Hoàn trả &amp; Khiếu nại ({categoryCounts.returns})
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveFilter('CAMPAIGNS')}
+          className={`px-3.5 py-2 rounded-xl font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+            activeFilter === 'CAMPAIGNS'
+              ? 'bg-[#2b5619] text-white shadow-xs'
+              : 'bg-white text-[#555d4e] border border-[#e8ece3] hover:bg-[#f4f7f1]'
+          }`}
+        >
+          Chiến dịch ({categoryCounts.campaigns})
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveFilter('WALLET_PRODUCTS')}
+          className={`px-3.5 py-2 rounded-xl font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+            activeFilter === 'WALLET_PRODUCTS'
+              ? 'bg-[#2b5619] text-white shadow-xs'
+              : 'bg-white text-[#555d4e] border border-[#e8ece3] hover:bg-[#f4f7f1]'
+          }`}
+        >
+          Ví &amp; Sản phẩm ({categoryCounts.walletProducts})
         </button>
       </div>
 
@@ -383,20 +336,8 @@ export default function Notifications({
           </div>
         ) : (
           <div className="divide-y divide-[#f1f4ed]">
-            {filteredNotifications.map((nt) => {
-              const textLower = `${nt.title || ''} ${nt.message || ''}`.toLowerCase()
-              const isCampaign =
-                (nt.type || '').toUpperCase().includes('CAMPAIGN') ||
-                textLower.includes('chiến dịch') ||
-                textLower.includes('đề xuất') ||
-                textLower.includes('giải cứu')
-              const isOrder = textLower.includes('đơn hàng') || textLower.includes('giao hàng')
-              const isDispute = textLower.includes('đổi trả') || textLower.includes('khiếu nại')
-              const isApproved = textLower.includes('phê duyệt') || nt.type === 'PRODUCT_APPROVED'
-              const isRejected = textLower.includes('từ chối') || nt.type === 'PRODUCT_REJECTED'
-              const isWallet = textLower.includes('quyết toán') || textLower.includes('tiền')
-
-              const action = parseNotificationAction(nt)
+            {filteredNotifications.map(({ nt, classified }) => {
+              const { action, category, categoryLabel, tone } = classified
 
               return (
                 <div
@@ -410,49 +351,26 @@ export default function Notifications({
                 >
                   {/* Category Icon Badge */}
                   <div
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 border ${
-                      isCampaign
-                        ? 'bg-orange-50 text-orange-600 border-orange-200'
-                        : isApproved
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        : isRejected
-                        ? 'bg-rose-50 text-rose-700 border-rose-200'
-                        : isDispute
-                        ? 'bg-amber-50 text-amber-700 border-amber-200'
-                        : isWallet
-                        ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
-                        : isOrder
-                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                        : 'bg-gray-50 text-gray-600 border-gray-200'
-                    }`}
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 border ${TONE_ICON_STYLES[tone]}`}
                   >
-                    {isCampaign ? (
-                      <Flame size={18} />
-                    ) : isApproved ? (
-                      <CheckCircle2 size={18} />
-                    ) : isRejected ? (
-                      <XCircle size={18} />
-                    ) : isDispute ? (
-                      <AlertCircle size={18} />
-                    ) : isWallet ? (
-                      <Wallet size={18} />
-                    ) : isOrder ? (
-                      <ShoppingBag size={18} />
-                    ) : (
-                      <Bell size={18} />
-                    )}
+                    {renderToneIcon(tone)}
                   </div>
 
                   {/* Body Text */}
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                      <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0 flex-wrap">
                         {!nt.isRead && (
                           <span
                             className="size-2 rounded-full bg-[#2b5619] shrink-0"
                             title="Chưa đọc"
                           />
                         )}
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 whitespace-nowrap ${CATEGORY_BADGE_STYLES[category]}`}
+                        >
+                          {categoryLabel}
+                        </span>
                         <h5
                           className={`text-sm truncate ${
                             nt.isRead ? 'font-bold text-[#1c2216]' : 'font-black text-[#1c2216]'
@@ -477,7 +395,7 @@ export default function Notifications({
                       {action && (
                         <button
                           type="button"
-                          onClick={(e) => handleActionClick(e, action, nt.id)}
+                          onClick={(e) => handleActionClick(e, action, nt.id, nt.isRead)}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2b5619] hover:bg-[#1e3d12] text-white text-[11px] font-bold shadow-xs hover:shadow-sm transition-all cursor-pointer active:scale-95"
                         >
                           <span>{action.label}</span>

@@ -8,6 +8,7 @@ import {
   CheckCheck,
   Check,
   Store,
+  Truck,
   ShieldAlert,
   Loader2,
   Sparkles,
@@ -291,6 +292,8 @@ export const FloatingChatWidget: React.FC = () => {
                         </span>
                       ) : activeConversation.otherUserRole === 'SHOP' ? (
                         'Nhà vườn / Nông trại'
+                      ) : activeConversation.otherUserRole === 'SHIPPER' ? (
+                        'Tài xế giao hàng'
                       ) : activeConversation.otherUserRole === 'ADMIN' ? (
                         'Hỗ trợ CapNong'
                       ) : (
@@ -411,6 +414,14 @@ export const FloatingChatWidget: React.FC = () => {
                             <Store size={9} />
                           </span>
                         )}
+                        {conv.otherUserRole === 'SHIPPER' && (
+                          <span
+                            className="absolute -bottom-1 -right-1 size-4 rounded-full bg-amber-600 text-white flex items-center justify-center text-[9px]"
+                            title="Tài xế giao hàng"
+                          >
+                            <Truck size={9} />
+                          </span>
+                        )}
                         {(conv.otherUserRole === 'ADMIN' || Number(conv.otherUserId) === 1) && (
                           <span
                             className="absolute -bottom-1 -right-1 size-4 rounded-full bg-purple-700 text-white flex items-center justify-center text-[9px]"
@@ -427,6 +438,11 @@ export const FloatingChatWidget: React.FC = () => {
                             <h3 className="text-xs font-bold text-[#1c2216] truncate group-hover:text-[#326318] transition-colors">
                               {conv.otherUserName}
                             </h3>
+                            {conv.otherUserRole === 'SHIPPER' && (
+                              <span className="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 font-bold text-[9px] shrink-0 border border-amber-200">
+                                Tài xế
+                              </span>
+                            )}
                             {(conv.otherUserRole === 'ADMIN' || Number(conv.otherUserId) === 1) && (
                               <span className="px-1.5 py-0.5 rounded-md bg-purple-100 text-purple-700 font-extrabold text-[9px] shrink-0 border border-purple-200">
                                 Admin

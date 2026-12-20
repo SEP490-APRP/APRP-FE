@@ -15,6 +15,8 @@ import {
   MessageSquare,
   Flame,
   Truck,
+  ChevronDown,
+  Loader2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
@@ -50,6 +52,27 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: 'CANCELLED', label: 'Đã hủy' },
 ]
 
+const PAGE_SIZE = 15
+
+function getStatusesForTab(tab: TabKey): OrderStatus[] | undefined {
+  switch (tab) {
+    case 'AWAITING_PAYMENT':
+      return ['AWAITING_PAYMENT']
+    case 'PENDING':
+      return ['PENDING', 'PAID']
+    case 'SHIPPING':
+      return ['CONFIRMED', 'READY', 'SHIPPING', 'PICKED_UP']
+    case 'COMPLETED':
+      return ['DELIVERED', 'COMPLETED']
+    case 'REFUND':
+      return ['REFUND_REQUESTED', 'REFUNDED']
+    case 'CANCELLED':
+      return ['CANCELLED', 'FAILED', 'RETURNING_TO_SHOP', 'RETURNED_TO_SHOP']
+    default:
+      return undefined
+  }
+}
+
 type OrderDisplayItem =
   | { kind: 'batch'; batchId: number; orders: OrderResponse[] }
   | { kind: 'single'; order: OrderResponse }
@@ -72,6 +95,13 @@ export const BuyerOrdersView: React.FC = () => {
   const [orders, setOrders] = useState<OrderResponse[]>([])
   // Đơn đặt trước của chiến dịch giải cứu: hiển thị chung danh sách, gắn mác "Chiến dịch"
   const [preOrders, setPreOrders] = useState<PreOrderResponse[]>([])
+  const [normalPage, setNormalPage] = useState(0)
+  const [normalHasMore, setNormalHasMore] = useState(false)
+  const [normalTotal, setNormalTotal] = useState(0)
+  const [prePage, setPrePage] = useState(0)
+  const [preHasMore, setPreHasMore] = useState(false)
+  const [preTotal, setPreTotal] = useState(0)
+  const [isLoadingMore, setIsLoadingMore] = useState(false)
   const [cancellingPreOrderId, setCancellingPreOrderId] = useState<number | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [cancellingOrderId, setCancellingOrderId] = useState<number | null>(null)
@@ -167,14 +197,20 @@ export const BuyerOrdersView: React.FC = () => {
     try {
       if (currentTab === 'CAMPAIGN') {
         const [pre, myReviewsRes] = await Promise.all([
-          campaignService.getMyPreOrders(0, 50).catch((err) => {
+          campaignService.getMyPreOrders(0, PAGE_SIZE).catch((err) => {
             console.error('Lỗi khi tải đơn đặt trước:', err)
             return null
           }),
           reviewService.getMyReviews().catch(() => ({ code: 500, result: [] as ReviewResponse[] })),
         ])
         setOrders([])
+        setNormalPage(0)
+        setNormalHasMore(false)
+        setNormalTotal(0)
         setPreOrders(pre?.content ?? [])
+        setPrePage(0)
+        setPreHasMore(pre ? !pre.last : false)
+        setPreTotal(pre?.totalElements ?? pre?.content?.length ?? 0)
         const map: Record<number, ReviewResponse> = {}
         for (const rv of myReviewsRes?.result || []) {
           if (rv.orderDetailId) {
@@ -185,35 +221,32 @@ export const BuyerOrdersView: React.FC = () => {
         return
       }
 
-      let statuses: OrderStatus[] | undefined = undefined
-      if (currentTab === 'AWAITING_PAYMENT') {
-        statuses = ['AWAITING_PAYMENT']
-      } else if (currentTab === 'PENDING') {
-        statuses = ['PENDING', 'PAID']
-      } else if (currentTab === 'SHIPPING') {
-        statuses = ['CONFIRMED', 'READY', 'SHIPPING', 'PICKED_UP']
-      } else if (currentTab === 'COMPLETED') {
-        statuses = ['DELIVERED', 'COMPLETED']
-      } else if (currentTab === 'REFUND') {
-        statuses = ['REFUND_REQUESTED', 'REFUNDED']
-      } else if (currentTab === 'CANCELLED') {
-        statuses = ['CANCELLED', 'FAILED', 'RETURNING_TO_SHOP', 'RETURNED_TO_SHOP']
-      }
+      const statuses = getStatusesForTab(currentTab)
 
       const [res, pre, myReviewsRes] = await Promise.all([
         orderService.fetchMyOrders({
           page: 0,
-          size: 50,
-          statuses: statuses,
+          size: PAGE_SIZE,
+          statuses,
         }),
-        campaignService.getMyPreOrders(0, 50).catch((err) => {
+        campaignService.getMyPreOrders(0, PAGE_SIZE).catch((err) => {
           console.error('Lỗi khi tải đơn đặt trước:', err)
           return null
         }),
         reviewService.getMyReviews().catch(() => ({ code: 500, result: [] as ReviewResponse[] })),
       ])
-      setOrders(res.content || [])
-      setPreOrders((pre?.content ?? []).filter((p) => matchesPreOrderTab(p, currentTab)))
+      const loadedOrders = res.content || []
+      setOrders(loadedOrders)
+      setNormalPage(0)
+      setNormalHasMore(typeof res.last === 'boolean' ? !res.last : loadedOrders.length >= PAGE_SIZE)
+      setNormalTotal(res.totalElements ?? loadedOrders.length)
+
+      const preContent = pre?.content ?? []
+      setPreOrders(preContent.filter((p) => matchesPreOrderTab(p, currentTab)))
+      setPrePage(0)
+      setPreHasMore(pre ? !pre.last : false)
+      setPreTotal(pre?.totalElements ?? preContent.length)
+
       const map: Record<number, ReviewResponse> = {}
       for (const rv of myReviewsRes?.result || []) {
         if (rv.orderDetailId) {
@@ -225,10 +258,78 @@ export const BuyerOrdersView: React.FC = () => {
       console.error('Lỗi khi tải danh sách đơn hàng:', err)
       setOrders([])
       setPreOrders([])
+      setNormalHasMore(false)
+      setPreHasMore(false)
     } finally {
       setIsLoading(false)
     }
   }
+
+  const handleLoadMore = async () => {
+    if (isLoadingMore || isLoading) return
+    const needNormal = currentTab !== 'CAMPAIGN' && orderTypeFilter !== 'CAMPAIGN' && normalHasMore
+    const needPre = orderTypeFilter !== 'NORMAL' && preHasMore
+    if (!needNormal && !needPre) return
+
+    setIsLoadingMore(true)
+    try {
+      const statuses = getStatusesForTab(currentTab)
+      const [nextNormalRes, nextPreRes] = await Promise.all([
+        needNormal
+          ? orderService.fetchMyOrders({
+              page: normalPage + 1,
+              size: PAGE_SIZE,
+              statuses,
+            })
+          : Promise.resolve(null),
+        needPre
+          ? campaignService.getMyPreOrders(prePage + 1, PAGE_SIZE).catch((err) => {
+              console.error('Lỗi khi tải thêm đơn đặt trước:', err)
+              return null
+            })
+          : Promise.resolve(null),
+      ])
+
+      if (nextNormalRes) {
+        const incoming = nextNormalRes.content || []
+        setOrders((prev) => {
+          const seen = new Set(prev.map((o) => o.orderId ?? o.id))
+          return [...prev, ...incoming.filter((o) => !seen.has(o.orderId ?? o.id))]
+        })
+        setNormalPage((p) => p + 1)
+        setNormalHasMore(
+          typeof nextNormalRes.last === 'boolean' ? !nextNormalRes.last : incoming.length >= PAGE_SIZE,
+        )
+        setNormalTotal(nextNormalRes.totalElements ?? normalTotal)
+      }
+
+      if (nextPreRes) {
+        const incomingPre = nextPreRes.content ?? []
+        const filteredIncoming =
+          currentTab === 'CAMPAIGN'
+            ? incomingPre
+            : incomingPre.filter((p) => matchesPreOrderTab(p, currentTab))
+        setPreOrders((prev) => {
+          const seen = new Set(prev.map((p) => p.preOrderId))
+          return [...prev, ...filteredIncoming.filter((p) => !seen.has(p.preOrderId))]
+        })
+        setPrePage((p) => p + 1)
+        setPreHasMore(!nextPreRes.last)
+        setPreTotal(nextPreRes.totalElements ?? preTotal)
+      }
+    } catch (err) {
+      console.error('Lỗi khi tải thêm đơn hàng:', err)
+    } finally {
+      setIsLoadingMore(false)
+    }
+  }
+
+  const activeHasMore =
+    currentTab === 'CAMPAIGN' || orderTypeFilter === 'CAMPAIGN'
+      ? preHasMore
+      : orderTypeFilter === 'NORMAL'
+        ? normalHasMore
+        : normalHasMore || preHasMore
 
   useEffect(() => {
     if (user) {
@@ -669,16 +770,31 @@ return (
         <h3 className="text-lg font-bold text-ink mb-1">Chưa có đơn hàng nào</h3>
         <p className="text-sm text-ink-muted mb-6">
           {searchKeyword
-            ? 'Không tìm thấy đơn hàng nào phù hợp với từ khóa.'
+            ? activeHasMore
+              ? 'Chưa thấy đơn khớp từ khóa trong các đơn vừa tải. Hãy tải thêm đơn cũ hơn bên dưới.'
+              : 'Không tìm thấy đơn hàng nào phù hợp với từ khóa.'
             : 'Bạn chưa có đơn hàng nào trong mục này.'}
         </p>
-        <Button
-          variant="primary"
-          onClick={() => navigate('/nong-san-tuoi')}
-          className="rounded-xl px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white"
-        >
-          Khám phá nông sản ngay
-        </Button>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          {searchKeyword && activeHasMore && (
+            <Button
+              variant="secondary"
+              onClick={handleLoadMore}
+              disabled={isLoadingMore}
+              className="rounded-xl px-5 py-2.5 gap-1.5"
+            >
+              {isLoadingMore ? <Loader2 size={15} className="animate-spin" /> : <ChevronDown size={15} />}
+              <span>{isLoadingMore ? 'Đang tải...' : 'Tải thêm đơn cũ hơn'}</span>
+            </Button>
+          )}
+          <Button
+            variant="primary"
+            onClick={() => navigate('/nong-san-tuoi')}
+            className="rounded-xl px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+          >
+            Khám phá nông sản ngay
+          </Button>
+        </div>
       </div>
     ) : (
       <div className="space-y-4">
@@ -971,6 +1087,29 @@ return (
             </div>
           )
         })}
+
+        {/* Phân trang tải thêm lũy tiến */}
+        <div className="pt-2 flex flex-col items-center gap-2">
+          <p className="text-xs text-ink-muted font-medium">
+            {currentTab === 'CAMPAIGN' || orderTypeFilter === 'CAMPAIGN'
+              ? `Đang hiển thị ${filteredPreOrders.length}${!searchKeyword && preTotal > filteredPreOrders.length ? ` / ${preTotal}` : ''} đơn chiến dịch`
+              : orderTypeFilter === 'NORMAL'
+                ? `Đang hiển thị ${filteredOrders.length}${!searchKeyword && normalTotal > filteredOrders.length ? ` / ${normalTotal}` : ''} đơn hàng`
+                : `Đang hiển thị ${orders.length + preOrders.length}${!searchKeyword && currentTab === 'ALL' && normalTotal + preTotal > orders.length + preOrders.length ? ` / ${normalTotal + preTotal}` : ''} đơn đã tải`}
+          </p>
+
+          {activeHasMore && (
+            <button
+              type="button"
+              onClick={handleLoadMore}
+              disabled={isLoadingMore}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-white border border-line hover:border-emerald-500 hover:bg-emerald-50/50 text-xs font-bold text-ink shadow-2xs transition-all cursor-pointer disabled:opacity-50"
+            >
+              {isLoadingMore ? <Loader2 size={15} className="animate-spin text-emerald-700" /> : <ChevronDown size={15} className="text-emerald-700" />}
+              <span>{isLoadingMore ? 'Đang tải thêm đơn...' : 'Xem thêm đơn hàng cũ hơn'}</span>
+            </button>
+          )}
+        </div>
       </div>
     )}
 

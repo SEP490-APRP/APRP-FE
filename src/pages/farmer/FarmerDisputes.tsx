@@ -93,11 +93,29 @@ const STATUS_CONFIG: Record<
 }
 
 export default function FarmerDisputes() {
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const initialSearch = searchParams.get('search') || ''
+  const urlReturnId = searchParams.get('returnId') || ''
+  const urlOrderId = searchParams.get('orderId') || ''
   const [statusFilter, setStatusFilter] = useState<string>('ALL')
-  const [searchTerm, setSearchTerm] = useState<string>(initialSearch)
+  const [searchTerm, setSearchTerm] = useState<string>(urlOrderId || initialSearch)
   const [selectedDispute, setSelectedDispute] = useState<ReturnRequestResponse | null>(null)
+
+  const closeDisputeModal = () => {
+    setSelectedDispute(null)
+    if (searchParams.has('returnId') || searchParams.has('orderId') || searchParams.has('search')) {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          next.delete('returnId')
+          next.delete('orderId')
+          next.delete('search')
+          return next
+        },
+        { replace: true },
+      )
+    }
+  }
   const [shopResponseText, setShopResponseText] = useState<string>('')
   const [shippingPaymentMethod, setShippingPaymentMethod] = useState<'WALLET' | 'COD'>('WALLET')
   const [resolveReturnGoods, setResolveReturnGoods] = useState<boolean>(false)
@@ -148,20 +166,29 @@ export default function FarmerDisputes() {
 
   const formattedReturnShippingFee = `${resolvedReturnShippingFee.toLocaleString('vi-VN')}\u00A0đ`
 
-  // Tự động mở modal chi tiết khiếu nại nếu có param search khớp đơn / ID khiếu nại
+  // Tự động mở modal chi tiết khiếu nại nếu có param returnId / orderId / search khớp
   useEffect(() => {
-    if (initialSearch && disputes.length > 0) {
-      const match = disputes.find(
-        (item) =>
-          String(item.id) === initialSearch ||
-          String(item.orderId) === initialSearch ||
-          item.id?.toString() === initialSearch
-      )
-      if (match) {
-        setSelectedDispute(match)
-      }
+    if (disputes.length === 0 || (!urlReturnId && !urlOrderId && !initialSearch)) return
+
+    const match =
+      (urlReturnId &&
+        disputes.find(
+          (item) =>
+            String(item.returnId ?? '') === urlReturnId || String(item.id ?? '') === urlReturnId,
+        )) ||
+      (urlOrderId && disputes.find((item) => String(item.orderId ?? '') === urlOrderId)) ||
+      (initialSearch &&
+        disputes.find(
+          (item) =>
+            String(item.returnId ?? '') === initialSearch ||
+            String(item.id ?? '') === initialSearch ||
+            String(item.orderId ?? '') === initialSearch,
+        ))
+
+    if (match) {
+      setSelectedDispute(match)
     }
-  }, [initialSearch, disputes])
+  }, [urlReturnId, urlOrderId, initialSearch, disputes])
 
   // Filter & Search
   const filteredDisputes = disputes.filter((item) => {
@@ -169,6 +196,7 @@ export default function FarmerDisputes() {
       (item.productName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
       (item.buyerName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
       item.orderId?.toString().includes(searchTerm) ||
+      item.returnId?.toString().includes(searchTerm) ||
       item.id?.toString().includes(searchTerm)
 
     if (statusFilter === 'ALL') return matchesSearch
@@ -215,7 +243,7 @@ export default function FarmerDisputes() {
         'Thành công',
         'success'
       )
-      setSelectedDispute(null)
+      closeDisputeModal()
       setShopResponseText('')
       void refetch()
     } catch (err: any) {
@@ -455,7 +483,7 @@ export default function FarmerDisputes() {
             className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fadeIn"
             onClick={(e) => {
               if (e.target === e.currentTarget && !respondMutation.isPending) {
-                setSelectedDispute(null)
+                closeDisputeModal()
               }
             }}
           >
@@ -463,7 +491,7 @@ export default function FarmerDisputes() {
               {/* Nút đóng */}
               <button
                 type="button"
-                onClick={() => setSelectedDispute(null)}
+                onClick={closeDisputeModal}
                 disabled={respondMutation.isPending}
                 aria-label="Đóng"
                 className="absolute right-4 top-4 p-1.5 rounded-lg hover:bg-stone-100 text-stone-400 hover:text-stone-700 transition-colors cursor-pointer z-10"
@@ -817,7 +845,7 @@ export default function FarmerDisputes() {
             <div className="p-3.5 sm:p-4 border-t border-stone-100 bg-[#fafcf9] flex items-center justify-between gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => setSelectedDispute(null)}
+                onClick={closeDisputeModal}
                 disabled={respondMutation.isPending}
                 className="py-2 px-3.5 rounded-lg border border-stone-200 text-stone-600 hover:bg-white text-xs font-bold transition-all cursor-pointer"
               >
