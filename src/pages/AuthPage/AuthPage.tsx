@@ -135,12 +135,19 @@ export default function AuthPage({
   }, [location.state, loginForm, registerForm])
 
   // Standard Login Submit tích hợp API Backend Spring Boot
-  const handleLoginSubmit = async (e: FormEvent) => {
+  const handleLoginSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setError('')
     setSuccessNotice('')
 
-    const result = validate(loginSchema, loginForm.getValues())
+    const formData = new FormData(e.currentTarget)
+    const rawValues = loginForm.getValues()
+    const mergedValues = {
+      identifier: String(formData.get('identifier') ?? rawValues.identifier ?? ''),
+      password: String(formData.get('password') ?? rawValues.password ?? ''),
+    }
+
+    const result = validate(loginSchema, mergedValues)
     if (!result.ok) {
       setError(result.error)
       return
