@@ -179,12 +179,21 @@ export const NotificationDetailModal: React.FC = () => {
       textContent.includes('đơn hàng') ||
       textContent.includes('đơn #'))
 
-  let targetOrderId: number | null =
-    !isCampaignNoti && (isDisputeRelated || isOrderTypeOrText) ? (noti.referenceId ?? null) : null
-  if (!isCampaignNoti && !targetOrderId && (isDisputeRelated || isOrderTypeOrText)) {
-    const match = textContent.match(/đơn(?:\s*hàng|\s*hoàn(?:\s*trả)?)?.*?#?(\d+)/i)
-    if (match && match[1]) {
-      targetOrderId = parseInt(match[1], 10)
+  let targetOrderId: number | null = null
+  if (!isCampaignNoti && (isDisputeRelated || isOrderTypeOrText)) {
+    if (isDisputeRelated || type.includes('RETURN')) {
+      const explicitOrderMatch = textContent.match(/đơn(?:\s*hàng)?\s*#?(\d+)/i)
+      targetOrderId = explicitOrderMatch?.[1]
+        ? parseInt(explicitOrderMatch[1], 10)
+        : (noti.referenceId ?? null)
+    } else {
+      targetOrderId = noti.referenceId ?? null
+    }
+    if (!targetOrderId) {
+      const match = textContent.match(/đơn(?:\s*hàng|\s*hoàn(?:\s*trả)?)?.*?#?(\d+)/i)
+      if (match && match[1]) {
+        targetOrderId = parseInt(match[1], 10)
+      }
     }
   }
 
@@ -338,7 +347,7 @@ export const NotificationDetailModal: React.FC = () => {
       } else if (userRole === 'admin') {
         navigate(isHubAdmin ? '/admin/hubs' : isCampaignAdmin ? '/admin/campaigns' : targetOrderId ? `/admin/disputes?search=${targetOrderId}` : '/admin/disputes')
       } else {
-        navigate(targetOrderId ? `/orders?search=${targetOrderId}` : '/orders')
+        navigate(targetOrderId ? `/orders?orderId=${targetOrderId}` : '/orders')
       }
     } else if (isProductRelated) {
       if (userRole === 'shop') {
@@ -361,7 +370,7 @@ export const NotificationDetailModal: React.FC = () => {
       } else if (userRole === 'shipper') {
         navigate('/shipper')
       } else {
-        navigate(`/orders?search=${targetOrderId}`)
+        navigate(`/orders?orderId=${targetOrderId}`)
       }
     } else if (isOrderRelated) {
       if (userRole === 'shop') {
@@ -424,9 +433,6 @@ export const NotificationDetailModal: React.FC = () => {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-bold tracking-wider uppercase text-[#326318] bg-[#326318]/10 px-2 py-0.5 rounded-md">
-                  {noti.receiverType ? noti.receiverType : 'Hệ thống'}
-                </span>
                 <span className="text-[11px] text-[#828c7b] flex items-center gap-1">
                   <Calendar size={11} />
                   <span>{formatNotificationDate(noti.createAt || noti.createdAt)}</span>

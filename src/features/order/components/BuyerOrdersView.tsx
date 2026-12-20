@@ -90,8 +90,8 @@ export const BuyerOrdersView: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams()
 
   const currentTab = (searchParams.get('tab') as TabKey) || 'ALL'
-  const orderIdParam = searchParams.get('orderId') || searchParams.get('search')
-  const [searchKeyword, setSearchKeyword] = useState(orderIdParam || '')
+  const urlSearchParam = searchParams.get('search') || ''
+  const [searchKeyword, setSearchKeyword] = useState(urlSearchParam)
   const [orders, setOrders] = useState<OrderResponse[]>([])
   // Đơn đặt trước của chiến dịch giải cứu: hiển thị chung danh sách, gắn mác "Chiến dịch"
   const [preOrders, setPreOrders] = useState<PreOrderResponse[]>([])
@@ -339,14 +339,25 @@ export const BuyerOrdersView: React.FC = () => {
 
   const prevUrlKeywordRef = useRef<string | null>(null)
   useEffect(() => {
-    const id = searchParams.get('orderId') || searchParams.get('search')
-    if (id) {
-      prevUrlKeywordRef.current = id
-      setSearchKeyword(id)
+    const searchVal = searchParams.get('search')
+    if (searchVal) {
+      prevUrlKeywordRef.current = searchVal
+      setSearchKeyword(searchVal)
     } else if (prevUrlKeywordRef.current != null) {
       const last = prevUrlKeywordRef.current
       prevUrlKeywordRef.current = null
       setSearchKeyword((prev) => (prev === last ? '' : prev))
+    }
+  }, [searchParams])
+
+  // Mở thẳng modal chi tiết đơn hàng khi điều hướng từ thông báo (?orderId=15)
+  useEffect(() => {
+    const rawOrderId = searchParams.get('orderId')
+    const action = searchParams.get('action')
+    if (!rawOrderId || action === 'cancel') return
+    const parsed = Number(rawOrderId)
+    if (Number.isFinite(parsed) && parsed > 0) {
+      setSelectedDetailOrderId(parsed)
     }
   }, [searchParams])
 
@@ -1156,7 +1167,19 @@ return (
     <BuyerOrderDetailModal
       isOpen={selectedDetailOrderId !== null}
       orderId={selectedDetailOrderId}
-      onClose={() => setSelectedDetailOrderId(null)}
+      onClose={() => {
+        setSelectedDetailOrderId(null)
+        if (searchParams.has('orderId')) {
+          setSearchParams(
+            (prev) => {
+              const next = new URLSearchParams(prev)
+              next.delete('orderId')
+              return next
+            },
+            { replace: true },
+          )
+        }
+      }}
       onPayNow={(ord) => handlePayNow(ord)}
       onCancelOrder={(ord) => handleOpenCancelModal(ord)}
       onCompleteOrder={(ord) => handleCompleteOrder(ord)}
