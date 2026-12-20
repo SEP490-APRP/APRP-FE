@@ -24,6 +24,7 @@ import {
   type WalletTransactionResponse,
   type WithdrawResponse,
 } from '@/services/wallet.service'
+import { isReturnTx, returnTxTitle, txRefLabel } from '../utils/txReturnRef'
 
 export type TransactionCategory = 'MAIN' | 'HOLD' | 'RESERVE' | 'COMMISSION' | 'WITHDRAW'
 
@@ -147,6 +148,8 @@ export function getTransactionCategory(tx: WalletTransactionResponse): Transacti
 
 /** Tên hiển thị thân thiện, đồng bộ cho cả Buyer, Shop, Shipper và Ví Sàn (Admin) */
 export function getTransactionTitle(tx: WalletTransactionResponse): string {
+  const returnTitle = returnTxTitle(tx)
+  if (returnTitle) return returnTitle
   const typeStr = String(tx.type || '')
   const descLower = (tx.description ?? '').toLowerCase()
   if (typeStr === 'REFERRAL_COMMISSION' || descLower.includes('hoa hồng')) {
@@ -686,9 +689,11 @@ export function WalletTransactionList({
                       <p className="text-[11px] sm:text-xs text-gray-400 mt-0.5 leading-snug">
                         {linkedWithdraw
                           ? `Lệnh rút #${linkedWithdraw.id} · `
-                          : tx.orderId
-                            ? `Đơn hàng #${tx.orderId} · `
-                            : ''}
+                          : isReturnTx(tx)
+                            ? `${txRefLabel(tx)} · `
+                            : tx.orderId
+                              ? `Đơn hàng #${tx.orderId} · `
+                              : ''}
                         {dateStr}
                       </p>
 
@@ -1060,8 +1065,16 @@ export function WalletTransactionList({
                   <div className="text-sm font-bold text-[#1c2216] mt-0.5 tabular-nums">{selDateStr}</div>
                 </div>
                 <div className="rounded-2xl bg-[#f8faf6] border border-[#e7ece2] p-3">
-                  <div className="text-[11px] font-medium text-[#6e7767]">Đơn hàng</div>
+                  <div className="text-[11px] font-medium text-[#6e7767]">
+                    {isReturnTx(selectedTx) ? 'Đơn hoàn trả' : 'Đơn hàng'}
+                  </div>
                   <div className="mt-0.5 text-sm">
+                    {isReturnTx(selectedTx) && (
+                      <span className="font-bold text-ink">
+                        Hoàn trả #{selectedTx.returnId}
+                        {selectedTx.orderId ? <span className="font-medium text-ink-muted"> · đơn gốc </span> : null}
+                      </span>
+                    )}
                     {selectedTx.orderId ? (
                       onOrderClick ? (
                         <button
