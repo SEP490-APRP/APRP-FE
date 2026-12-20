@@ -282,7 +282,7 @@ export function useCartOperations() {
 
     cart.shopCarts.forEach((shop) => {
       shop.items.forEach((item) => {
-        allCount += item.quantity
+        allCount += 1
         const isAvail = item.available !== false && (item as any).isAvailable !== false
         if (isAvail) {
           availCount++
@@ -292,7 +292,7 @@ export function useCartOperations() {
         }
         if (selectedItemIds.has(item.cartItemId)) {
           sum += item.unitPrice * item.quantity
-          selCount += item.quantity
+          selCount += 1
         }
       })
     })

@@ -63,12 +63,6 @@ const COMBO_CATEGORIES = [
     bannerTitle: 'Combo Rau Củ Gia Đình',
     breadcrumb: 'Combo gia đình',
   },
-  {
-    id: 'bulk',
-    label: 'Thùng lớn 10kg quán ăn',
-    bannerTitle: 'Thùng Bếp Lớn 10kg',
-    breadcrumb: 'Thùng lớn 10kg',
-  },
 ]
 
 const SORT_OPTIONS = [
@@ -214,7 +208,11 @@ function ComboCard({
 export default function Combos({ onAdd, onInfo }: CombosProps) {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [category, setCategory] = useState(() => searchParams.get('category') || (searchParams.get('type') === 'mystery' ? 'mystery' : 'all'))
+  const [category, setCategory] = useState(() => {
+    const cat = searchParams.get('category')
+    if (cat && COMBO_CATEGORIES.some((c) => c.id === cat)) return cat
+    return searchParams.get('type') === 'mystery' ? 'mystery' : 'all'
+  })
   const [sort, setSort] = useState('featured')
   const [priceRange, setPriceRange] = useState('all')
   const [currentPage, setCurrentPage] = useState(1)
@@ -225,7 +223,7 @@ export default function Combos({ onAdd, onInfo }: CombosProps) {
     const cat = searchParams.get('category')
     const meal = searchParams.get('mealType')
     const type = searchParams.get('type')
-    if (cat) {
+    if (cat && COMBO_CATEGORIES.some((c) => c.id === cat)) {
       setCategory(cat)
       setCurrentPage(1)
     } else if (type === 'mystery') {
@@ -273,10 +271,6 @@ export default function Combos({ onAdd, onInfo }: CombosProps) {
   } else if (category === 'family') {
     filteredCombos = filteredCombos.filter(
       (c) => c.itemType === 'BUILD_COMBO' || c.id.startsWith('combo'),
-    )
-  } else if (category === 'bulk') {
-    filteredCombos = filteredCombos.filter(
-      (c) => c.name.toLowerCase().includes('thùng') || c.category === 'Thùng lớn' || c.price >= 200000,
     )
   }
 
@@ -437,7 +431,7 @@ export default function Combos({ onAdd, onInfo }: CombosProps) {
                       { id: 'all', label: 'Tất cả mức giá' },
                       { id: 'under100', label: 'Dưới 100.000đ (Tiết kiệm)' },
                       { id: '100to200', label: '100.000đ – 200.000đ' },
-                      { id: 'over200', label: 'Trên 200.000đ (Thùng lớn)' },
+                      { id: 'over200', label: 'Trên 200.000đ' },
                     ].map((p) => (
                       <label
                         key={p.id}

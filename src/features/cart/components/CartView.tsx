@@ -179,7 +179,7 @@ export const CartView: React.FC = () => {
           )}
 
           {cart.shopCarts.map((shop) => {
-            const shopTotalQty = shop.items.reduce((sum, i) => sum + i.quantity, 0)
+            const shopTotalQty = shop.items.length
             const availableItems = shop.items.filter(
               (i) => i.available !== false && (i as any).isAvailable !== false,
             )

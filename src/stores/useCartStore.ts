@@ -64,7 +64,8 @@ export const useCartStore = create<CartState>()(
   ),
 )
 
-export const cartCount = (items: Cart) => Object.values(items).reduce((a, b) => a + b, 0)
+export const cartCount = (items: Cart) =>
+  Object.values(items).filter((qty) => qty > 0).length
 
 export const cartTotal = (
   items: Cart,
