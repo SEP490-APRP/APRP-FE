@@ -64,11 +64,7 @@ export const ChatConversationItem: React.FC<ChatConversationItemProps> = ({
             <span
               className={`px-1.5 py-0.2 rounded text-[9px] font-semibold shrink-0 border ${badgeInfo.badgeClass}`}
             >
-              {conv.otherUserRole?.toUpperCase() === 'ADMIN' || Number(conv.otherUserId) === 1
-                ? 'BQT'
-                : conv.otherUserRole?.toUpperCase() === 'SHOP'
-                ? 'Vườn'
-                : 'Khách'}
+              {badgeInfo.shortLabel}
             </span>
           </div>
 

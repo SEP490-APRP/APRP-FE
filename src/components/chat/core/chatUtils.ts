@@ -63,6 +63,7 @@ export const isVideoUrl = (url?: string, type?: string): boolean => {
 
 export interface RoleBadgeInfo {
   label: string
+  shortLabel: string
   badgeClass: string
   avatarClass: string
 }
@@ -77,6 +78,7 @@ export const getRoleBadgeInfo = (
   if (isSuperAdmin) {
     return {
       label: 'Ban Quản Trị CapNong',
+      shortLabel: 'BQT',
       badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
       avatarClass: 'bg-blue-100 text-blue-800 border-blue-200',
     }
@@ -85,13 +87,24 @@ export const getRoleBadgeInfo = (
   if (normalized === 'SHOP') {
     return {
       label: 'Nhà Vườn',
+      shortLabel: 'Vườn',
       badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
       avatarClass: 'bg-amber-100 text-amber-800 border-amber-200',
     }
   }
 
+  if (normalized === 'SHIPPER') {
+    return {
+      label: 'Tài Xế Giao Hàng',
+      shortLabel: 'Tài xế',
+      badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
+      avatarClass: 'bg-sky-100 text-sky-800 border-sky-200',
+    }
+  }
+
   return {
     label: 'Khách Mua Hàng',
+    shortLabel: 'Khách',
     badgeClass: 'bg-gray-50 text-gray-700 border-gray-200',
     avatarClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
   }

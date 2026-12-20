@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Bell, Calendar, User, ExternalLink, Trash2, X, CheckCheck, Truck, Wallet, Tag, AlertTriangle, Package } from 'lucide-react'
 import { router } from '@/app/router'
 import { ReviewOrderDetailModal } from '@/features/review/components/ReviewOrderDetailModal'
+import { classifyShopNotification } from '@/features/shop/utils/shopNotifications'
 import { useNotificationStore, useAuth } from '@/stores'
 
 export function formatNotificationDate(dateValue?: any): string {
@@ -196,13 +197,30 @@ export const NotificationDetailModal: React.FC = () => {
       textContent.includes('ký quỹ'))
   const isVoucherRelated = !isCampaignNoti && (textContent.includes('voucher') || textContent.includes('khuyến mãi'))
 
+  const shopClassified = userRole === 'shop' ? classifyShopNotification(noti) : null
+
   const hasSmartAction =
-    isCampaignNoti || isDisputeRelated || isProductRelated || isOrderRelated || isWalletRelated || isVoucherRelated
+    userRole === 'shop'
+      ? Boolean(shopClassified?.action)
+      : isCampaignNoti || isDisputeRelated || isProductRelated || isOrderRelated || isWalletRelated || isVoucherRelated
 
   let smartActionTitle = 'Xem chi tiết'
   let SmartActionIcon = Bell
 
-  if (isCampaignNoti) {
+  if (userRole === 'shop' && shopClassified?.action) {
+    smartActionTitle = shopClassified.action.label
+    if (shopClassified.category === 'RETURNS') {
+      SmartActionIcon = AlertTriangle
+    } else if (shopClassified.category === 'PRODUCTS') {
+      SmartActionIcon = shopClassified.action.type === 'VOUCHERS' ? Tag : Package
+    } else if (shopClassified.category === 'WALLET') {
+      SmartActionIcon = Wallet
+    } else if (shopClassified.category === 'ORDERS' || shopClassified.category === 'CAMPAIGNS') {
+      SmartActionIcon = Truck
+    } else {
+      SmartActionIcon = Bell
+    }
+  } else if (isCampaignNoti) {
     SmartActionIcon = Truck
     if (isHubTripTrackingNoti && noti.referenceId != null) {
       if (isHubAdmin || isCampaignAdmin) {
@@ -278,6 +296,10 @@ export const NotificationDetailModal: React.FC = () => {
 
   const handlePrimaryAction = () => {
     closeDetail()
+    if (userRole === 'shop' && shopClassified?.shopUrl) {
+      navigate(shopClassified.shopUrl)
+      return
+    }
     if (isCampaignNoti) {
       if (userRole === 'shipper') {
         navigate('/shipper?tab=campaign')

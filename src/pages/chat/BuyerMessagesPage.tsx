@@ -27,7 +27,7 @@ export const BuyerMessagesPage: React.FC = () => {
               <span>Hộp Thư & Tin Nhắn Trực Tuyến</span>
             </h1>
             <p className="text-[11px] text-gray-500">
-              Trò chuyện trực tiếp với Nhà Vườn và kênh hỗ trợ Ban Quản Trị CapNong 24/7
+              Trò chuyện trực tiếp với Nhà Vườn, Tài xế giao hàng và Ban Quản Trị CapNong 24/7
             </p>
           </div>
         </div>
