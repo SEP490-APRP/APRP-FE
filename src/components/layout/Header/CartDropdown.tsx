@@ -70,7 +70,7 @@ export const CartDropdown: React.FC<CartDropdownProps> = ({ isOpen, onClose }) =
           unit: (i as any).unit || (i.itemType === 'BUILD_COMBO' || i.itemType === 'MYSTERY_BOX' ? 'combo' : 'kg'),
         }))
       )
-      const count = flat.reduce((sum, i) => sum + i.quantity, 0)
+      const count = flat.length
       const total = flat.reduce((sum, i) => sum + i.price * i.quantity, 0)
       return {
         items: flat,

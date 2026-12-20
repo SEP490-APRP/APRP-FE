@@ -7,7 +7,6 @@ import {
   Star,
   ShoppingCart,
   Eye,
-  Heart,
   MessageCircle,
   Clock,
   Package,
@@ -83,10 +82,6 @@ const ShopProducts: React.FC<ShopProductsProps> = ({
   const [sortBy, setSortBy] = useState('default')
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
   const [showShareMenu, setShowShareMenu] = useState(false)
-  const followStorageKey = `capnong_follow_shop_${shopId}`
-  const [isFollowing, setIsFollowing] = useState<boolean>(() => {
-    return localStorage.getItem(followStorageKey) === 'true'
-  })
 
   const productsQuery = useShopProducts(shopId)
   const shopQuery = usePublicShop(shopId)
@@ -251,23 +246,6 @@ const ShopProducts: React.FC<ShopProductsProps> = ({
     } catch {
       /* silent */
     }
-  }
-
-  const handleToggleFollow = () => {
-    if (!isAuthenticated) {
-      onOpenLogin()
-      return
-    }
-    setIsFollowing((prev) => {
-      const next = !prev
-      localStorage.setItem(followStorageKey, String(next))
-      globalShowAlert(
-        next ? `Đã theo dõi ${shopName}!` : `Đã hủy theo dõi ${shopName}.`,
-        'Thông báo',
-        'info',
-      )
-      return next
-    })
   }
 
   const shopName =
@@ -503,20 +481,6 @@ const ShopProducts: React.FC<ShopProductsProps> = ({
                 >
                   <MessageCircle className="size-3.5" />
                   <span>Nhắn tin</span>
-                </button>
-
-                <button
-                  onClick={handleToggleFollow}
-                  className={`flex-1 lg:flex-initial inline-flex items-center justify-center gap-1 h-8 px-3 font-bold text-xs rounded-lg border transition-all cursor-pointer shadow-2xs whitespace-nowrap ${
-                    isFollowing
-                      ? 'bg-leaf-50 text-leaf-700 border-leaf-300'
-                      : 'bg-white hover:bg-paper-warm text-ink border-line'
-                  }`}
-                >
-                  <Heart
-                    className={`size-3.5 ${isFollowing ? 'fill-leaf-700 text-leaf-700' : 'text-ink-muted'}`}
-                  />
-                  <span>{isFollowing ? 'Đang theo dõi' : 'Theo dõi'}</span>
                 </button>
 
                 <div className="relative">

@@ -1,10 +1,8 @@
 import React, { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import {
   Award,
   Check,
   Clock,
-  Heart,
   MapPin,
   MessageSquare,
   Phone,
@@ -14,7 +12,6 @@ import {
   Store,
 } from 'lucide-react'
 import type { ReviewResponse } from '@/services'
-import { globalShowAlert } from '@/components/common/Popup'
 import { ProductSharePopover } from './ProductSharePopover'
 
 interface ProductShopCardProps {
@@ -34,34 +31,10 @@ export const ProductShopCard: React.FC<ProductShopCardProps> = ({
   resolvedShopId,
   shopReviews,
   shopUrl,
-  isAuthenticated,
   onNavigateToShop,
   onStartChat,
 }) => {
-  const navigate = useNavigate()
   const [showShopShareMenu, setShowShopShareMenu] = useState(false)
-
-  const followKey = resolvedShopId ? `capnong_follow_shop_${resolvedShopId}` : ''
-  const [isFollowing, setIsFollowing] = useState<boolean>(() => {
-    return followKey ? localStorage.getItem(followKey) === 'true' : false
-  })
-
-  const handleFollowToggle = () => {
-    if (!isAuthenticated) {
-      navigate('/login')
-      return
-    }
-    const next = !isFollowing
-    setIsFollowing(next)
-    if (followKey) {
-      localStorage.setItem(followKey, String(next))
-    }
-    globalShowAlert(
-      next ? `Đã theo dõi ${farmName} thành công!` : `Đã hủy theo dõi ${farmName}.`,
-      'Thông báo',
-      'info',
-    )
-  }
 
   const shopAvgRating =
     shopOwner?.ratingAverage && shopOwner.ratingAverage > 0
@@ -210,46 +183,30 @@ export const ProductShopCard: React.FC<ProductShopCardProps> = ({
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="relative">
           <button
             type="button"
-            onClick={handleFollowToggle}
-            className={`flex-1 inline-flex items-center justify-center gap-1.5 h-8 px-3 font-bold text-xs rounded-lg border transition-all shadow-2xs cursor-pointer ${
-              isFollowing
-                ? 'bg-leaf-50 text-leaf-700 border-leaf-300'
-                : 'bg-white hover:bg-paper-warm text-ink border-line'
-            }`}
+            onClick={() => setShowShopShareMenu((v) => !v)}
+            aria-label="Chia sẻ gian hàng"
+            className="w-full inline-flex items-center justify-center gap-1.5 h-8 px-3 bg-white hover:bg-paper-warm text-ink font-semibold text-xs rounded-lg border border-line transition-all shadow-2xs cursor-pointer"
           >
-            <Heart
-              className={`size-3.5 shrink-0 ${isFollowing ? 'fill-leaf-700 text-leaf-700' : 'text-ink-muted'}`}
-            />
-            <span>{isFollowing ? 'Đang theo dõi' : 'Theo dõi'}</span>
+            <Share2 className="size-3.5 shrink-0" />
+            <span>Chia sẻ gian hàng</span>
           </button>
 
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setShowShopShareMenu((v) => !v)}
-              aria-label="Chia sẻ gian hàng"
-              className="inline-flex items-center justify-center h-8 px-2.5 bg-white hover:bg-paper-warm text-ink font-semibold text-xs rounded-lg border border-line transition-all shadow-2xs cursor-pointer"
-            >
-              <Share2 className="size-3.5" />
-            </button>
-
-            {shopUrl && (
-              <ProductSharePopover
-                isOpen={showShopShareMenu}
-                onClose={() => setShowShopShareMenu(false)}
-                productUrl={shopUrl}
-                shopUrl={shopUrl}
-                shopId={resolvedShopId}
-                targetType="SHOP"
-                targetId={resolvedShopId}
-                type="shop"
-                align="left"
-              />
-            )}
-          </div>
+          {shopUrl && (
+            <ProductSharePopover
+              isOpen={showShopShareMenu}
+              onClose={() => setShowShopShareMenu(false)}
+              productUrl={shopUrl}
+              shopUrl={shopUrl}
+              shopId={resolvedShopId}
+              targetType="SHOP"
+              targetId={resolvedShopId}
+              type="shop"
+              align="left"
+            />
+          )}
         </div>
       </div>
     </div>

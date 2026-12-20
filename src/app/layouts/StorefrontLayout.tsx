@@ -90,7 +90,7 @@ export default function StorefrontLayout() {
 
   const dbCartCount =
     myCartQuery.data?.shopCarts?.reduce(
-      (acc: number, sc) => acc + (sc.items?.reduce((sum: number, item) => sum + item.quantity, 0) ?? 0),
+      (acc: number, sc) => acc + (sc.items?.length ?? 0),
       0,
     ) ?? 0
 
