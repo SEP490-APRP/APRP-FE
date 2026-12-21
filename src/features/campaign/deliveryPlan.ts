@@ -309,8 +309,8 @@ export function buildDeliveryPlan(
   for (const o of orders.filter(plannable)) {
     const at = coordOf(o)
     if (!at) missingCoords++
-    // Hub admin đổi tay, hoặc hub đơn đã được chở tới, thì giữ nguyên dù xa
-    const chosen = overrides[o.preOrderId] ?? (o.status === 'READY' ? o.hubId : undefined)
+    // Hub admin đổi tay, hoặc hub đã gán trên đơn chưa giao xong, thì giữ nguyên
+    const chosen = overrides[o.preOrderId] ?? (o.status === 'READY' || o.status === 'PROCESSING' ? o.hubId : undefined)
     const forced = chosen != null ? hubs.find((h) => h.hubId === chosen) : undefined
     const hub = forced ?? suggestHub(o, hubs, site)
     if (!hub) continue

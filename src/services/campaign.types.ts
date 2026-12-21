@@ -168,6 +168,8 @@ export interface DispatchShipper {
   vehicleCapacityKg?: number
   online: boolean
   activePreOrders: number
+  hasActiveDeliveryTask?: boolean
+  busyHubTripDates?: string[]
   latitude?: number | null
   longitude?: number | null
   locationUpdatedAt?: string | null

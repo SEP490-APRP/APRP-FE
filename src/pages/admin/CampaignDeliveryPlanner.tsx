@@ -294,6 +294,15 @@ export default function CampaignDeliveryPlanner({
 
   /** Tài xế đang nhận một xe: mỗi xe cần tài xế riêng. Giá trị = số thứ tự xe */
   const busy = new Map<number, number>(assigned.map((v) => [v.trip!.driverId as number, v.tripNo]))
+  const todayIso = isoDay(new Date())
+  const driverBusyReason = (d: (typeof drivers)[number], pickupDate?: string | null): string | null => {
+    if (busy.has(d.id)) return `đang nhận Xe ${busy.get(d.id)}`
+    const dates = d.busyHubTripDates ?? []
+    if (dates.includes('EXECUTING') || dates.includes('ANY')) return 'đang chạy chuyến khác'
+    if (pickupDate && dates.includes(pickupDate)) return 'trùng ngày ở chiến dịch khác'
+    if ((!pickupDate || pickupDate <= todayIso) && d.hasActiveDeliveryTask) return 'đang giao đơn khác'
+    return null
+  }
 
   /** Tài xế đúng phân khúc cỡ xe và ở trong bán kính quanh điểm tập kết: đang online và gần xếp trước */
   const driversFor = (kg: number, exactTier = true) =>
@@ -330,19 +339,22 @@ export default function CampaignDeliveryPlanner({
 
   const declinedBy = (v: FleetVehicle, driverId: number) => !!v.trip?.declinedDriverIds?.includes(driverId)
 
-  /** Tài xế sẽ nhận thông báo cho các xe này: đủ tải, trong bán kính, chưa nhận xe khác và chưa từ chối hết */
+  /** Tài xế sẽ nhận thông báo cho các xe này: đủ tải, trong bán kính, chưa bận và chưa từ chối hết */
   const callable = (targets: FleetVehicle[]) => {
     if (targets.length === 0) return []
     return driversFor(Math.min(...targets.map((v) => v.totalKg)))
-      .map((x) => x.d.id)
-      .filter((id) => !busy.has(id) && targets.some((v) => !declinedBy(v, id)))
+      .map((x) => x.d)
+      .filter((d) => targets.some((v) => !declinedBy(v, d.id) && !driverBusyReason(d, tripDateOf(v))))
+      .map((d) => d.id)
   }
   const hubNames = (targets: FleetVehicle[]) => [...new Set(targets.flatMap((v) => v.stops.map((s) => s.hub.name)))].join(', ')
 
   // Lưu các chuyến để tài xế thấy và nhận trong app, rồi gửi thông báo
   const call = useMutation({
     mutationFn: async ({ targets, ids }: { targets: FleetVehicle[]; ids: number[] }) => {
-      await adminHubTripService.sync(c.campaignId, syncBody(false))
+      if (resizing || targets.some((v) => !v.trip)) {
+        await adminHubTripService.sync(c.campaignId, syncBody(false))
+      }
       if (ids.length === 0) return 0
       const list = targets
         .map((v) => {
@@ -777,11 +789,16 @@ export default function CampaignDeliveryPlanner({
             </div>
             {open && (
               <ul className="flex max-h-60 flex-col gap-1.5 overflow-y-auto">
-                {eligible.map(({ d, km }) => (
+                {eligible.map(({ d, km }) => {
+                  const busyNote = driverBusyReason(d, tripDateOf(v))
+                  return (
                   <li key={d.id} className="flex flex-col gap-1.5 rounded-xl bg-gray-50 px-3 py-2 text-xs">
                     <span className="flex items-center justify-between gap-2">
                       <b className="min-w-0 truncate text-gray-900">{d.online ? '● ' : '○ '}{d.name}</b>
-                      {declinedBy(v, d.id) && <span className="shrink-0 font-bold text-red-600">đã từ chối</span>}
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        {busyNote && <span className="rounded bg-amber-100 px-1.5 py-0.5 font-bold text-amber-800">{busyNote}</span>}
+                        {declinedBy(v, d.id) && <span className="font-bold text-red-600">đã từ chối</span>}
+                      </span>
                     </span>
                     <span className="text-gray-500">{vehicleLabel(d.vehicleType)}{km != null ? ` · cách điểm tập kết ${km.toFixed(1)} km` : ''}</span>
                     <span className="flex items-center justify-between gap-2">
@@ -790,7 +807,8 @@ export default function CampaignDeliveryPlanner({
                       ) : (
                         <span className="text-gray-400">Chưa có số điện thoại</span>
                       )}
-                      <button type="button" disabled={!!unassignedReason || assign.isPending || !callDate}
+                      <button type="button" disabled={!!unassignedReason || !!busyNote || assign.isPending || !callDate}
+                        title={busyNote ? `Tài xế ${busyNote}` : undefined}
                         onClick={async () => {
                           const agreed = await globalShowConfirm(`Gắn tài xế vào Xe ${v.tripNo}?`, 'Chỉ gắn khi tài xế đã đồng ý qua điện thoại. Tài xế sẽ nhận thông báo trong app.', {
                             confirmText: 'Đã đồng ý, gắn xe',
@@ -806,7 +824,7 @@ export default function CampaignDeliveryPlanner({
                       </button>
                     </span>
                   </li>
-                ))}
+                )})}
                 {eligible.length === 0 && <li className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">Không có tài xế đủ tải trong bán kính, hãy tăng bán kính.</li>}
               </ul>
             )}
