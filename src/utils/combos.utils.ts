@@ -1,3 +1,5 @@
+import { formatMealType } from '@/services/combo.types'
+
 export interface ComboCardItem {
   id: string
   realId?: number
@@ -173,7 +175,7 @@ export function mapComboToCard(
     badgeWeight: formatComboRegionLabel(combo.region),
     badgeHighlight: normalizeComboCategory(combo.type || combo.mealType || 'combo'),
     category: 'Combo',
-    portion: combo.mealType || '',
+    portion: combo.mealType ? formatMealType(combo.mealType) : '',
     feature: combo.description || '',
     price,
     original: price,

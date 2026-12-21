@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Search, X, Utensils, Store, Sparkles, AlertCircle, ShieldAlert } from 'lucide-react'
-import { comboService, type BuildCombo, type MealType } from '@/services'
+import { comboService, formatMealType, type BuildCombo, type MealType } from '@/services'
 import { useHealthProfile } from '../hooks/useMealPlanQueries'
 import { useUiStore } from '@/stores/useUiStore'
 
@@ -314,11 +314,7 @@ export default function SwapComboModal({
                                 : 'border-leaf-200 bg-leaf-50 text-leaf-800'
                             }`}
                           >
-                            {combo.mealType === 'BREAKFAST'
-                              ? 'Sáng'
-                              : combo.mealType === 'LUNCH'
-                                ? 'Trưa'
-                                : 'Tối'}
+                            {formatMealType(combo.mealType)}
                           </span>
                         )}
                         {allergenHit && (

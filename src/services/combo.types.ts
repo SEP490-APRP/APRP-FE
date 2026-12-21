@@ -4,7 +4,7 @@ export const MEAL_TYPE_LABELS: Record<string, string> = {
   BREAKFAST: 'Bữa sáng',
   LUNCH: 'Bữa trưa',
   DINNER: 'Bữa tối',
-  SNACK: 'Ăn nhẹ',
+  SNACK: 'Bữa phụ',
 }
 
 export function formatMealType(type?: string): string {

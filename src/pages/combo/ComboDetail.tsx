@@ -34,7 +34,7 @@ import {
   useReactToReview,
 } from '@/features/review'
 import { usePublicShop } from '@/features/user'
-import { comboService, mysteryBoxService, type BuildCombo, type MysteryBox } from '@/services'
+import { comboService, mysteryBoxService, formatMealType, type BuildCombo, type MysteryBox } from '@/services'
 import { useAuth } from '@/stores'
 import { useChatStore } from '@/stores/useChatStore'
 import { CapNongLoading } from '@/components/ui/Loading'
@@ -156,14 +156,9 @@ export default function ComboDetail() {
     ? mysteryData?.boxType || 'Túi Mù Nông Sản'
     : comboData?.comboName || 'Combo Nông Sản'
   const price = Number(isMystery ? mysteryData?.price || 0 : comboData?.price || 0)
-  const originalPrice = isMystery
-    ? Math.round(price * 1.35)
-    : price > 0
-      ? Math.round(price * 1.3)
-      : 0
-  const savings = originalPrice > price ? originalPrice - price : 0
-  const discountPercent =
-    originalPrice > 0 ? Math.round(((originalPrice - price) / originalPrice) * 100) : 30
+  const originalPrice = price
+  const savings = 0
+  const discountPercent = 0
   const imageUrl = isMystery
     ? mysteryData?.imageUrl || '/assets/combo-mystery.jpg'
     : comboData?.imageUrl || '/assets/combo-green.jpg'
@@ -171,7 +166,11 @@ export default function ComboDetail() {
     ? mysteryData?.description ||
       'Nông sản tươi ngon ngẫu nhiên thu hoạch trực tiếp tại vườn trong ngày.'
     : comboData?.description || 'Gói nông sản dinh dưỡng tiện lợi cho bữa ăn gia đình.'
-  const portion = isMystery ? mysteryData?.note || 'Khẩu phần 2–4 người' : 'Khẩu phần gia đình'
+  const portion = isMystery
+    ? mysteryData?.note || 'Khẩu phần 2–4 người'
+    : comboData?.mealType
+      ? formatMealType(comboData.mealType)
+      : 'Combo món ăn'
   const cookingSuggestion = !isMystery ? comboData?.cookingSuggestion : null
   const totalQuantity = Number(
     isMystery ? (mysteryData?.totalQuantity ?? 0) : (comboData?.totalQuantity ?? 0),
