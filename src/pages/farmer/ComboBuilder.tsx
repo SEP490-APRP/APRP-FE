@@ -22,10 +22,10 @@ interface SelectedComboProduct {
 }
 
 const MEAL_TYPE_OPTIONS: { value: MealType; label: string }[] = [
-  { value: 'DINNER', label: 'Bữa tối gia đình ấm cúng' },
-  { value: 'LUNCH', label: 'Bữa trưa nhanh & tiện lợi' },
-  { value: 'BREAKFAST', label: 'Bữa sáng dinh dưỡng' },
-  { value: 'SNACK', label: 'Ăn nhẹ & tráng miệng' },
+  { value: 'DINNER', label: 'Bữa tối' },
+  { value: 'LUNCH', label: 'Bữa trưa' },
+  { value: 'BREAKFAST', label: 'Bữa sáng' },
+  { value: 'SNACK', label: 'Bữa phụ' },
 ]
 
 const COMBO_TYPE_OPTIONS: { value: string; label: string }[] = [

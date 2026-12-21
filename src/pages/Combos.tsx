@@ -20,6 +20,7 @@ import {
   Package,
 } from 'lucide-react'
 import { formatCurrency as money } from '@/utils'
+import { formatMealType } from '@/services/combo.types'
 import { CustomSelect } from '@/components/common/CustomSelect'
 import { getProduceFallback } from '@/pages/product/components/productDetail.utils'
 import {
@@ -97,6 +98,10 @@ function ComboCard({
   const detailUrl = isMysteryItem
     ? `/mystery-box/${combo.realId || 1}`
     : `/combo/${combo.realId || combo.id}`
+  const hasDiscount = combo.original > combo.price && combo.price > 0
+  const discountLabel =
+    combo.badgeDiscount ||
+    (hasDiscount ? `-${Math.round(((combo.original - combo.price) / combo.original) * 100)}%` : '')
 
   return (
     <article className="group bg-white rounded-2xl border border-gray-200/90 hover:border-[#4a7c2f] hover:shadow-xl transition-all duration-300 flex flex-col overflow-hidden relative">
@@ -113,20 +118,24 @@ function ComboCard({
           className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
         />
 
-        {/* Chỉ giữ lại nhãn Tiết kiệm / Giảm giá ở góc trên bên trái ảnh */}
-        <div className="absolute top-3 left-3 bg-[#d92228] text-white text-xs font-black px-2.5 py-1 rounded-lg shadow-md flex items-center gap-1">
-          <span>{combo.badgeDiscount || '-15%'}</span>
-        </div>
+        {/* Chỉ hiển thị nhãn giảm giá khi có khuyến mãi thực sự */}
+        {discountLabel && (
+          <div className="absolute top-3 left-3 bg-[#d92228] text-white text-xs font-black px-2.5 py-1 rounded-lg shadow-md flex items-center gap-1">
+            <span>{discountLabel}</span>
+          </div>
+        )}
       </div>
 
       {/* Nội dung thông tin thẻ */}
       <div className="p-4 sm:p-5 flex flex-col flex-1 gap-2.5">
-        {/* Phân loại & Khẩu phần */}
+        {/* Phân loại & Bữa ăn */}
         <div className="flex items-center justify-between text-xs text-gray-500">
           <span className="font-bold text-[#4a7c2f] bg-[#eef8ea] px-2 py-0.5 rounded-md shrink-0 whitespace-nowrap">
             {combo.category}
           </span>
-          <span className="font-medium text-gray-600 line-clamp-1 text-right">{combo.portion}</span>
+          <span className="font-medium text-gray-600 line-clamp-1 text-right">
+            {combo.mealType ? formatMealType(combo.mealType) : combo.portion}
+          </span>
         </div>
 
         {/* Tên gói combo */}
@@ -142,19 +151,27 @@ function ComboCard({
           {combo.feature}
         </p>
 
-        {/* Hàng giá tiền & Tiết kiệm: đặt giá gốc gạch ngang bên dưới giá bán chính để nhường chiều ngang */}
+        {/* Hàng giá tiền: chỉ hiển thị giá gốc & Tiết kiệm khi thực sự có giảm giá */}
         <div className="flex items-center justify-between gap-2 mt-auto pt-2.5 border-t border-gray-100">
-          <div className="flex flex-col">
+          <div className={hasDiscount ? 'flex flex-col' : 'flex items-baseline gap-1'}>
             <strong className="text-lg sm:text-xl font-black text-[#2b5619] leading-tight whitespace-nowrap">
               {money(combo.price)}
             </strong>
-            <del className="text-xs text-gray-400 font-normal leading-tight whitespace-nowrap">
-              {money(combo.original)}/{combo.unit}
-            </del>
+            {hasDiscount ? (
+              <del className="text-xs text-gray-400 font-normal leading-tight whitespace-nowrap">
+                {money(combo.original)}/{combo.unit}
+              </del>
+            ) : (
+              <span className="text-xs text-gray-400 font-normal leading-tight whitespace-nowrap">
+                /{combo.unit}
+              </span>
+            )}
           </div>
-          <span className="shrink-0 whitespace-nowrap text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
-            Tiết kiệm {money(combo.original - combo.price)}
-          </span>
+          {hasDiscount && (
+            <span className="shrink-0 whitespace-nowrap text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
+              Tiết kiệm {money(combo.original - combo.price)}
+            </span>
+          )}
         </div>
 
         {/* Thanh tiến độ hàng tồn & đã bán */}
